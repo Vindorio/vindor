@@ -8,3 +8,4 @@ server/priv/model/
 data/
 .lustre/
 node_modules/
+.claude/worktrees/
