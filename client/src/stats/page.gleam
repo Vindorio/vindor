@@ -29,6 +29,18 @@ import stats/doc.{
 }
 import ui/chart
 import ui/kit
+import ui_system/alert
+import ui_system/breadcrumb
+import ui_system/button
+import ui_system/card
+import ui_system/eyebrow
+import ui_system/icon
+import ui_system/layout/cluster
+import ui_system/layout/stack
+import ui_system/prose
+import ui_system/role
+import ui_system/table
+import ui_system/tag
 
 pub type Model {
   Model(
@@ -333,12 +345,12 @@ fn when(iso: String) -> String {
 // --- view -------------------------------------------------------------------
 
 pub fn view(model: Model) -> Element(Msg) {
-  html.main([class("stats")], [
+  stack.of(html.main, [class("stats"), stack.relaxed()], [
     menu(model),
     case model.screen {
       route.Overview -> overview(model)
       route.Problem(problem) ->
-        html.div([], [
+        stack.stack([stack.relaxed()], [
           switcher(titles(model), route.slug(problem)),
           remote_view(page_state(model, route.slug(problem)), problem_page(
             _,
@@ -360,7 +372,7 @@ pub fn view(model: Model) -> Element(Msg) {
           model,
         ))
       route.Letting(ccsj:, date:) ->
-        html.div([], [
+        stack.stack([stack.relaxed()], [
           switcher(titles(model), ""),
           remote_view(page_state(model, letting_key(ccsj, date)), problem_page(
             _,
@@ -377,30 +389,44 @@ fn ordinal(index: Int) -> String {
   string.pad_start(int.to_string(index + 1), 2, "0")
 }
 
-/// The six pages as numbered chips, so one is always a click from another.
+/// `aria-current` for a link: "page" on the page itself, nothing elsewhere.
+fn current_if(on: Bool) -> attribute.Attribute(msg) {
+  case on {
+    True -> attribute.attribute("aria-current", "page")
+    False -> attribute.none()
+  }
+}
+
+/// The six pages as one segmented row of links (ui_system's toggle group
+/// look), so one is always a click from another. They are routes, so they
+/// stay links.
 fn switcher(titles: List(#(String, String)), current: String) -> Element(Msg) {
   case titles {
     [] -> element.none()
     _ ->
       html.nav(
-        [class("switcher"), attribute.attribute("aria-label", "The six pages")],
-        list.index_map(titles, fn(page, i) {
-          let on = page.0 == current
-          html.a(
-            [
-              attribute.href("/stats/" <> page.0),
-              attribute.classes([#("chip", True), #("on", on)]),
-              case on {
-                True -> attribute.attribute("aria-current", "page")
-                False -> attribute.none()
-              },
-            ],
-            [
-              html.span([class("chip-no")], [html.text(ordinal(i))]),
-              html.text(page.1),
-            ],
-          )
-        }),
+        [
+          class("stats-switcher"),
+          attribute.attribute("aria-label", "The six pages"),
+        ],
+        [
+          html.div(
+            [class("ui-toggle-group-root")],
+            list.index_map(titles, fn(page, i) {
+              html.a(
+                [
+                  class("ui-toggle-group-item"),
+                  attribute.href("/stats/" <> page.0),
+                  current_if(page.0 == current),
+                ],
+                [
+                  html.span([class("switcher-no")], [html.text(ordinal(i))]),
+                  html.text(page.1),
+                ],
+              )
+            }),
+          ),
+        ],
       )
   }
 }
@@ -418,15 +444,14 @@ fn neighbours(
     }
     case found {
       Ok(#(i, page)) ->
-        html.a(
-          [class("neighbour " <> side), attribute.href("/stats/" <> page.0)],
-          [
-            html.span([class("neighbour-label")], [
-              html.text(label <> " · " <> ordinal(i)),
+        card.card([card.interactive(), class("neighbour " <> side)], [
+          card.header([], [
+            card.eyebrow([], [html.text(label <> " · " <> ordinal(i))]),
+            card.title_link([attribute.href("/stats/" <> page.0)], [
+              html.text(page.1),
             ]),
-            html.span([class("neighbour-title")], [html.text(page.1)]),
-          ],
-        )
+          ]),
+        ])
       Error(Nil) -> html.span([], [])
     }
   }
@@ -458,18 +483,25 @@ fn titles(model: Model) -> List(#(String, String)) {
 fn remote_view(state: Remote(a), show: fn(a) -> Element(Msg)) -> Element(Msg) {
   case state {
     Loaded(value) -> show(value)
-    Failed(message) -> html.p([class("error")], [html.text(message)])
+    Failed(message) ->
+      alert.alert([role.danger()], [
+        alert.indicator(icon.exclamation_triangle([])),
+        alert.content([], [html.text(message)]),
+      ])
     NotAsked | Loading -> html.p([class("muted")], [html.text("Loading…")])
   }
 }
 
-/// The row of links at the top of every Stats screen.
+/// The row of links at the top of every Stats screen: ui_system's tab bar
+/// look, on links.
 fn menu(model: Model) -> Element(Msg) {
   let link = fn(to: StatsRoute, text: String, on: Bool) {
     html.a(
       [
+        class("ui-tabs-tab"),
         attribute.href(route.to_path(route.Stats(to))),
-        attribute.classes([#("sublink", True), #("on", on)]),
+        attribute.classes([#("on", on)]),
+        current_if(model.screen == to),
       ],
       [html.text(text)],
     )
@@ -488,32 +520,91 @@ fn menu(model: Model) -> Element(Msg) {
     route.Problem(_) | route.Letting(..) -> True
     _ -> False
   }
-  html.nav([class("submenu"), attribute.attribute("aria-label", "Stats")], [
-    link(
-      route.Overview,
-      "Overview",
-      model.screen == route.Overview || in_problem,
-    ),
-    link(route.Sources, "Sources", model.screen == route.Sources),
-    link(route.Review, review, in_review),
+  html.nav(
+    [
+      class("stats-tabs ui-tabs-list"),
+      attribute.attribute("aria-label", "Stats"),
+    ],
+    [
+      link(
+        route.Overview,
+        "Overview",
+        model.screen == route.Overview || in_problem,
+      ),
+      link(route.Sources, "Sources", model.screen == route.Sources),
+      link(route.Review, review, in_review),
+    ],
+  )
+}
+
+/// A card title that is a link, as an `<h2>`: ui_system's `title_link` is an
+/// `<h3>`, and these cards sit right under the page's `<h1>`.
+fn title_link(href: String, text: String) -> Element(Msg) {
+  html.h2([class("ui-card-title")], [
+    html.a([class("ui-card-title-link"), attribute.href(href)], [
+      html.text(text),
+      html.span(
+        [class("ui-card-arrow"), attribute.attribute("aria-hidden", "true")],
+        [html.text("→")],
+      ),
+    ]),
+  ])
+}
+
+/// The top of a page: the trail, the badge, the title and the question.
+fn page_head(
+  crumbs: List(#(String, String)),
+  current: String,
+  badge: Element(Msg),
+  title: String,
+  lede: String,
+) -> Element(Msg) {
+  stack.of(html.header, [class("page-head"), stack.tight()], [
+    case crumbs {
+      [] -> element.none()
+      _ ->
+        cluster.cluster([class("page-head-top"), cluster.tight()], [
+          breadcrumb.breadcrumb(
+            [],
+            list.append(
+              list.map(crumbs, fn(crumb) {
+                breadcrumb.item([attribute.href(crumb.1)], [
+                  html.text(crumb.0),
+                ])
+              }),
+              [breadcrumb.current([], [html.text(current)])],
+            ),
+          ),
+          badge,
+        ])
+    },
+    html.h1([class("stats-title")], [html.text(title)]),
+    case lede {
+      "" -> element.none()
+      text -> prose.prose([class("lede")], [html.p([], [html.text(text)])])
+    },
   ])
 }
 
 // Overview
 
 fn overview(model: Model) -> Element(Msg) {
-  html.div([], [
-    html.section([class("hero")], [
-      html.div([class("eyebrow")], [html.text("Stats")]),
-      html.h1([], [html.text("Six questions public data can answer")]),
-      html.p([class("lede")], [
-        html.text(
-          "Each page shows the numbers, how they are computed and where the data comes from. Anything that cannot be stated precisely is left out, with the reasons.",
-        ),
+  stack.stack([stack.relaxed()], [
+    stack.of(html.header, [class("hero"), stack.tight()], [
+      eyebrow.eyebrow([], [html.text("Stats")]),
+      html.h1([class("stats-title hero-title")], [
+        html.text("Six questions public data can answer"),
+      ]),
+      prose.prose([class("lede")], [
+        html.p([], [
+          html.text(
+            "Each page shows the numbers, how they are computed and where the data comes from. Anything that cannot be stated precisely is left out, with the reasons.",
+          ),
+        ]),
       ]),
     ]),
     remote_view(model.index, fn(index) {
-      html.div([], [
+      stack.stack([], [
         html.div(
           [class("problem-grid")],
           list.index_map(index.problems, problem_card),
@@ -521,11 +612,12 @@ fn overview(model: Model) -> Element(Msg) {
         case index.fetched {
           [] -> element.none()
           fetched ->
-            html.dl(
-              [class("fetched")],
+            cluster.of(
+              html.dl,
+              [class("fetched"), cluster.space("4px 28px")],
               list.map(fetched, fn(pull) {
                 html.div([], [
-                  html.dt([], [html.text(pull.0)]),
+                  html.dt([class("ui-eyebrow")], [html.text(pull.0)]),
                   html.dd([], [
                     html.text(case pull.1 {
                       "" -> "not fetched yet"
@@ -537,47 +629,44 @@ fn overview(model: Model) -> Element(Msg) {
             )
         },
         html.div([class("problem-grid aside")], [
-          html.a(
-            [class("problem-card quiet"), attribute.href("/stats/sources")],
-            [
-              html.div([class("eyebrow")], [html.text("Sources")]),
-              html.h2([], [
-                html.text(int.to_string(index.sources) <> " sources checked"),
-              ]),
-              html.p([], [
-                html.text(
-                  int.to_string(index.live_sources)
-                  <> " feed live numbers. The rest are described, with what was confirmed and what was wrong. Checked "
-                  <> index.checked_on
-                  <> ".",
-                ),
-              ]),
-            ],
-          ),
-          html.a(
-            [class("problem-card quiet"), attribute.href("/stats/review")],
-            [
-              html.div([class("eyebrow")], [html.text("Review")]),
-              html.h2([], [
-                html.text(case index.review.yours {
-                  0 -> "Nothing waits for you"
-                  1 -> "1 answer waits for you"
-                  n -> int.to_string(n) <> " answers wait for you"
-                }),
-              ]),
-              html.p([], [
-                html.text(
-                  "Everything that could not simply be stated, and how it ended up: "
-                  <> int.to_string(index.review.in_app)
-                  <> " in the app, "
-                  <> int.to_string(index.review.handled)
-                  <> " handled by a rule, "
-                  <> int.to_string(index.review.left_out)
-                  <> " left out with the reasons.",
-                ),
-              ]),
-            ],
-          ),
+          card.card([card.interactive(), card.soft()], [
+            card.header([], [
+              card.eyebrow([], [html.text("Sources")]),
+              title_link(
+                "/stats/sources",
+                int.to_string(index.sources) <> " sources checked",
+              ),
+            ]),
+            card.content([], [
+              html.text(
+                int.to_string(index.live_sources)
+                <> " feed live numbers. The rest are described, with what was confirmed and what was wrong. Checked "
+                <> index.checked_on
+                <> ".",
+              ),
+            ]),
+          ]),
+          card.card([card.interactive(), card.soft()], [
+            card.header([], [
+              card.eyebrow([], [html.text("Review")]),
+              title_link("/stats/review", case index.review.yours {
+                0 -> "Nothing waits for you"
+                1 -> "1 answer waits for you"
+                n -> int.to_string(n) <> " answers wait for you"
+              }),
+            ]),
+            card.content([], [
+              html.text(
+                "Everything that could not simply be stated, and how it ended up: "
+                <> int.to_string(index.review.in_app)
+                <> " in the app, "
+                <> int.to_string(index.review.handled)
+                <> " handled by a rule, "
+                <> int.to_string(index.review.left_out)
+                <> " left out with the reasons.",
+              ),
+            ]),
+          ]),
         ]),
       ])
     }),
@@ -592,17 +681,19 @@ fn state_badge(state: String) -> Element(Msg) {
   }
 }
 
-fn problem_card(card: Card, index: Int) -> Element(Msg) {
-  html.a([class("problem-card"), attribute.href("/stats/" <> card.slug)], [
-    html.div([class("card-top")], [
-      html.div([class("eyebrow")], [html.text("0" <> int.to_string(index + 1))]),
-      state_badge(card.state),
+fn problem_card(problem: Card, index: Int) -> Element(Msg) {
+  card.card([card.interactive(), class("problem-card")], [
+    card.header([], [
+      html.div([class("card-top")], [
+        card.eyebrow([], [html.text("0" <> int.to_string(index + 1))]),
+        state_badge(problem.state),
+      ]),
+      title_link("/stats/" <> problem.slug, problem.title),
     ]),
-    html.h2([], [html.text(card.title)]),
-    html.p([], [html.text(card.question)]),
-    case card.headline {
+    card.content([], [html.text(problem.question)]),
+    case problem.headline {
       Some(tile) ->
-        html.div([class("card-figure")], [
+        card.footer([class("card-figure")], [
           html.span([class("card-number")], [html.text(value_text(tile.value))]),
           html.span([class("card-caption")], [html.text(tile.label)]),
         ])
@@ -618,21 +709,14 @@ fn problem_page(
   crumbs: List(#(String, String)),
   model: Model,
 ) -> Element(Msg) {
-  html.article([], [
-    html.header([class("page-head")], [
-      html.div([class("card-top")], [
-        html.p(
-          [class("crumb")],
-          list.map(crumbs, fn(crumb) {
-            html.a([attribute.href(crumb.1)], [html.text(crumb.0)])
-          })
-            |> list.intersperse(html.span([class("sep")], [html.text("/")])),
-        ),
-        state_badge(page.state),
-      ]),
-      html.h1([], [html.text(page.title)]),
-      html.p([class("lede")], [html.text(page.question)]),
-    ]),
+  stack.of(html.article, [stack.relaxed()], [
+    page_head(
+      crumbs,
+      page.title,
+      state_badge(page.state),
+      page.title,
+      page.question,
+    ),
     case page.state {
       "no-data" ->
         callout("The data for this page has not been fetched yet.", page.how)
@@ -646,7 +730,7 @@ fn problem_page(
     case page.tiles {
       [] -> element.none()
       tiles ->
-        html.section([class("panel kpis")], [
+        stack.of(html.section, [class("kpis"), stack.tight()], [
           html.div([class("tiles")], list.map(tiles, tile_view)),
           case page.basis {
             Some(basis) -> basis_view(basis, page.sources)
@@ -662,7 +746,10 @@ fn problem_page(
           list.map(alone(figures, False), fn(f) { figure_view(f.0, f.1) }),
         )
     },
-    html.div([], list.map(page.tables, table_view)),
+    case page.tables {
+      [] -> element.none()
+      tables -> stack.stack([], list.map(tables, table_view))
+    },
     case page.matches {
       [] -> element.none()
       matches -> {
@@ -680,7 +767,11 @@ fn problem_page(
           ]),
           case model.not_saved {
             "" -> element.none()
-            message -> html.p([class("error")], [html.text(message)])
+            message ->
+              alert.alert([role.danger()], [
+                alert.indicator(icon.exclamation_triangle([])),
+                alert.content([], [html.text(message)]),
+              ])
           },
           html.ul(
             [class("matches")],
@@ -706,17 +797,19 @@ fn problem_page(
               [
                 html.dt([], [html.text(r.used_for)]),
                 html.dd([], [
-                  html.p([], [html.text(r.citation)]),
-                  html.p([class("muted")], [
-                    html.text(r.read <> " "),
-                    html.a(
-                      [
-                        attribute.href(r.url),
-                        attribute.target("_blank"),
-                        attribute.rel("noopener"),
-                      ],
-                      [html.text("Open what was read")],
-                    ),
+                  prose.prose([prose.full()], [
+                    html.p([], [html.text(r.citation)]),
+                    html.p([class("muted")], [
+                      html.text(r.read <> " "),
+                      html.a(
+                        [
+                          attribute.href(r.url),
+                          attribute.target("_blank"),
+                          attribute.rel("noopener"),
+                        ],
+                        [html.text("Open what was read")],
+                      ),
+                    ]),
                   ]),
                 ]),
               ]
@@ -732,7 +825,7 @@ fn problem_page(
             [class("entries")],
             list.map(by_outcome(entries), entry_card(_, [])),
           ),
-          html.p([class("small muted")], [
+          html.p([class("small")], [
             html.a([attribute.href("/stats/review")], [
               html.text("Everything that is left out, across all pages"),
             ]),
@@ -754,9 +847,13 @@ fn problem_page(
 fn match_card(match: doc.Match, saving: String) -> Element(Msg) {
   let busy = saving == match.id
   let answer = fn(word: String, to: String, primary: Bool) {
-    html.button(
+    button.button(
       [
-        attribute.classes([#("primary", primary)]),
+        case primary {
+          True -> button.solid()
+          False -> button.outline()
+        },
+        button.small(),
         attribute.disabled(busy),
         event.on_click(UserGaveVerdict(id: match.id, answer: to)),
       ],
@@ -775,8 +872,8 @@ fn match_card(match: doc.Match, saving: String) -> Element(Msg) {
       ]
     }
   }
-  html.li([class("match")], [
-    html.div([class("entry-head")], [
+  card.of(html.li, [class("match")], [
+    cluster.cluster([class("entry-head"), cluster.tight()], [
       case match.verdict {
         "same" -> kit.badge("good", "✓", "Same company")
         "different" -> kit.badge("quiet", "", "Different companies")
@@ -798,7 +895,7 @@ fn match_card(match: doc.Match, saving: String) -> Element(Msg) {
     html.div(
       [class("match-records")],
       list.map(match.records, fn(r) {
-        html.div([class("match-record")], [
+        card.card([card.soft(), class("match-record")], [
           html.div([class("match-uei")], [
             html.text(r.uei),
             case r.url {
@@ -837,9 +934,7 @@ fn match_card(match: doc.Match, saving: String) -> Element(Msg) {
       [] -> element.none()
       shared ->
         html.div([class("entry-why")], [
-          html.div([class("entry-label")], [
-            html.text("What the records share"),
-          ]),
+          eyebrow.eyebrow([], [html.text("What the records share")]),
           html.ul([], list.map(shared, fn(s) { html.li([], [html.text(s)]) })),
         ])
     },
@@ -863,7 +958,7 @@ fn match_card(match: doc.Match, saving: String) -> Element(Msg) {
         ])
       None -> element.none()
     },
-    html.div([class("match-actions")], case match.verdict {
+    card.footer([class("match-actions")], case match.verdict {
       "" -> [
         answer("Same company", "same", True),
         answer("Different companies", "different", False),
@@ -874,30 +969,36 @@ fn match_card(match: doc.Match, saving: String) -> Element(Msg) {
 }
 
 fn section(title: String, children: List(Element(Msg))) -> Element(Msg) {
-  html.section([class("block")], [html.h2([], [html.text(title)]), ..children])
+  stack.of(html.section, [class("block")], [
+    html.h2([class("section-title")], [html.text(title)]),
+    ..children
+  ])
 }
 
 fn callout(title: String, text: String) -> Element(Msg) {
-  html.div([class("callout")], [
-    html.strong([], [html.text(title)]),
-    html.p([], [html.text(text)]),
+  alert.polite([role.warning(), alert.soft()], [
+    alert.indicator(icon.exclamation_triangle([])),
+    alert.title([], [html.text(title)]),
+    alert.content([], [html.text(text)]),
   ])
 }
 
 fn tile_view(tile: doc.Tile) -> Element(Msg) {
   case tile.value {
+    // ui_system's stat, with a badge where the number would be.
     doc.Deferred(reason) ->
-      html.div([class("tile")], [
-        html.div([class("tile-label")], [html.text(tile.label)]),
-        html.div([class("tile-value deferred")], [
-          kit.badge("quiet", "", "Left out"),
+      html.dl([class("ui-stat kit-tile stat-deferred")], [
+        html.dt([class("ui-stat-label")], [html.text(tile.label)]),
+        html.dd([class("ui-stat-value")], [kit.badge("quiet", "", "Left out")]),
+        html.dd([class("ui-stat-foot")], [
+          html.span([class("kit-tile-sub")], [html.text(reason)]),
         ]),
-        html.div([class("tile-sub")], [html.text(reason)]),
       ])
     value -> kit.tile(tile.label, value_text(value), tile.sub)
   }
 }
 
+/// Where the tiles' numbers come from: a quiet card of labelled lines.
 fn basis_view(basis: doc.Basis, sources: List(Source)) -> Element(Msg) {
   let name = case list.find(sources, fn(s) { s.id == basis.source }) {
     Ok(source) -> source.name
@@ -906,28 +1007,25 @@ fn basis_view(basis: doc.Basis, sources: List(Source)) -> Element(Msg) {
   let dropped =
     list.filter(basis.excluded, fn(e) { e.count > 0 })
     |> list.map(fn(e) { kit.thousands(e.count) <> " " <> e.why })
-  html.div([class("basis")], [
-    html.div([], [
-      html.span([class("basis-key")], [html.text("Built on")]),
-      html.text(name <> ": " <> basis.rows <> "."),
-    ]),
-    html.div([], [
-      html.span([class("basis-key")], [html.text("Fetched")]),
-      html.text(
-        when(basis.fetched_at)
+  let line = fn(key: String, text: String) {
+    html.div([class("basis-line")], [
+      html.dt([class("ui-eyebrow")], [html.text(key)]),
+      html.dd([], [html.text(text)]),
+    ])
+  }
+  card.of(html.dl, [card.soft(), class("basis")], [
+    line("Built on", name <> ": " <> basis.rows <> "."),
+    line(
+      "Fetched",
+      when(basis.fetched_at)
         <> case basis.source_modified {
-          "" -> ""
-          changed -> ". The source last changed " <> changed <> "."
-        },
-      ),
-    ]),
+        "" -> ""
+        changed -> ". The source last changed " <> changed <> "."
+      },
+    ),
     case dropped {
       [] -> element.none()
-      _ ->
-        html.div([], [
-          html.span([class("basis-key")], [html.text("Left out")]),
-          html.text(string.join(dropped, "; ") <> "."),
-        ])
+      _ -> line("Left out", string.join(dropped, "; ") <> ".")
     },
   ])
 }
@@ -1076,19 +1174,28 @@ fn figure_view(figure: Figure, solo: Bool) -> Element(Msg) {
     _ -> [0]
   }
   let numeric = fn(i: Int) { !list.contains(text_columns, i) }
-  html.figure(
+  let numeric_if = fn(i: Int) {
+    case numeric(i) {
+      True -> table.numeric()
+      False -> attribute.none()
+    }
+  }
+  card.of(
+    html.figure,
     [
       attribute.classes([
-        #("figure panel", True),
+        #("figure", True),
         #("wide", is_wide(figure)),
         #("solo", solo),
       ]),
     ],
     [
-      html.figcaption([], [html.text(title)]),
+      html.figcaption([class("ui-card-title figure-title")], [
+        html.text(title),
+      ]),
       case figure {
         doc.Columns(expected: [_, ..], expected_label:, y_label:, ..) ->
-          html.div([class("legend")], [
+          cluster.cluster([class("legend"), cluster.space("6px 16px")], [
             html.span([class("key")], [
               html.span([class("swatch")], []),
               html.text(y_label),
@@ -1101,111 +1208,124 @@ fn figure_view(figure: Figure, solo: Bool) -> Element(Msg) {
         _ -> element.none()
       },
       html.div([class("figure-plot")], [plot]),
-      html.div([class("figure-side")], [
+      stack.stack([class("figure-side"), stack.tight()], [
         case note {
           "" -> element.none()
-          text -> html.p([class("small muted")], [html.text(text)])
+          text -> html.p([class("figure-note")], [html.text(text)])
         },
         // The same values as a table, for reading without hovering. A figure
         // alone on its row has the room to show them at once.
         html.details([class("values"), attribute.open(solo)], [
           html.summary([], [html.text("Show the values")]),
-          html.table([class("grid-table")], [
-            html.thead([], [
-              html.tr(
-                [],
-                list.index_map(columns, fn(c, i) {
-                  html.th([attribute.classes([#("num", numeric(i))])], [
-                    html.text(c),
-                  ])
-                }),
-              ),
-            ]),
-            html.tbody(
-              [],
-              list.map(rows, fn(row) {
-                html.tr(
+          table.scroll(
+            [class("values-scroll"), attribute.attribute("aria-label", title)],
+            [
+              table.table([table.compact(), table.sticky_header()], [
+                table.head([], [
+                  table.row(
+                    [],
+                    list.index_map(columns, fn(c, i) {
+                      table.header([numeric_if(i)], [html.text(c)])
+                    }),
+                  ),
+                ]),
+                table.body(
                   [],
-                  list.index_map(row, fn(cell, i) {
-                    html.td(
-                      [
-                        attribute.classes([
-                          #("num", numeric(i)),
-                          #("caps", !numeric(i) && kit.shouts(cell)),
-                        ]),
-                      ],
-                      [html.text(cell)],
+                  list.map(rows, fn(row) {
+                    table.row(
+                      [],
+                      list.index_map(row, fn(cell, i) {
+                        table.cell(
+                          [
+                            numeric_if(i),
+                            attribute.classes([
+                              #("caps", !numeric(i) && kit.shouts(cell)),
+                            ]),
+                          ],
+                          [html.text(cell)],
+                        )
+                      }),
                     )
                   }),
-                )
-              }),
-            ),
-          ]),
+                ),
+              ]),
+            ],
+          ),
         ]),
       ]),
     ],
   )
 }
 
-fn table_view(table: doc.Table) -> Element(Msg) {
-  html.section([class("panel")], [
-    html.div([class("eyebrow")], [html.text(table.title)]),
-    html.div([class("table-scroll")], [
-      html.table([class("grid-table")], [
-        html.thead([], [
-          html.tr(
+fn table_view(data: doc.Table) -> Element(Msg) {
+  card.of(html.section, [class("data-table")], [
+    card.header([], [card.eyebrow([], [html.text(data.title)])]),
+    table.scroll(
+      [class("table-scroll"), attribute.attribute("aria-label", data.title)],
+      [
+        table.table([table.compact(), table.sticky_header()], [
+          table.head([], [
+            table.row(
+              [],
+              list.map(data.columns, fn(c) {
+                table.header(
+                  [
+                    case c.numeric {
+                      True -> table.numeric()
+                      False -> attribute.none()
+                    },
+                  ],
+                  [html.text(c.label)],
+                )
+              }),
+            ),
+          ]),
+          table.body(
             [],
-            list.map(table.columns, fn(c) {
-              html.th([attribute.classes([#("num", c.numeric)])], [
-                html.text(c.label),
-              ])
+            list.map(data.rows, fn(row) {
+              table.row(
+                [],
+                list.map(list.zip(row, data.columns), fn(pair) {
+                  let #(cell, column) = pair
+                  let text =
+                    html.text(case cell.value {
+                      doc.Dollars(x) -> whole_dollars(x)
+                      value -> value_text(value)
+                    })
+                  table.cell(
+                    [
+                      case column.numeric {
+                        True -> table.numeric()
+                        False -> attribute.none()
+                      },
+                      attribute.classes([#("caps", shouts(cell.value))]),
+                    ],
+                    [
+                      case cell.href {
+                        "" -> text
+                        "http" <> _ as href ->
+                          html.a(
+                            [
+                              attribute.href(href),
+                              attribute.target("_blank"),
+                              attribute.rel("noopener"),
+                            ],
+                            [text],
+                          )
+                        href -> html.a([attribute.href(href)], [text])
+                      },
+                    ],
+                  )
+                }),
+              )
             }),
           ),
         ]),
-        html.tbody(
-          [],
-          list.map(table.rows, fn(row) {
-            html.tr(
-              [],
-              list.map(list.zip(row, table.columns), fn(pair) {
-                let #(cell, column) = pair
-                let text =
-                  html.text(case cell.value {
-                    doc.Dollars(x) -> whole_dollars(x)
-                    value -> value_text(value)
-                  })
-                html.td(
-                  [
-                    attribute.classes([
-                      #("num", column.numeric),
-                      #("caps", shouts(cell.value)),
-                    ]),
-                  ],
-                  [
-                    case cell.href {
-                      "" -> text
-                      "http" <> _ as href ->
-                        html.a(
-                          [
-                            attribute.href(href),
-                            attribute.target("_blank"),
-                            attribute.rel("noopener"),
-                          ],
-                          [text],
-                        )
-                      href -> html.a([attribute.href(href)], [text])
-                    },
-                  ],
-                )
-              }),
-            )
-          }),
-        ),
-      ]),
-    ]),
-    case table.note {
+      ],
+    ),
+    case data.note {
       "" -> element.none()
-      note -> html.p([class("small muted")], [html.text(note)])
+      note -> html.p([class("figure-note")], [html.text(note)])
     },
   ])
 }
@@ -1222,19 +1342,23 @@ fn definition_view(d: doc.Definition) -> List(Element(Msg)) {
   [
     html.dt([], [html.text(d.term)]),
     html.dd([], [
-      html.p([], [html.text(d.formula)]),
-      case d.note {
-        "" -> element.none()
-        note -> html.p([class("muted")], [html.text(note)])
-      },
-      case d.columns {
-        [] -> element.none()
-        columns ->
-          html.p(
-            [class("columns")],
-            list.map(columns, fn(c) { html.code([], [html.text(c)]) }),
-          )
-      },
+      stack.stack([stack.tight()], [
+        prose.prose([prose.full()], [
+          html.p([], [html.text(d.formula)]),
+          case d.note {
+            "" -> element.none()
+            note -> html.p([class("muted")], [html.text(note)])
+          },
+        ]),
+        case d.columns {
+          [] -> element.none()
+          columns ->
+            cluster.cluster(
+              [class("columns"), cluster.space("6px")],
+              list.map(columns, fn(c) { tag.tag([], [html.text(c)]) }),
+            )
+        },
+      ]),
     ]),
   ]
 }
@@ -1260,26 +1384,43 @@ fn access_badge(source: Source) -> Element(Msg) {
   }
 }
 
+fn read_here(url: String) -> Element(Msg) {
+  html.a(
+    [
+      class("read-at"),
+      attribute.href(url),
+      attribute.target("_blank"),
+      attribute.rel("noopener"),
+    ],
+    [html.text("read here")],
+  )
+}
+
 fn source_card(source: Source) -> Element(Msg) {
-  html.article([class("source panel")], [
-    html.div([class("source-top")], [
-      html.h3([], [html.text(source.name)]),
-      html.div([class("badges")], [
-        case source.live {
-          True -> kit.badge("info", "●", "Live here")
-          False -> element.none()
-        },
-        verdict_badge(source),
-        access_badge(source),
+  card.of(html.article, [class("source")], [
+    card.header([], [
+      html.div([class("source-top")], [
+        card.title([], [html.text(source.name)]),
+        cluster.cluster([cluster.space("6px")], [
+          case source.live {
+            True -> kit.badge("info", "●", "Live here")
+            False -> element.none()
+          },
+          verdict_badge(source),
+          access_badge(source),
+        ]),
+      ]),
+      html.p([class("source-meta")], [
+        html.text(source.publisher <> " · " <> source.format),
       ]),
     ]),
-    html.p([class("source-meta")], [
-      html.text(source.publisher <> " · " <> source.format),
-    ]),
-    html.p([], [html.text(source.summary)]),
+    html.p([class("source-summary")], [html.text(source.summary)]),
     case source.verdict_note {
       "" -> element.none()
-      note -> html.p([class("verdict-note")], [html.text(note)])
+      note ->
+        alert.polite([role.warning(), alert.soft(), class("verdict-note")], [
+          alert.content([], [html.text(note)]),
+        ])
     },
     html.p([class("small muted")], [html.text(source.access_note)]),
     case source.facts {
@@ -1291,32 +1432,13 @@ fn source_card(source: Source) -> Element(Msg) {
             case fact {
               doc.Checked(label:, value:, source_url:) -> [
                 html.dt([], [html.text(label)]),
-                html.dd([], [
-                  html.text(value <> " "),
-                  html.a(
-                    [
-                      class("read-at"),
-                      attribute.href(source_url),
-                      attribute.target("_blank"),
-                      attribute.rel("noopener"),
-                    ],
-                    [html.text("read here")],
-                  ),
-                ]),
+                html.dd([], [html.text(value <> " "), read_here(source_url)]),
               ]
               doc.Seen(label:, value:, source_url:, observed:) -> [
                 html.dt([], [html.text(label)]),
                 html.dd([], [
                   html.text(value <> " "),
-                  html.a(
-                    [
-                      class("read-at"),
-                      attribute.href(source_url),
-                      attribute.target("_blank"),
-                      attribute.rel("noopener"),
-                    ],
-                    [html.text("read here")],
-                  ),
+                  read_here(source_url),
                   html.div([class("observed")], [
                     kit.badge("info", "●", "Observed"),
                     html.text(" " <> observed),
@@ -1334,7 +1456,7 @@ fn source_card(source: Source) -> Element(Msg) {
           }),
         )
     },
-    html.p([class("small")], [
+    card.footer([class("small")], [
       html.a(
         [
           attribute.href(source.url),
@@ -1357,18 +1479,17 @@ fn sources_page(sources: List(Source)) -> Element(Msg) {
     list.count(sources, fn(s) {
       s.verdict == "corrected" || s.verdict == "partly"
     })
-  html.div([], [
-    html.header([class("page-head")], [
-      html.h1([], [html.text("Sources")]),
-      html.p([class("lede")], [
-        html.text(
-          int.to_string(list.length(sources))
-          <> " sources, each checked against its own documentation or a live response. "
-          <> int.to_string(wrong)
-          <> " were described wrongly or only partly right in the list this started from.",
-        ),
-      ]),
-    ]),
+  stack.stack([stack.relaxed()], [
+    page_head(
+      [],
+      "",
+      element.none(),
+      "Sources",
+      int.to_string(list.length(sources))
+        <> " sources, each checked against its own documentation or a live response. "
+        <> int.to_string(wrong)
+        <> " were described wrongly or only partly right in the list this started from.",
+    ),
     section("Feeding live numbers", [
       html.div([class("sources")], list.map(live, source_card)),
     ]),
@@ -1444,8 +1565,8 @@ fn entry_card(item: Review, titles: List(#(String, String))) -> Element(Msg) {
     ]
     False -> []
   }
-  html.li([class("entry " <> item.outcome)], [
-    html.div([class("entry-head")], [
+  card.of(html.li, [class("entry " <> item.outcome)], [
+    cluster.cluster([class("entry-head"), cluster.tight()], [
       outcome_badge(item.outcome),
       html.strong([], [html.text(item.title)]),
       case item.count {
@@ -1455,13 +1576,13 @@ fn entry_card(item: Review, titles: List(#(String, String))) -> Element(Msg) {
     ]),
     case item.reason {
       "" -> element.none()
-      text -> html.p([], [html.text(text)])
+      text -> html.p([class("entry-reason")], [html.text(text)])
     },
     case item.reasons {
       [] -> element.none()
       reasons ->
         html.div([class("entry-why")], [
-          html.div([class("entry-label")], [
+          eyebrow.eyebrow([], [
             html.text(case item.outcome {
               "in-app" -> "What is still left out"
               _ -> "Why it is left out"
@@ -1474,14 +1595,14 @@ fn entry_card(item: Review, titles: List(#(String, String))) -> Element(Msg) {
       "" -> element.none()
       needs ->
         html.div([class("entry-why")], [
-          html.div([class("entry-label")], [html.text("What would change this")]),
+          eyebrow.eyebrow([], [html.text("What would change this")]),
           html.p([], [html.text(needs)]),
         ])
     },
     case list.flatten([detail, item.links, page_link]) {
       [] -> element.none()
       links ->
-        html.p(
+        card.footer(
           [class("entry-links")],
           list.map(links, fn(link) {
             html.a([attribute.href(link.1)], [html.text(link.0)])
@@ -1511,10 +1632,12 @@ fn review_page(
     }
   }
   let shown = list.filter(items, belongs(_, filter))
+  // A segmented row of toggle buttons in ui_system's toggle group look.
   let chip = fn(page: String, label: String) {
     html.button(
       [
-        attribute.classes([#("sublink", True), #("on", filter == page)]),
+        class("ui-toggle-group-item"),
+        attribute.type_("button"),
         attribute.attribute("aria-pressed", case filter == page {
           True -> "true"
           False -> "false"
@@ -1528,19 +1651,15 @@ fn review_page(
       ],
     )
   }
-  html.div([], [
-    html.header([class("page-head")], [
-      html.p([class("crumb")], [
-        html.a([attribute.href("/stats")], [html.text("Stats")]),
-      ]),
-      html.h1([], [html.text("Review")]),
-      html.p([class("lede")], [
-        html.text(
-          "Everything that could not simply be stated as a number, and how each one ended up.",
-        ),
-      ]),
-    ]),
-    html.section([class("panel kpis")], [
+  stack.stack([stack.relaxed()], [
+    page_head(
+      [stats_crumb],
+      "Review",
+      element.none(),
+      "Review",
+      "Everything that could not simply be stated as a number, and how each one ended up.",
+    ),
+    html.section([class("kpis")], [
       html.div(
         [class("tiles")],
         list.map(outcomes, fn(o) {
@@ -1559,17 +1678,26 @@ fn review_page(
       ),
     ]),
     html.div(
-      [class("submenu filters"), attribute.attribute("aria-label", "Show")],
-      [chip("", "All"), ..list.map(pages, fn(p) { chip(p.0, p.1) })],
+      [
+        class("stats-filter"),
+        attribute.role("group"),
+        attribute.attribute("aria-label", "Show"),
+      ],
+      [
+        html.div([class("ui-toggle-group-root")], [
+          chip("", "All"),
+          ..list.map(pages, fn(p) { chip(p.0, p.1) })
+        ]),
+      ],
     ),
-    html.div(
-      [],
+    stack.stack(
+      [stack.relaxed()],
       list.map(outcomes, fn(o) {
         case list.filter(shown, fn(r) { r.outcome == o.0 }) {
           [] -> element.none()
           found ->
             section(o.2 <> " · " <> int.to_string(list.length(found)), [
-              html.p([class("muted")], [html.text(o.3)]),
+              html.p([class("section-lede")], [html.text(o.3)]),
               html.ul(
                 [class("entries")],
                 list.map(found, entry_card(_, titles)),
