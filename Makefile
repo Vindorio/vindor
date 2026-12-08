@@ -23,7 +23,9 @@ BUNDLE = server/priv/static/client.js
 CLIENT_SRC = $(shell find client/src -type f) client/gleam.toml
 DB = server/vindor-gleam-jev.db
 
-.PHONY: run model client test eval key data reset pull ingest alert daily leads leads-go stats-data stats-suggest
+UI_SYSTEM = /home/gudetimes/github/_gleam/ui_system
+
+.PHONY: run model client ui-css test eval key data reset pull ingest alert daily leads leads-go stats-data stats-suggest
 
 run: $(MODEL) $(BUNDLE)
 	cd server && $(GLEAM) run
@@ -35,6 +37,11 @@ $(MODEL):
 client: $(BUNDLE)
 $(BUNDLE): $(CLIENT_SRC)
 	cd client && $(GLEAM) run -m lustre/dev build --minify
+
+# Copy ui_system's stylesheet (tokens and every component) next to app.css.
+# The copy is committed; run this again after updating ui_system.
+ui-css:
+	cp $(UI_SYSTEM)/priv/static/ui_system.css server/priv/assets/ui_system.css
 
 test: $(MODEL)
 	cd server && $(GLEAM) test

@@ -1,5 +1,6 @@
 //// Small view pieces and number formatting, shared by every screen. Plain
 //// functions, generic over the message type, so any module can use them.
+//// The pieces are ui_system elements.
 
 import gleam/float
 import gleam/int
@@ -8,52 +9,66 @@ import gleam/string
 import lustre/attribute.{class}
 import lustre/element.{type Element}
 import lustre/element/html
+import ui_system/badge as ui_badge
+import ui_system/card
+import ui_system/chip as ui_chip
+import ui_system/meter as ui_meter
+import ui_system/role
+import ui_system/stat
 
 // --- pieces -----------------------------------------------------------------
 
-/// A card with a small uppercase label above its content.
+/// A card with a small uppercase label above its content: a ui_system card
+/// with an eyebrow.
 pub fn panel(title: String, children: List(Element(msg))) -> Element(msg) {
-  html.section([class("panel")], [
-    html.div([class("eyebrow")], [html.text(title)]),
-    ..children
+  card.of(html.section, [class("kit-panel")], [
+    card.header([], [card.eyebrow([], [html.text(title)])]),
+    card.content([], children),
   ])
 }
 
-/// A stat tile: what it is, the number, one line of context.
+/// A stat tile: what it is, the number, one line of context. A ui_system
+/// stat; the context line is its footer.
 pub fn tile(label: String, value: String, sub: String) -> Element(msg) {
-  html.div([class("tile")], [
-    html.div([class("tile-label")], [html.text(label)]),
-    html.div([class("tile-value")], [html.text(value)]),
-    html.div([class("tile-sub")], [html.text(sub)]),
-  ])
+  stat.stat([class("kit-tile")], label:, value:, footer: case sub {
+    "" -> []
+    _ -> [html.span([class("kit-tile-sub")], [html.text(sub)])]
+  })
 }
 
 pub fn chip(text: String) -> Element(msg) {
-  html.span([class("chip")], [html.text(text)])
+  ui_chip.chip([], [html.text(text)])
 }
 
-/// A bar from 0 to 1 with a label before it and a note after.
+/// A bar from 0 to 1 with a label before it and a note after: a ui_system
+/// segmented meter (label chip, cells, percentage), then the note.
 pub fn meter(label: String, value: Float, note: String) -> Element(msg) {
   let value = float.clamp(value, 0.0, 1.0)
-  html.div([class("meter")], [
-    html.span([class("label")], [html.text(label)]),
-    html.span([class("track")], [
-      html.span([class("fill"), attribute.style("width", pct(value))], []),
-    ]),
-    html.span([class("note small")], [html.text(note)]),
+  html.div([class("kit-meter")], [
+    ui_meter.labelled([ui_meter.segments(10)], label:, value:, max: 1.0),
+    html.span([class("kit-meter-note")], [html.text(note)]),
   ])
 }
 
 /// A state shown as a glyph and a word, never colour alone. `tone` is one of
 /// "good", "warn", "bad", "info", "quiet". An empty glyph leaves just the word.
+/// A soft ui_system badge in the tone's role.
 pub fn badge(tone: String, glyph: String, word: String) -> Element(msg) {
-  html.span([class("badge-pill " <> tone)], [
+  let tone = case tone {
+    "good" -> role.success()
+    "warn" -> role.warning()
+    "bad" -> role.danger()
+    "info" -> role.primary()
+    _ -> role.base()
+  }
+  ui_badge.badge([ui_badge.soft(), tone], [
     case glyph {
       "" -> element.none()
       _ ->
-        html.span([class("glyph"), attribute.attribute("aria-hidden", "true")], [
-          html.text(glyph),
-        ])
+        html.span(
+          [class("kit-badge-glyph"), attribute.attribute("aria-hidden", "true")],
+          [html.text(glyph)],
+        )
     },
     html.text(word),
   ])

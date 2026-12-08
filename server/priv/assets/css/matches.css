@@ -1,0 +1,48 @@
+/* Matches and Search (client.gleam): the profile form, the numbers behind a
+   card, stars and the daily alert. */
+
+/* The profile form's checkbox. */
+.profile .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; margin-bottom: 12px; }
+.profile .check input { width: auto; margin: 0; }
+
+/* --- The numbers behind a card --- */
+
+.spacer { flex: 1; }
+.evidence { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.q { margin: 10px 0 14px; }
+.q-head { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; font-size: 13px; margin-bottom: 4px; }
+.q-head strong { font-size: 14px; }
+.closecall { display: inline-flex; align-items: center; font-weight: 600; }
+.closecall .mark { width: 16px; height: 16px; font-size: 11px; margin-right: 5px; }
+.prow {
+  display: grid; grid-template-columns: minmax(0, 1fr) 170px 40px 84px; gap: 10px;
+  align-items: center; padding: 3px 0; font-size: 13px; line-height: 1.35;
+}
+.prow.chosen .pname { font-weight: 700; }
+/* A thin bar from a square baseline to a rounded end, on a quiet track. */
+.ptrack { height: 8px; background: var(--well); border-radius: 0 var(--ui-radius-xs) var(--ui-radius-xs) 0; }
+.pfill { display: block; height: 100%; background: var(--series); border-radius: 0 var(--ui-radius-xs) var(--ui-radius-xs) 0; }
+.pfill.prime { background: var(--prime); }
+.pfill.team { background: var(--team); }
+.pfill.pass { background: var(--pass); }
+.pval { text-align: right; font-variant-numeric: tabular-nums; }
+.prow.chosen .pval { font-weight: 700; }
+.ptag { font-size: 12px; color: var(--muted); }
+table.rank { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+table.rank th { font-weight: 400; color: var(--muted); }
+table.rank th, table.rank td { padding: 3px 18px 3px 0; text-align: right; }
+table.rank th:first-child, table.rank td:first-child { text-align: left; }
+table.rank tr.total td { border-top: 1px solid var(--line); font-weight: 600; }
+
+/* --- Stars --- */
+
+button.star { flex: none; white-space: nowrap; }
+button.star.on { border-color: var(--warn); background: var(--warn-soft); font-weight: 600; }
+.card > button.star { margin-top: 4px; }
+
+
+@media (max-width: 600px) {
+  .prow { grid-template-columns: minmax(0, 1fr) 40px; }
+  .prow .ptrack { grid-column: 1 / -1; grid-row: 2; }
+  .prow .ptag { display: none; }
+}

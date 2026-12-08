@@ -1,0 +1,74 @@
+/* Pursuits (pursuit/page.gleam): the list by stage and one pursuit's page.
+   Its panels are kit.panel, a ui_system card (.kit-panel). */
+
+.pursuits h1 { font-size: 26px; letter-spacing: -0.5px; margin: 0 0 6px; line-height: 1.2; }
+.pursuits .deadline { margin: 10px 0 0; font-size: 14px; }
+.pursuits .tiles { grid-template-columns: repeat(5, 1fr); }
+.stage-group { margin-top: 28px; }
+.stage-group h2 { font-size: 15px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+.stage-group h2 .count {
+  font-family: var(--mono); font-size: 11px; font-weight: 500; color: var(--muted);
+  border: 1px solid var(--line); border-radius: var(--ui-radius-full); padding: 1px 8px;
+}
+a.pursuit-row { display: block; text-decoration: none; color: var(--ink); }
+a.pursuit-row:hover { border-color: var(--faint); }
+a.pursuit-row:hover h3 { color: var(--accent-ink); text-decoration: underline; }
+a.pursuit-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pursuit-row p { margin: 0; }
+.pursuit-row .facts-line { margin-top: 6px; color: var(--ink); }
+a.tracked-link {
+  flex: none; white-space: nowrap; font-size: 13px; font-weight: 600; text-decoration: none;
+  color: var(--accent-ink); border: 1px solid var(--accent); background: var(--accent-soft);
+  border-radius: var(--ui-radius-sm); padding: 3px 10px;
+}
+a.tracked-link:hover { text-decoration: underline; }
+.card > a.tracked-link { display: inline-block; margin-top: 4px; }
+
+.steps { list-style: none; display: flex; gap: 0; margin: 14px 0 16px; padding: 0; }
+.step { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; text-align: center; }
+.step::before {
+  content: ""; position: absolute; top: 13px; left: -50%; width: 100%; height: 2px; background: var(--line);
+}
+.step:first-child::before { display: none; }
+.step.done::before, .step.now::before { background: var(--accent); }
+.step .dot {
+  position: relative; z-index: 1; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  font-family: var(--mono); font-size: 12px; font-weight: 600;
+  border: 2px solid var(--line); background: var(--card); color: var(--muted);
+}
+.step.done .dot { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+.step.now .dot { border-color: var(--accent); background: var(--accent); color: var(--card); }
+.step-label { font-size: 13px; color: var(--muted); }
+.step.now .step-label { color: var(--head); font-weight: 600; }
+.moves { display: flex; flex-wrap: wrap; gap: 8px; }
+.moves + .error { margin: 10px 0 0; }
+.pursuits .kit-panel .ui-card-content > .muted.small { margin: 12px 0 0; }
+
+.fact { display: grid; grid-template-columns: 220px 1fr; gap: 8px 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.kit-panel .ui-card-content > .fact:first-child { border-top: 0; padding-top: 0; }
+.fact-label { font-size: 13px; color: var(--muted); }
+.picks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.picks input[type="text"] { flex: 1; min-width: 180px; max-width: 320px; }
+.pursuits .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.pursuits .check input { width: auto; margin: 0; }
+
+.reading-head { margin: 10px 0 8px; }
+dl.reading { display: grid; grid-template-columns: 160px 1fr; gap: 6px 16px; margin: 0 0 10px; font-size: 14px; }
+dl.reading dt { color: var(--muted); font-size: 13px; }
+dl.reading dd { margin: 0; }
+
+.note-box { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 14px; }
+.note-box textarea { flex: 1; }
+.note-box button { flex: none; }
+.history { list-style: none; margin: 0; padding: 0; }
+.history-item { display: grid; grid-template-columns: 170px 1fr; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.history-at { font-family: var(--mono); font-size: 12px; color: var(--muted); padding-top: 2px; }
+.history-item.kind-note .history-text { white-space: pre-wrap; }
+.history-item.kind-reading .history-text, .history-item.kind-facts .history-text { color: var(--muted); }
+
+@media (max-width: 640px) {
+  .fact, dl.reading, .history-item { grid-template-columns: 1fr; gap: 4px; }
+  .pursuits .tiles { grid-template-columns: repeat(2, 1fr); }
+  .step-label { font-size: 11px; }
+  .note-box { flex-direction: column; }
+}

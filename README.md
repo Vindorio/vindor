@@ -18,7 +18,9 @@ watch the first three:
    with every source checked. See [Stats](#stats) and `docs/prd/stats.md`.
 
 The server is Gleam on Erlang (wisp, mist, SQLite). The page is a
-[Lustre](https://hexdocs.pm/lustre/) app compiled to JavaScript.
+[Lustre](https://hexdocs.pm/lustre/) app compiled to JavaScript, built from ui_system, the
+Gleam + Lustre component library at `/home/gudetimes/github/_gleam/ui_system` (a path
+dependency in `client/gleam.toml`): square corners, light or dark following the system.
 
 ## Run it
 
@@ -35,6 +37,7 @@ make        # http://127.0.0.1:3000
 | `make` or `make run` | Build what's missing, then serve on port 3000 |
 | `make test` | Server tests and client tests |
 | `make client` | Rebuild the page into `server/priv/static` |
+| `make ui-css` | Copy ui_system's stylesheet to `server/priv/assets/ui_system.css` (committed); run it after updating ui_system |
 | `make key` | Save the Jev key on the clipboard to `.env`, after checking it works |
 | `make eval` | Score the rules, and Jev, against the golden set |
 | `make data` | Rebuild the contract list from SAM.gov's public file, then reset |
@@ -443,7 +446,10 @@ client/src/client.gleam        the Lustre app: Matches, Search and Monitor
 client/src/route.gleam         URLs to screens and back
 client/src/pursuit/            the Pursuits list and the workspace for one pursuit
 client/src/stats/              the Stats screens: one renderer for every page
-client/src/ui/                 shared view pieces, number formatting and the charts
+client/src/ui/                 shared view pieces (on ui_system), number formatting and the charts
+server/priv/assets/            ui_system.css (copied by make ui-css), app.css (fonts, the old
+                               colour names mapped onto ui_system's tokens), fonts/
+server/priv/assets/css/        each screen's own rules: shell, matches, monitor, stats, pursuits
 scripts/fetch-model.sh         get blink-8M, checked against its sha256
 scripts/set-key.sh             make key
 scripts/refresh-contracts.py   make data (a sample), and --all for make pull

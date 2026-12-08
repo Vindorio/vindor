@@ -1,0 +1,89 @@
+/* Monitor (client.gleam): health checks, Jev and the vector database, the
+   daily alert's runs, the live feed. The base .mark disc is in shell.css. */
+
+.monitor .actions { margin: 0 0 16px; }
+.notice { font-size: 13px; color: var(--muted); margin-left: 4px; }
+
+/* Status tones for .mark. */
+.ok > .mark { background: var(--good); }
+.slow > .mark, .degraded > .mark { background: var(--warn); }
+.fail > .mark, .down > .mark, .alert > .mark, .feed-row.failed .mark { background: var(--bad); }
+
+.verdict { display: flex; align-items: center; font-size: 24px; font-weight: 700; margin: 8px 0 14px; letter-spacing: -0.4px; color: var(--head); }
+.verdict .mark { width: 30px; height: 30px; font-size: 18px; margin-right: 10px; }
+
+.checks { display: flex; flex-direction: column; }
+.hcheck {
+  display: grid; grid-template-columns: 110px 92px 280px 1fr; column-gap: 14px; row-gap: 2px;
+  align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px;
+}
+.check-name { font-weight: 600; }
+.badge { display: flex; align-items: center; }
+.check-ms { text-align: right; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.check-detail { grid-column: 2 / -1; font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+.switch { display: flex; gap: 4px; align-items: center; }
+.switch .muted { margin-right: 4px; }
+
+/* One bar per past check, newest on the right. Height repeats the colour:
+   short = ok, medium = slow, tall = failing, dash = off. */
+.beats { display: flex; align-items: flex-end; justify-content: flex-end; gap: 2px; height: 22px; }
+.beat { width: 5px; border-radius: var(--ui-radius-2xs) var(--ui-radius-2xs) 0 0; background: var(--faint); height: 3px; }
+.beat.ok { height: 8px; background: var(--good); }
+.beat.slow { height: 15px; background: var(--warn); }
+.beat.fail { height: 22px; background: var(--bad); }
+.beat:hover { filter: brightness(1.25); }
+
+.alert { display: flex; align-items: flex-start; font-size: 14px; margin: 10px 0 0; overflow-wrap: anywhere; }
+
+.chart, .run { margin-top: 16px; }
+.chart-title { font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--head); }
+.chart svg { display: block; width: 100%; max-width: 612px; height: auto; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .tick { font-size: 11px; fill: var(--muted); font-family: var(--sans); }
+.chart .hit { fill: transparent; }
+.chart .colmark { fill: var(--series); }
+.chart .col:hover .colmark { fill-opacity: 0.65; }
+
+/* One whole split into parts: 28px tall, 2px gaps, the count inside. */
+.segbar { display: flex; gap: 2px; height: 28px; max-width: 612px; }
+.seg {
+  flex: 1 1 0; min-width: 28px; border-radius: var(--ui-radius-xs); padding: 0 8px;
+  font-size: 13px; font-weight: 600; line-height: 28px;
+}
+.seg.prime, .swatch.prime { background: var(--prime); color: var(--on-prime); }
+.seg.team, .swatch.team { background: var(--team); color: var(--on-team); }
+.seg.pass, .swatch.pass { background: var(--pass); color: var(--on-pass); }
+.monitor .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; margin: 8px 0 0; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: var(--ui-radius-2xs); margin-right: 6px; }
+.run p { margin: 6px 0 0; }
+
+/* The daily alert's last runs. */
+.runs { margin-top: 10px; }
+.runrow {
+  display: grid; grid-template-columns: 150px 96px 1fr; column-gap: 14px;
+  padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; overflow-wrap: anywhere;
+}
+.runstatus { font-weight: 600; }
+
+.feed { max-height: 460px; overflow-y: auto; margin-top: 8px; border-top: 1px solid var(--line); }
+.feed-row {
+  display: grid; grid-template-columns: 64px 62px 1fr 60px 72px; gap: 10px; align-items: baseline;
+  padding: 6px 4px; border-bottom: 1px solid var(--line); font-size: 13px;
+  animation: arrive 2.4s ease-out;
+}
+@keyframes arrive { from { background: var(--flash); } to { background: transparent; } }
+.feed-time, .feed-num { color: var(--muted); font-variant-numeric: tabular-nums; }
+.feed-num { text-align: right; white-space: nowrap; }
+.feed-kind { font-weight: 600; }
+.feed-what { overflow-wrap: anywhere; }
+.feed-what .mark { width: 16px; height: 16px; font-size: 10px; }
+@media (prefers-reduced-motion: reduce) { .feed-row { animation: none; } }
+
+
+@media (max-width: 600px) {
+  .hcheck { grid-template-columns: 1fr auto; }
+  .hcheck .beats { grid-column: 1 / -1; justify-content: flex-start; }
+  .check-detail { grid-column: 1 / -1; }
+  .feed-row { grid-template-columns: 64px 62px 1fr; }
+  .feed-num { display: none; }
+}

@@ -37,8 +37,18 @@ import ui/kit.{
   bytes, chip, compact, meter, ms_text, ordinal, panel, pct, thousands, tile,
   two,
 }
+import ui_system
+import ui_system/alert
+import ui_system/app_bar
+import ui_system/badge
+import ui_system/icon
+import ui_system/role
+import ui_system/theme
 
 pub fn main() -> Nil {
+  // ui_system's interactive widgets are custom elements: register them once,
+  // before the first render.
+  let assert Ok(Nil) = ui_system.register_all()
   let app = lustre.application(init, update, view)
   let assert Ok(_) = lustre.start(app, "#app", Nil)
   Nil
@@ -868,7 +878,8 @@ fn view(model: Model) -> Element(Msg) {
     route.Stats(_) -> True
     _ -> False
   }
-  html.div([class("app")], [
+  // Square corners everywhere; light or dark follows the system.
+  html.div([class("app"), theme.radius(theme.Square)], [
     header(model),
     html.div([attribute.classes([#("page", True), #("wide", wide)])], [
       case model.route {
@@ -888,17 +899,7 @@ fn view(model: Model) -> Element(Msg) {
 
 fn header(model: Model) -> Element(Msg) {
   let link = fn(to: Route, label: String, on: Bool) {
-    html.a(
-      [
-        attribute.href(route.to_path(to)),
-        attribute.classes([#("navlink", True), #("on", on)]),
-        ..case on {
-          True -> [attribute.attribute("aria-current", "page")]
-          False -> []
-        }
-      ],
-      [html.text(label)],
-    )
+    app_bar.link(route.to_path(to), label, current: on)
   }
   let in_stats = case model.route {
     route.Stats(_) -> True
@@ -908,65 +909,62 @@ fn header(model: Model) -> Element(Msg) {
     route.Pursuits | route.Pursuit(_) -> True
     _ -> False
   }
-  html.header([class("top")], [
-    html.div([class("top-inner")], [
-      html.a([class("brand"), attribute.href("/")], [
-        html.span(
-          [class("brand-mark"), attribute.attribute("aria-hidden", "true")],
-          [
-            html.text("V"),
-          ],
-        ),
-        html.span([class("brand-name")], [html.text("Vindor")]),
-      ]),
-      html.nav([attribute.attribute("aria-label", "Screens")], [
-        link(route.Matches, "Matches", model.route == route.Matches),
-        link(route.Search, "Search", model.route == route.Search),
-        link(route.Pursuits, "Pursuits", in_pursuits),
-        link(route.Monitor, "Monitor", model.route == route.Monitor),
-        link(route.Stats(route.Overview), "Stats", in_stats),
-      ]),
-      case model.status {
-        Some(s) ->
-          html.div([class("status")], [
-            html.span(
-              [
-                attribute.classes([
-                  #("chip", True),
-                  #("live", s.jev == "live"),
-                ]),
-              ],
-              [
-                html.text(case s.jev {
-                  "live" -> "Jev live"
-                  _ -> "Jev off: rules"
-                }),
-              ],
-            ),
-            html.span([class("muted status-counts")], [
-              html.text(
-                thousands(s.contracts)
-                <> " contracts · "
-                <> thousands(s.partners)
-                <> " partners",
-              ),
-            ]),
-          ])
-        None -> element.none()
-      },
+  app_bar.app_bar(
+    [class("top")],
+    brand: html.a([class("brand"), attribute.href("/")], [
+      html.span(
+        [class("brand-mark"), attribute.attribute("aria-hidden", "true")],
+        [html.text("V")],
+      ),
+      html.span([class("brand-name")], [html.text("Vindor")]),
     ]),
-  ])
+    links: [
+      link(route.Matches, "Matches", model.route == route.Matches),
+      link(route.Search, "Search", model.route == route.Search),
+      link(route.Pursuits, "Pursuits", in_pursuits),
+      link(route.Monitor, "Monitor", model.route == route.Monitor),
+      link(route.Stats(route.Overview), "Stats", in_stats),
+    ],
+    trailing: case model.status {
+      Some(s) -> [
+        case s.jev {
+          "live" ->
+            badge.badge([badge.outline(), role.success()], [
+              badge.indicator([badge.live()]),
+              html.text("Jev live"),
+            ])
+          _ ->
+            badge.badge([badge.outline(), role.base()], [
+              html.text("Jev off: rules"),
+            ])
+        },
+        html.span([class("muted status-counts")], [
+          html.text(
+            thousands(s.contracts)
+            <> " contracts · "
+            <> thousands(s.partners)
+            <> " partners",
+          ),
+        ]),
+      ]
+      None -> []
+    },
+  )
 }
 
 fn not_found(path: String) -> Element(Msg) {
-  html.main([class("empty")], [
-    html.div([class("eyebrow")], [html.text("Not found")]),
-    html.h2([], [html.text("There is no page at " <> path)]),
-    html.p([class("muted")], [
-      html.a([attribute.href("/")], [html.text("Go to your matches")]),
-      html.text(" or "),
-      html.a([attribute.href("/stats")], [html.text("open Stats")]),
-      html.text("."),
+  html.main([class("not-found")], [
+    alert.polite([role.warning()], [
+      alert.indicator(icon.exclamation_triangle([])),
+      alert.title([], [html.text("There is no page at " <> path)]),
+      alert.content([], [
+        html.p([], [
+          html.a([attribute.href("/")], [html.text("Go to your matches")]),
+          html.text(" or "),
+          html.a([attribute.href("/stats")], [html.text("open Stats")]),
+          html.text("."),
+        ]),
+      ]),
     ]),
   ])
 }
