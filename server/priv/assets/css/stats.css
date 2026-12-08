@@ -230,7 +230,10 @@ a.multiple-name { color: var(--ui-link); }
 
 /* Washes over the series colour read thinner on a dark page. */
 @media (prefers-color-scheme: dark) {
-  .plot .band { fill-opacity: 0.34; }
+  .plot .band { fill-opacity: 0.45; }
+  /* On the dark wash the median dot takes a thin ink ring, so it stands
+     clear of the band it sits on. */
+  .plot .dot { stroke: var(--ui-ink); stroke-width: 1.5; }
   .multiple .wash { fill-opacity: 0.18; }
   .plot .ribbon { fill-opacity: 0.34; }
 }
