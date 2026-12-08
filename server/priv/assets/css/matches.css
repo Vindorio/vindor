@@ -1,48 +1,94 @@
-/* Matches and Search (client.gleam): the profile form, the numbers behind a
-   card, stars and the daily alert. */
+/* Matches and Search (client.gleam). The pieces are ui_system's: cards,
+   buttons, fields, collapses, the probability list, tables, the toggle group.
+   This file only places them and sets a few sizes; colours are --ui-* tokens,
+   so light and dark both follow ui_system. */
 
-/* The profile form's checkbox. */
-.profile .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; margin-bottom: 12px; }
-.profile .check input { width: auto; margin: 0; }
+/* A flexible gap in a row. Pursuits uses it too. */
+.spacer { flex: 1; }
+
+.num { font-variant-numeric: tabular-nums; }
+
+.section-title {
+  font-size: var(--ui-text-lg); font-weight: var(--ui-weight-bold);
+  letter-spacing: -0.01em; line-height: var(--ui-leading-tight);
+}
+
+/* --- Profile --- */
+
+.profile-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--ui-space-md); }
+.profile-card .ui-card-content p { color: var(--ui-ink-2); font-size: var(--ui-text-md); }
+
+/* --- Match cards --- */
+
+/* The route's colour runs down the card's left edge; the badge names it. */
+.match-card { border-inline-start-width: 3px; }
+.match-card.route-prime { border-inline-start-color: var(--ui-primary-500); }
+.match-card.route-team { border-inline-start-color: var(--ui-warning-500); }
+.match-card.route-pass { border-inline-start-color: var(--ui-base-300); }
+
+.route-badge { font-weight: var(--ui-weight-semibold); }
+.track-button { flex: none; white-space: nowrap; }
+
+.match-title { font-size: var(--ui-text-lg); }
+.match-title a, .hit-title a { color: inherit; text-decoration: none; }
+.match-title a:hover, .hit-title a:hover { color: var(--ui-link); text-decoration: underline; text-underline-offset: 2px; }
+
+/* The partner to bring: a quiet box, open at first. */
+.partner { padding: var(--ui-space-xs) var(--ui-space-md) var(--ui-space-sm); background: var(--ui-surface-2); }
+.partner::part(trigger) { font-size: var(--ui-text-sm); }
+.partner-p { font-weight: var(--ui-weight-regular); }
+.excerpt::part(trigger) { font-size: var(--ui-text-sm); font-weight: var(--ui-weight-medium); color: var(--ui-muted); }
+.excerpt p { color: var(--ui-ink-2); }
+
+.match-source { color: var(--ui-muted); }
 
 /* --- The numbers behind a card --- */
 
-.spacer { flex: 1; }
-.evidence { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-.q { margin: 10px 0 14px; }
-.q-head { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; font-size: 13px; margin-bottom: 4px; }
-.q-head strong { font-size: 14px; }
-.closecall { display: inline-flex; align-items: center; font-weight: 600; }
-.closecall .mark { width: 16px; height: 16px; font-size: 11px; margin-right: 5px; }
-.prow {
-  display: grid; grid-template-columns: minmax(0, 1fr) 170px 40px 84px; gap: 10px;
-  align-items: center; padding: 3px 0; font-size: 13px; line-height: 1.35;
+.evidence { padding-top: var(--ui-space-md); border-top: 1px solid var(--ui-border); }
+.q-head { font-size: var(--ui-text-sm); row-gap: 2px; }
+.q-head strong { font-size: var(--ui-text-sm); color: var(--ui-ink); }
+
+/* ui_system's probability list, with room for a level's description. */
+.jev-rows { grid-template-columns: minmax(0, 1fr) minmax(5rem, 160px) 4ch; }
+.jev-rows .ui-probability-label { line-height: var(--ui-leading-snug); }
+.jev-row-name { color: var(--ui-ink); font-weight: var(--ui-weight-medium); }
+.jev-row-tag {
+  margin-inline-start: var(--ui-space-sm); font-size: var(--ui-text-2xs); font-weight: var(--ui-weight-bold);
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--ui-muted); white-space: nowrap;
 }
-.prow.chosen .pname { font-weight: 700; }
-/* A thin bar from a square baseline to a rounded end, on a quiet track. */
-.ptrack { height: 8px; background: var(--well); border-radius: 0 var(--ui-radius-xs) var(--ui-radius-xs) 0; }
-.pfill { display: block; height: 100%; background: var(--series); border-radius: 0 var(--ui-radius-xs) var(--ui-radius-xs) 0; }
-.pfill.prime { background: var(--prime); }
-.pfill.team { background: var(--team); }
-.pfill.pass { background: var(--pass); }
-.pval { text-align: right; font-variant-numeric: tabular-nums; }
-.prow.chosen .pval { font-weight: 700; }
-.ptag { font-size: 12px; color: var(--muted); }
-table.rank { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-table.rank th { font-weight: 400; color: var(--muted); }
-table.rank th, table.rank td { padding: 3px 18px 3px 0; text-align: right; }
-table.rank th:first-child, table.rank td:first-child { text-align: left; }
-table.rank tr.total td { border-top: 1px solid var(--line); font-weight: 600; }
+.ui-probability-winner .jev-row-tag { color: var(--ui-accent-ink); }
 
-/* --- Stars --- */
+.rank-scroll { max-width: 460px; }
+.rank .rank-total > * { font-weight: var(--ui-weight-semibold); }
+.rank tbody tr:not(.rank-total):has(+ .rank-total) > * { border-bottom-color: var(--ui-border-strong); }
 
-button.star { flex: none; white-space: nowrap; }
-button.star.on { border-color: var(--warn); background: var(--warn-soft); font-weight: 600; }
-.card > button.star { margin-top: 4px; }
+/* --- Search --- */
 
+/* A pressed toggle is drawn in the accent's soft fill. Here (the search kind,
+   and the fake feature on Monitor) a toggle is a filter, not Jev's answer,
+   and the accent is kept for that: feed the toggle group primary blue. The
+   custom properties reach into its shadow root. */
+.segmented {
+  --ui-accent-50: var(--ui-primary-50);
+  --ui-accent-100: var(--ui-primary-100);
+  --ui-accent-800: var(--ui-primary-700);
+}
+
+.search-row .search-box { flex: 1 1 12rem; min-width: 0; }
+.search-go { flex: none; }
+
+.hit { --_pad: var(--ui-space-lg); --_gap: var(--ui-space-sm); }
+.hit-score { font-family: var(--ui-font-mono); font-size: var(--ui-text-sm); color: var(--ui-ink); }
+.hit-meter { flex: none; width: 120px; min-width: 0; }
+/* The score is printed before the bar; the meter's own percentage would say
+   it twice. */
+.hit-meter .ui-meter-value { display: none; }
+.hit-title { font-size: var(--ui-text-md); }
+.hit-text { color: var(--ui-ink-2); }
 
 @media (max-width: 600px) {
-  .prow { grid-template-columns: minmax(0, 1fr) 40px; }
-  .prow .ptrack { grid-column: 1 / -1; grid-row: 2; }
-  .prow .ptag { display: none; }
+  .jev-rows { grid-template-columns: minmax(0, 1fr) 4ch; }
+  .jev-rows .ui-probability-row { row-gap: 4px; }
+  .jev-rows .ui-probability-track { grid-column: 1 / -1; grid-row: 2; }
+  .match-top .spacer { display: none; }
 }

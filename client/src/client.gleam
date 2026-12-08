@@ -41,9 +41,22 @@ import ui_system
 import ui_system/alert
 import ui_system/app_bar
 import ui_system/badge
+import ui_system/button
+import ui_system/card
+import ui_system/checkbox
+import ui_system/collapse
+import ui_system/eyebrow
+import ui_system/field
 import ui_system/icon
+import ui_system/input
+import ui_system/layout/cluster
+import ui_system/layout/stack
+import ui_system/meter as ui_meter
 import ui_system/role
+import ui_system/table
+import ui_system/textarea
 import ui_system/theme
+import ui_system/toggle_group
 
 pub fn main() -> Nil {
   // ui_system's interactive widgets are custom elements: register them once,
@@ -972,70 +985,91 @@ fn not_found(path: String) -> Element(Msg) {
 // Matches
 
 fn matches_view(model: Model) -> Element(Msg) {
-  html.main([], [
+  stack.of(html.main, [class("matches-page"), stack.relaxed()], [
     profile_view(model),
-    html.div([class("bar")], [
-      html.h2([], [html.text("What to go after")]),
-      html.span([class("spacer")], []),
-      html.button([event.on_click(UserToggledNumbers)], [
-        html.text(case model.numbers {
-          True -> "Hide the numbers"
-          False -> "Show the numbers"
-        }),
-      ]),
-      html.button(
-        [
-          class("primary"),
-          event.on_click(UserClickedAskJev),
-          attribute.disabled(model.matches == Loading),
-        ],
-        [
-          html.text(case model.matches {
-            Loading -> "Asking Jev…"
-            _ -> "Ask Jev again"
-          }),
-        ],
-      ),
-    ]),
-    case model.matches {
-      NotAsked -> element.none()
-      Loading ->
-        html.p([class("muted")], [html.text("Jev is reading each notice…")])
-      Failed(why) -> html.p([class("error")], [html.text(why)])
-      Loaded(m) ->
-        html.div([], [
-          html.p([class("muted")], [
-            html.text(
-              int.to_string(list.length(m.matches))
-              <> " closest contracts, decided in "
-              <> int.to_string(m.took_ms)
-              <> " ms"
-              <> agreement(m.matches),
-            ),
-          ]),
-          case model.numbers {
-            True ->
-              html.p([class("muted small")], [
-                html.text(
-                  "The numbers: each bar is the probability Jev gave that "
-                  <> "answer. A close call means the two most likely answers "
-                  <> "are within 20 points of each other.",
-                ),
-              ])
-            False -> element.none()
-          },
-          html.div(
-            [class("cards")],
-            list.map(m.matches, fn(match) {
-              match_card(
-                match,
-                model.numbers,
-                following(model, match.contract.id),
-              )
-            }),
+    stack.stack([], [
+      cluster.cluster([class("matches-bar"), cluster.tight()], [
+        html.h2([class("section-title")], [html.text("What to go after")]),
+        html.span([class("spacer")], []),
+        cluster.cluster([cluster.tight()], [
+          button.button(
+            [
+              button.outline(),
+              button.small(),
+              event.on_click(UserToggledNumbers),
+            ],
+            [
+              html.text(case model.numbers {
+                True -> "Hide the numbers"
+                False -> "Show the numbers"
+              }),
+            ],
           ),
-        ])
-    },
+          button.button(
+            [
+              button.small(),
+              event.on_click(UserClickedAskJev),
+              attribute.disabled(model.matches == Loading),
+            ],
+            [
+              html.text(case model.matches {
+                Loading -> "Asking Jev…"
+                _ -> "Ask Jev again"
+              }),
+            ],
+          ),
+        ]),
+      ]),
+      case model.matches {
+        NotAsked -> element.none()
+        Loading ->
+          html.p([class("muted")], [html.text("Jev is reading each notice…")])
+        Failed(why) -> failure(why)
+        Loaded(m) ->
+          stack.stack([], [
+            stack.stack([stack.packed()], [
+              html.p([class("muted")], [
+                html.text(
+                  int.to_string(list.length(m.matches))
+                  <> " closest contracts, decided in "
+                  <> int.to_string(m.took_ms)
+                  <> " ms"
+                  <> agreement(m.matches),
+                ),
+              ]),
+              case model.numbers {
+                True ->
+                  html.p([class("muted small")], [
+                    html.text(
+                      "The numbers: each bar is the probability Jev gave that "
+                      <> "answer. A close call means the two most likely answers "
+                      <> "are within 20 points of each other.",
+                    ),
+                  ])
+                False -> element.none()
+              },
+            ]),
+            stack.stack(
+              [class("match-list")],
+              list.map(m.matches, fn(match) {
+                match_card(
+                  match,
+                  model.numbers,
+                  following(model, match.contract.id),
+                )
+              }),
+            ),
+          ])
+      },
+    ]),
+  ])
+}
+
+/// A request that failed: the reason, in a danger alert.
+fn failure(why: String) -> Element(Msg) {
+  alert.alert([role.danger(), class("failure")], [
+    alert.indicator(icon.cross_circled([])),
+    alert.content([], [html.text(why)]),
   ])
 }
 
@@ -1043,20 +1077,23 @@ fn profile_view(model: Model) -> Element(Msg) {
   case model.profile, model.editing {
     Loading, _ -> html.p([class("muted")], [html.text("Loading profile…")])
     NotAsked, _ -> element.none()
-    Failed(why), _ -> html.p([class("error")], [html.text(why)])
+    Failed(why), _ -> failure(why)
     Loaded(_), True -> profile_form(model.draft)
     Loaded(p), False ->
-      html.section([class("profile")], [
-        html.div([class("bar")], [
-          html.div([], [
-            html.div([class("eyebrow")], [html.text("Matching for")]),
-            html.h2([], [html.text(p.name)]),
+      card.of(html.section, [class("profile-card")], [
+        html.div([class("profile-head")], [
+          card.header([], [
+            card.eyebrow([], [html.text("Matching for")]),
+            card.title_of(html.h2, [], [html.text(p.name)]),
           ]),
-          html.button([event.on_click(UserClickedEdit)], [html.text("Edit")]),
+          button.button(
+            [button.outline(), button.small(), event.on_click(UserClickedEdit)],
+            [html.text("Edit")],
+          ),
         ]),
-        html.p([], [html.text(p.capabilities)]),
-        html.div(
-          [class("chips")],
+        card.content([], [html.p([], [html.text(p.capabilities)])]),
+        cluster.cluster(
+          [cluster.packed()],
           list.flatten([
             list.map(p.naics, fn(n) { chip("NAICS " <> n) }),
             list.map(p.certifications, fn(c) { chip(string.uppercase(c)) }),
@@ -1072,58 +1109,76 @@ fn profile_view(model: Model) -> Element(Msg) {
 }
 
 fn profile_form(d: Draft) -> Element(Msg) {
-  let field = fn(label, input) {
-    html.label([class("field")], [html.span([], [html.text(label)]), input])
+  let text_field = fn(id, label, value, placeholder, on_input) {
+    field.field(
+      [],
+      id:,
+      label: [html.text(label)],
+      help: [],
+      error: [],
+      control: fn(wiring) {
+        input.input([
+          attribute.value(value),
+          case placeholder {
+            "" -> attribute.none()
+            _ -> attribute.placeholder(placeholder)
+          },
+          event.on_input(on_input),
+          ..wiring
+        ])
+      },
+    )
   }
-  html.section([class("profile")], [
-    field(
-      "Name",
-      html.input([attribute.value(d.name), event.on_input(UserEditedName)]),
-    ),
-    field(
-      "What you do",
-      html.textarea(
-        [attribute.rows(3), event.on_input(UserEditedCapabilities)],
-        d.capabilities,
+  card.of(html.section, [class("profile-card")], [
+    card.header([], [card.eyebrow([], [html.text("Matching for")])]),
+    stack.stack([], [
+      text_field("profile-name", "Name", d.name, "", UserEditedName),
+      field.field(
+        [],
+        id: "profile-capabilities",
+        label: [html.text("What you do")],
+        help: [],
+        error: [],
+        control: fn(wiring) {
+          textarea.textarea(
+            [textarea.rows(3), event.on_input(UserEditedCapabilities), ..wiring],
+            d.capabilities,
+          )
+        },
       ),
-    ),
-    field(
-      "NAICS codes",
-      html.input([
-        attribute.value(d.naics),
-        attribute.placeholder("541512, 541519"),
-        event.on_input(UserEditedNaics),
-      ]),
-    ),
-    field(
-      "Certifications",
-      html.input([
-        attribute.value(d.certifications),
-        attribute.placeholder("small, wosb, sdvosb, 8a, hubzone"),
-        event.on_input(UserEditedCerts),
-      ]),
-    ),
-    field(
-      "States",
-      html.input([
-        attribute.value(d.states),
-        attribute.placeholder("VA, MD"),
-        event.on_input(UserEditedStates),
-      ]),
-    ),
-    html.label([class("check")], [
-      html.input([
-        attribute.type_("checkbox"),
-        attribute.checked(d.first_contract),
-        event.on_check(UserToggledFirst),
-      ]),
-      html.text(" This would be our first federal contract"),
+      text_field(
+        "profile-naics",
+        "NAICS codes",
+        d.naics,
+        "541512, 541519",
+        UserEditedNaics,
+      ),
+      text_field(
+        "profile-certs",
+        "Certifications",
+        d.certifications,
+        "small, wosb, sdvosb, 8a, hubzone",
+        UserEditedCerts,
+      ),
+      text_field(
+        "profile-states",
+        "States",
+        d.states,
+        "VA, MD",
+        UserEditedStates,
+      ),
+      checkbox.with_label(
+        [attribute.checked(d.first_contract), event.on_check(UserToggledFirst)],
+        [html.text("This would be our first federal contract")],
+      ),
     ]),
-    html.div([class("actions")], [
-      html.button([class("primary"), event.on_click(UserClickedSave)], [
+    card.footer([], [
+      button.button([event.on_click(UserClickedSave)], [
         html.text("Save and ask Jev"),
       ]),
-      html.button([event.on_click(UserClickedCancel)], [html.text("Cancel")]),
+      button.button([button.outline(), event.on_click(UserClickedCancel)], [
+        html.text("Cancel"),
+      ]),
     ]),
   ])
 }
@@ -1148,18 +1203,24 @@ fn following(model: Model, id: String) -> Following {
 fn track_button(id: String, state: Following) -> Element(Msg) {
   case state {
     Tracked ->
-      html.a(
+      button.link(
         [
-          class("tracked-link"),
+          class("track-button"),
+          button.soft(),
+          button.small(),
+          role.success(),
           attribute.href(route.to_path(route.Pursuit(id:))),
           attribute.title("Tracked. Open its pursuit: stage, facts, history."),
         ],
         [html.text("✓ Tracked · open")],
       )
     _ ->
-      html.button(
+      button.button(
         [
-          attribute.classes([#("small", True), #("star", True)]),
+          class("track-button"),
+          button.outline(),
+          button.small(),
+          role.base(),
           attribute.disabled(state == Starting),
           attribute.title(
             "Track it: follow it from here to the award result. The alert "
@@ -1177,53 +1238,79 @@ fn track_button(id: String, state: Following) -> Element(Msg) {
   }
 }
 
+/// The colour of a route, as a ui_system role: prime is the primary blue,
+/// team the warning amber (a go, with a condition), pass the neutral greys.
+/// The magenta accent stays for Jev's answer.
+fn route_role(route: String) -> attribute.Attribute(msg) {
+  case route {
+    "prime" -> role.primary()
+    "team" -> role.warning()
+    _ -> role.base()
+  }
+}
+
+fn route_badge(route: String) -> Element(Msg) {
+  badge.badge([badge.soft(), route_role(route), class("route-badge")], [
+    badge.indicator([]),
+    html.text(route_label(route)),
+  ])
+}
+
 fn match_card(m: Match, numbers: Bool, state: Following) -> Element(Msg) {
   let c = m.contract
-  html.article([attribute.classes([#("card", True), #(m.route, True)])], [
-    html.div([class("bar")], [
-      html.span([class("route " <> m.route)], [html.text(route_label(m.route))]),
+  card.of(html.article, [class("match-card route-" <> m.route)], [
+    cluster.cluster([class("match-top"), cluster.tight()], [
+      route_badge(m.route),
       html.span([class("spacer")], []),
-      html.span([class("muted small")], [html.text("rank " <> pct(m.rank))]),
+      html.span([class("muted small num")], [html.text("rank " <> pct(m.rank))]),
       track_button(c.id, state),
     ]),
-    html.h3([], [
-      html.a([attribute.href(c.link), attribute.target("_blank")], [
-        html.text(c.title),
+    card.header([], [
+      card.title([class("match-title")], [
+        html.a([attribute.href(c.link), attribute.target("_blank")], [
+          html.text(c.title),
+        ]),
+      ]),
+      html.p([class("muted small")], [
+        html.text(
+          [
+            c.agency,
+            c.kind,
+            "NAICS " <> c.naics,
+            c.set_aside_label,
+            c.state,
+            "due " <> c.deadline,
+          ]
+          |> list.filter(fn(s) { s != "" && s != "None" })
+          |> string.join(" · "),
+        ),
       ]),
     ]),
-    html.p([class("muted small")], [
-      html.text(
-        [
-          c.agency,
-          c.kind,
-          "NAICS " <> c.naics,
-          c.set_aside_label,
-          c.state,
-          "due " <> c.deadline,
-        ]
-        |> list.filter(fn(s) { s != "" && s != "None" })
-        |> string.join(" · "),
+    stack.stack([stack.tight(), class("match-meters")], [
+      meter("Fit", m.fit.score /. int.to_float(m.fit.top), m.fit.label),
+      meter("May bid as prime", m.eligible, case m.eligible >=. 0.5 {
+        True -> "Yes, under this set-aside"
+        False -> "No: the set-aside needs a certification you don't have"
+      }),
+      meter(
+        "Can deliver alone",
+        m.capacity.score /. int.to_float(m.capacity.top),
+        m.capacity.label,
       ),
     ]),
-    meter("Fit", m.fit.score /. int.to_float(m.fit.top), m.fit.label),
-    meter("May bid as prime", m.eligible, case m.eligible >=. 0.5 {
-      True -> "Yes, under this set-aside"
-      False -> "No: the set-aside needs a certification you don't have"
-    }),
-    meter(
-      "Can deliver alone",
-      m.capacity.score /. int.to_float(m.capacity.top),
-      m.capacity.label,
-    ),
     case m.partner {
       Some(p) ->
-        html.div([class("partner")], [
-          html.strong([], [html.text("Team with " <> p.name)]),
-          html.text(case p.probability >. 0.0 {
-            True -> " (" <> pct(p.probability) <> ")"
-            False -> ""
-          }),
-          html.div([class("muted small")], [
+        collapse.collapse([class("partner"), collapse.default_expanded(True)], [
+          collapse.trigger([], [
+            html.text("Team with " <> p.name),
+            html.span([class("muted partner-p")], [
+              html.text(case p.probability >. 0.0 {
+                True -> " (" <> pct(p.probability) <> ")"
+                False -> ""
+              }),
+            ]),
+          ]),
+          html.p([class("muted small")], [
             html.text(
               p.capabilities
               <> " "
@@ -1233,15 +1320,15 @@ fn match_card(m: Match, numbers: Bool, state: Following) -> Element(Msg) {
         ])
       None -> element.none()
     },
-    html.details([], [
-      html.summary([class("muted small")], [html.text("Notice excerpt")]),
+    collapse.collapse([class("excerpt")], [
+      collapse.trigger([], [html.text("Notice excerpt")]),
       html.p([class("small")], [html.text(c.excerpt <> "…")]),
     ]),
     case numbers, m.evidence.terms {
       False, _ | True, [] -> element.none()
       True, _ -> evidence_view(m)
     },
-    html.p([class("muted tiny")], [
+    html.p([class("muted tiny match-source")], [
       html.text(case m.source {
         "jev" ->
           "Decided by "
@@ -1290,35 +1377,51 @@ fn route_label(route: String) -> String {
 // Search
 
 fn search_view(model: Model) -> Element(Msg) {
-  let kind = fn(k, label) {
-    html.button(
-      [
-        attribute.classes([#("tab", True), #("on", model.kind == k)]),
-        event.on_click(UserPickedKind(k)),
-      ],
-      [html.text(label)],
-    )
-  }
-  html.main([], [
-    html.section([class("profile")], [
-      html.div([class("eyebrow")], [
-        html.text("Vector search, on this computer"),
+  stack.of(html.main, [class("search-page"), stack.relaxed()], [
+    card.of(html.section, [class("search-card")], [
+      card.header([], [
+        card.eyebrow([], [html.text("Vector search, on this computer")]),
       ]),
-      html.div([class("searchbox")], [
-        html.input([
-          attribute.value(model.query),
-          attribute.placeholder("e.g. janitorial services at an air base"),
-          event.on_input(UserTypedQuery),
-          event.on_keydown(UserPressedKey),
+      cluster.cluster([class("search-row"), cluster.tight()], [
+        input.container([input.large(), class("search-box")], [
+          input.leading([], [icon.magnifying_glass([])]),
+          input.input([
+            attribute.value(model.query),
+            attribute.placeholder("e.g. janitorial services at an air base"),
+            attribute.aria_label("Search"),
+            event.on_input(UserTypedQuery),
+            event.on_keydown(UserPressedKey),
+          ]),
         ]),
-        html.button([class("primary"), event.on_click(UserClickedSearch)], [
-          html.text("Search"),
-        ]),
+        button.button(
+          [
+            button.large(),
+            class("search-go"),
+            event.on_click(UserClickedSearch),
+          ],
+          [html.text("Search")],
+        ),
       ]),
-      html.div([class("kinds")], [
-        kind("contract", "Contracts"),
-        kind("partner", "Partners"),
-      ]),
+      toggle_group.toggle_group(
+        [
+          class("segmented"),
+          toggle_group.label("What to search"),
+          toggle_group.required(),
+          toggle_group.small(),
+          toggle_group.value([model.kind]),
+          toggle_group.on_change(fn(pressed) {
+            case pressed {
+              [kind, ..] -> UserPickedKind(kind)
+              // Pressing the pressed one again searches again, as before.
+              [] -> UserPickedKind(model.kind)
+            }
+          }),
+        ],
+        [
+          toggle_group.item(value: "contract", label: "Contracts"),
+          toggle_group.item(value: "partner", label: "Partners"),
+        ],
+      ),
     ]),
     case model.results {
       NotAsked ->
@@ -1326,9 +1429,9 @@ fn search_view(model: Model) -> Element(Msg) {
           html.text("Search by meaning: words don't have to match."),
         ])
       Loading -> html.p([class("muted")], [html.text("Searching…")])
-      Failed(why) -> html.p([class("error")], [html.text(why)])
+      Failed(why) -> failure(why)
       Loaded(r) ->
-        html.div([], [
+        stack.stack([], [
           html.p([class("muted")], [
             html.text(
               int.to_string(list.length(r.hits))
@@ -1337,8 +1440,8 @@ fn search_view(model: Model) -> Element(Msg) {
               <> " ms",
             ),
           ]),
-          html.div(
-            [class("cards")],
+          stack.stack(
+            [class("hit-list"), stack.tight()],
             list.map(r.hits, fn(hit) {
               hit_row(hit, case r.kind {
                 "contract" -> Some(following(model, hit.id))
@@ -1353,34 +1456,37 @@ fn search_view(model: Model) -> Element(Msg) {
 
 /// `state` is `None` for a partner, which can't be tracked.
 fn hit_row(h: Hit, state: Option(Following)) -> Element(Msg) {
-  html.article([class("card")], [
-    html.div([class("meter")], [
-      html.span([class("label")], [html.text(two(h.score))]),
-      html.span([class("track")], [
-        html.span(
-          [
-            class("fill"),
-            attribute.style("width", pct(float.clamp(h.score, 0.0, 1.0))),
-          ],
-          [],
-        ),
-      ]),
-    ]),
-    html.h3([], [
-      case h.link {
-        "" -> html.text(h.title)
-        link ->
-          html.a([attribute.href(link), attribute.target("_blank")], [
-            html.text(h.title),
-          ])
+  card.of(html.article, [class("hit")], [
+    cluster.cluster([class("hit-top"), cluster.tight()], [
+      html.span([class("hit-score num")], [html.text(two(h.score))]),
+      ui_meter.meter(
+        [
+          ui_meter.smooth(),
+          class("hit-meter"),
+          attribute.aria_label("Similarity"),
+        ],
+        value: float.clamp(h.score, 0.0, 1.0),
+        max: 1.0,
+      ),
+      html.span([class("spacer")], []),
+      case state {
+        Some(state) -> track_button(h.id, state)
+        None -> element.none()
       },
     ]),
-    html.p([class("muted small")], [html.text(h.meta)]),
-    html.p([class("small")], [html.text(h.text)]),
-    case state {
-      Some(state) -> track_button(h.id, state)
-      None -> element.none()
-    },
+    card.header([], [
+      card.title([class("hit-title")], [
+        case h.link {
+          "" -> html.text(h.title)
+          link ->
+            html.a([attribute.href(link), attribute.target("_blank")], [
+              html.text(h.title),
+            ])
+        },
+      ]),
+      html.p([class("muted small")], [html.text(h.meta)]),
+    ]),
+    html.p([class("small hit-text")], [html.text(h.text)]),
   ])
 }
 
@@ -1786,7 +1892,7 @@ fn event_decoder() -> decode.Decoder(Event) {
 fn monitor_view(model: Model) -> Element(Msg) {
   case model.monitor {
     Loaded(m) ->
-      html.div([class("monitor")], [
+      stack.stack([class("monitor")], [
         health_panel(m.health),
         actions(model),
         case m.alerts.mail {
@@ -1797,7 +1903,7 @@ fn monitor_view(model: Model) -> Element(Msg) {
         vectors_panel(m.vectors),
         feed(model.events),
       ])
-    Failed(e) -> html.p([class("error")], [html.text(e)])
+    Failed(e) -> failure(e)
     _ -> html.p([class("muted")], [html.text("Loading…")])
   }
 }
@@ -1813,6 +1919,21 @@ fn status_words(status: String) -> #(String, String) {
   }
 }
 
+/// A check's status as a kit badge: glyph and word, in the status's tone.
+fn status_badge(status: String) -> Element(Msg) {
+  let #(mark, word) = status_words(status)
+  kit.badge(
+    case status {
+      "ok" -> "good"
+      "slow" -> "warn"
+      "fail" -> "bad"
+      _ -> "quiet"
+    },
+    mark,
+    word,
+  )
+}
+
 fn health_panel(h: Health) -> Element(Msg) {
   let named = fn(status) {
     h.checks
@@ -1820,36 +1941,46 @@ fn health_panel(h: Health) -> Element(Msg) {
     |> list.map(fn(c) { c.name })
     |> string.join(", ")
   }
-  let #(mark, headline) = case h.status {
-    "ok" -> #("✓", "Everything is working")
-    "degraded" -> #("!", "Slow: " <> named("slow"))
-    _ -> #("✕", "Failing: " <> named("fail"))
+  let #(tone, glyph, headline) = case h.status {
+    "ok" -> #(
+      role.success(),
+      icon.check_circled([icon.size("20px")]),
+      "Everything is working",
+    )
+    "degraded" -> #(
+      role.warning(),
+      icon.exclamation_triangle([icon.size("20px")]),
+      "Slow: " <> named("slow"),
+    )
+    _ -> #(
+      role.danger(),
+      icon.cross_circled([icon.size("20px")]),
+      "Failing: " <> named("fail"),
+    )
   }
   panel("Health", [
-    html.div([attribute.classes([#("verdict", True), #(h.status, True)])], [
-      html.span([class("mark")], [html.text(mark)]),
-      html.span([], [html.text(headline)]),
-    ]),
-    html.div([class("checks")], list.map(h.checks, check_row(_, h.fake_mode))),
-    html.p([class("muted small")], [
-      html.text(
-        "Checked every 5 seconds. Each bar is one check, newest on the right: "
-        <> "short is OK, medium is slow, tall is failing, a dash is off. "
-        <> "The same checks run on demand at /health, which answers 200, "
-        <> "or 503 when one is failing.",
-      ),
+    stack.stack([], [
+      alert.polite([tone, alert.soft(), class("verdict")], [
+        alert.indicator(glyph),
+        alert.title([], [html.text(headline)]),
+      ]),
+      html.div([class("checks")], list.map(h.checks, check_row(_, h.fake_mode))),
+      html.p([class("muted small")], [
+        html.text(
+          "Checked every 5 seconds. Each bar is one check, newest on the right: "
+          <> "short is OK, medium is slow, tall is failing, a dash is off. "
+          <> "The same checks run on demand at /health, which answers 200, "
+          <> "or 503 when one is failing.",
+        ),
+      ]),
     ]),
   ])
 }
 
 fn check_row(c: Check, fake_mode: String) -> Element(Msg) {
-  let #(mark, word) = status_words(c.status)
   html.div([class("hcheck")], [
     html.div([class("check-name")], [html.text(c.name)]),
-    html.div([attribute.classes([#("badge", True), #(c.status, True)])], [
-      html.span([class("mark")], [html.text(mark)]),
-      html.text(word),
-    ]),
+    html.div([class("check-status")], [status_badge(c.status)]),
     html.div(
       [
         class("beats"),
@@ -1877,7 +2008,7 @@ fn check_row(c: Check, fake_mode: String) -> Element(Msg) {
         )
       }),
     ),
-    html.div([class("check-ms")], [html.text(ms_text(c.ms))]),
+    html.div([class("check-ms num")], [html.text(ms_text(c.ms))]),
     html.div([class("check-detail")], [
       // The buttons come first so they stay put when the detail changes.
       case c.name {
@@ -1889,43 +2020,51 @@ fn check_row(c: Check, fake_mode: String) -> Element(Msg) {
   ])
 }
 
-/// The fake feature is a pretend dependency. These buttons choose how it
+/// The fake feature is a pretend dependency. These toggles choose how it
 /// behaves, so you can watch the health check react.
 fn fake_switch(current: String) -> Element(Msg) {
-  html.div([class("switch")], [
+  cluster.cluster([class("fake-switch"), cluster.tight()], [
     html.span([class("muted")], [html.text("Make it:")]),
-    ..list.map(fake_modes, fn(mode) {
-      html.button(
-        [
-          attribute.classes([#("small", True), #("on", mode == current)]),
-          attribute.aria_pressed(case mode == current {
-            True -> "true"
-            False -> "false"
-          }),
-          event.on_click(UserPickedFakeMode(mode)),
-        ],
-        [html.text(mode)],
-      )
-    })
+    toggle_group.toggle_group(
+      [
+        class("segmented"),
+        toggle_group.label("Make the fake feature"),
+        toggle_group.required(),
+        toggle_group.small(),
+        toggle_group.value([current]),
+        toggle_group.on_change(fn(pressed) {
+          case pressed {
+            [mode, ..] -> UserPickedFakeMode(mode)
+            [] -> UserPickedFakeMode(current)
+          }
+        }),
+      ],
+      list.map(fake_modes, fn(mode) {
+        toggle_group.item(value: mode, label: mode)
+      }),
+    ),
   ])
 }
 
 // Buttons
 
 fn actions(model: Model) -> Element(Msg) {
-  html.div([class("actions")], [
-    html.button([event.on_click(UserClickedPing)], [html.text("Ping Jev")]),
-    html.button(
+  cluster.cluster([class("monitor-actions"), cluster.tight()], [
+    button.button([button.outline(), event.on_click(UserClickedPing)], [
+      html.text("Ping Jev"),
+    ]),
+    button.button(
       [
+        button.outline(),
         event.on_click(UserClickedRunMatches),
         attribute.disabled(model.matches == Loading),
       ],
       [html.text("Run matches")],
     ),
-    html.button([event.on_click(UserClickedSampleSearch)], [
+    button.button([button.outline(), event.on_click(UserClickedSampleSearch)], [
       html.text("Run a sample search"),
     ]),
-    html.button([event.on_click(UserClickedClearCache)], [
+    button.button([button.outline(), event.on_click(UserClickedClearCache)], [
       html.text("Clear Jev cache"),
     ]),
     html.span([class("notice"), attribute.role("status")], [
@@ -1938,88 +2077,115 @@ fn actions(model: Model) -> Element(Msg) {
 
 fn alerts_panel(a: Alerts) -> Element(Msg) {
   panel("Daily alert", [
-    html.div([class("tiles")], [
-      tile("Open notices", thousands(a.open), case a.ingest {
-        Some(ingest) -> "refreshed " <> local_time(ingest.at)
-        None -> "sample only: run make pull ingest"
-      }),
-      tile(
-        "Waiting",
-        thousands(a.waiting),
-        "new since the last alert; Jev judges the "
-          <> int.to_string(a.pool)
-          <> " closest",
-      ),
-      tile("Emailed so far", thousands(a.emailed), "never sent twice"),
-      tile("Tracked", int.to_string(a.tracked), "reminded at 7 and 2 days"),
-    ]),
-    html.p([class("small")], [
-      html.text(case a.live {
-        True -> "Mail is live: the alert goes to " <> a.to <> "."
-        False ->
-          "Mail is a "
-          <> a.mail
-          <> ". The email is written to data/last-alert.html instead of sent."
-      }),
-      html.text(
-        " It keeps notices that are not a pass and rank "
-        <> two(a.min_rank)
-        <> " or higher, the best "
-        <> int.to_string(a.max_items)
-        <> ".",
-      ),
-    ]),
-    html.div([class("actions")], [
-      html.button([event.on_click(UserClickedSendAlert)], [
-        html.text(case a.live {
-          True -> "Send alert now"
-          False -> "Run the alert now (dry run)"
+    stack.stack([], [
+      html.div([class("tiles")], [
+        tile("Open notices", thousands(a.open), case a.ingest {
+          Some(ingest) -> "refreshed " <> local_time(ingest.at)
+          None -> "sample only: run make pull ingest"
         }),
+        tile(
+          "Waiting",
+          thousands(a.waiting),
+          "new since the last alert; Jev judges the "
+            <> int.to_string(a.pool)
+            <> " closest",
+        ),
+        tile("Emailed so far", thousands(a.emailed), "never sent twice"),
+        tile("Tracked", int.to_string(a.tracked), "reminded at 7 and 2 days"),
       ]),
-      html.a(
-        [
-          class("small"),
-          attribute.href("/alert/preview"),
-          attribute.target("_blank"),
-        ],
-        [html.text("Preview the email")],
-      ),
-    ]),
-    case a.ingest {
-      Some(Ingest(ok: False, summary:, ..)) ->
-        html.p([class("alert")], [
-          html.span([class("mark fail")], [html.text("✕")]),
-          html.span([], [html.text("Last ingest: " <> summary)]),
-        ])
-      _ -> element.none()
-    },
-    case a.last {
-      [] ->
-        html.p([class("muted small")], [
-          html.text("No alert has run yet."),
-        ])
-      runs ->
-        html.div(
-          [class("runs")],
-          list.map(runs, fn(run) {
-            html.div([class("runrow")], [
-              html.span([class("muted")], [html.text(local_time(run.at))]),
-              html.span([class("runstatus")], [html.text(run.status)]),
-              html.span([], [
-                html.text(case run.subject {
-                  "" -> run.detail
-                  subject -> subject
-                }),
-                case run.status, run.detail {
-                  "failed", detail if detail != "" ->
-                    html.span([class("muted")], [html.text(" · " <> detail)])
-                  _, _ -> element.none()
-                },
-              ]),
-            ])
+      html.p([class("small")], [
+        html.text(case a.live {
+          True -> "Mail is live: the alert goes to " <> a.to <> "."
+          False ->
+            "Mail is a "
+            <> a.mail
+            <> ". The email is written to data/last-alert.html instead of sent."
+        }),
+        html.text(
+          " It keeps notices that are not a pass and rank "
+          <> two(a.min_rank)
+          <> " or higher, the best "
+          <> int.to_string(a.max_items)
+          <> ".",
+        ),
+      ]),
+      cluster.cluster([cluster.tight()], [
+        button.button([button.outline(), event.on_click(UserClickedSendAlert)], [
+          html.text(case a.live {
+            True -> "Send alert now"
+            False -> "Run the alert now (dry run)"
           }),
-        )
-    },
+        ]),
+        button.link(
+          [
+            button.ghost(),
+            attribute.href("/alert/preview"),
+            attribute.target("_blank"),
+          ],
+          [html.text("Preview the email")],
+        ),
+      ]),
+      case a.ingest {
+        Some(Ingest(ok: False, summary:, ..)) ->
+          alert.polite([role.danger()], [
+            alert.indicator(icon.cross_circled([])),
+            alert.content([], [html.text("Last ingest: " <> summary)]),
+          ])
+        _ -> element.none()
+      },
+      case a.last {
+        [] ->
+          html.p([class("muted small")], [
+            html.text("No alert has run yet."),
+          ])
+        runs ->
+          table.scroll([attribute.aria_label("The last alerts")], [
+            table.table([table.compact(), class("runs")], [
+              table.head([], [
+                table.row([], [
+                  table.header([], [html.text("Ran")]),
+                  table.header([], [html.text("Status")]),
+                  table.header([], [html.text("Email")]),
+                ]),
+              ]),
+              table.body(
+                [],
+                list.map(runs, fn(run) {
+                  table.row([], [
+                    table.cell([class("muted num")], [
+                      html.text(local_time(run.at)),
+                    ]),
+                    table.cell([], [
+                      kit.badge(
+                        case run.status {
+                          "failed" -> "bad"
+                          "sent" -> "good"
+                          _ -> "quiet"
+                        },
+                        "",
+                        run.status,
+                      ),
+                    ]),
+                    table.cell([], [
+                      html.text(case run.subject {
+                        "" -> run.detail
+                        subject -> subject
+                      }),
+                      case run.status, run.detail {
+                        "failed", detail if detail != "" ->
+                          html.span([class("muted")], [
+                            html.text(" · " <> detail),
+                          ])
+                        _, _ -> element.none()
+                      },
+                    ]),
+                  ])
+                }),
+              ),
+            ]),
+          ])
+      },
+    ]),
   ])
 }
 
@@ -2027,86 +2193,93 @@ fn alerts_panel(a: Alerts) -> Element(Msg) {
 
 fn jev_panel(j: JevStats) -> Element(Msg) {
   panel("Jev", [
-    html.div([class("tiles")], [
-      tile(
-        "State",
-        case j.state {
-          "live" -> "Live"
-          _ -> "Off"
-        },
-        case j.state, j.answered_by {
-          "live", "" -> "key set, no answers yet"
-          "live", model -> "answered by " <> model
-          _, _ -> "no key: matches use the rules"
-        },
+    stack.stack([], [
+      html.div([class("tiles")], [
+        tile(
+          "State",
+          case j.state {
+            "live" -> "Live"
+            _ -> "Off"
+          },
+          case j.state, j.answered_by {
+            "live", "" -> "key set, no answers yet"
+            "live", model -> "answered by " <> model
+            _, _ -> "no key: matches use the rules"
+          },
+        ),
+        tile(
+          "Calls",
+          compact(j.calls),
+          int.to_string(j.live)
+            <> " live · "
+            <> int.to_string(j.cached)
+            <> " cached · "
+            <> int.to_string(j.failed)
+            <> " failed",
+        ),
+        tile(
+          "Cache hit rate",
+          case j.live + j.cached {
+            0 -> "–"
+            _ -> pct(j.hit_rate)
+          },
+          compact(j.cache_rows) <> " answers stored",
+        ),
+        tile(
+          "Input tokens paid for",
+          compact(j.tokens_spent),
+          money(j.cost_usd)
+            <> " · "
+            <> compact(j.tokens_saved)
+            <> " saved by cache",
+        ),
+        tile(
+          "Median live call",
+          case j.live {
+            0 -> "–"
+            _ -> ms_text(j.p50)
+          },
+          case j.live {
+            0 -> "no live calls yet"
+            _ -> "95 in 100 under " <> ms_text(j.p95)
+          },
+        ),
+      ]),
+      case j.last_error {
+        Some(LastError(at:, summary:, current: True)) ->
+          alert.polite([role.danger()], [
+            alert.indicator(icon.cross_circled([])),
+            alert.content([], [
+              html.text(
+                "Last call failed at " <> local_time(at) <> ". " <> summary,
+              ),
+            ]),
+          ])
+        Some(LastError(at:, summary:, current: False)) ->
+          html.p([class("muted small")], [
+            html.text(
+              "A call failed at "
+              <> local_time(at)
+              <> "; calls since then worked. "
+              <> summary,
+            ),
+          ])
+        None -> element.none()
+      },
+      chart(
+        "Time of each live call, last "
+          <> int.to_string(list.length(j.latencies)),
+        "No live calls yet. Press Ping Jev.",
+        j.latencies,
       ),
-      tile(
-        "Calls",
-        compact(j.calls),
-        int.to_string(j.live)
-          <> " live · "
-          <> int.to_string(j.cached)
-          <> " cached · "
-          <> int.to_string(j.failed)
-          <> " failed",
-      ),
-      tile(
-        "Cache hit rate",
-        case j.live + j.cached {
-          0 -> "–"
-          _ -> pct(j.hit_rate)
-        },
-        compact(j.cache_rows) <> " answers stored",
-      ),
-      tile(
-        "Input tokens paid for",
-        compact(j.tokens_spent),
-        money(j.cost_usd)
-          <> " · "
-          <> compact(j.tokens_saved)
-          <> " saved by cache",
-      ),
-      tile(
-        "Median live call",
-        case j.live {
-          0 -> "–"
-          _ -> ms_text(j.p50)
-        },
-        case j.live {
-          0 -> "no live calls yet"
-          _ -> "95 in 100 under " <> ms_text(j.p95)
-        },
-      ),
+      case j.last_run {
+        Some(run) -> last_run(run)
+        None ->
+          html.p([class("muted small")], [
+            html.text("No match run yet. Press Run matches."),
+          ])
+      },
     ]),
-    case j.last_error {
-      Some(LastError(at:, summary:, current: True)) ->
-        html.p([class("alert")], [
-          html.span([class("mark")], [html.text("✕")]),
-          html.text("Last call failed at " <> local_time(at) <> ". " <> summary),
-        ])
-      Some(LastError(at:, summary:, current: False)) ->
-        html.p([class("muted small")], [
-          html.text(
-            "A call failed at "
-            <> local_time(at)
-            <> "; calls since then worked. "
-            <> summary,
-          ),
-        ])
-      None -> element.none()
-    },
-    chart(
-      "Time of each live call, last " <> int.to_string(list.length(j.latencies)),
-      "No live calls yet. Press Ping Jev.",
-      j.latencies,
-    ),
-    case j.last_run {
-      Some(run) -> last_run(run)
-      None ->
-        html.p([class("muted small")], [
-          html.text("No match run yet. Press Run matches."),
-        ])
-    },
   ])
 }
 
@@ -2117,7 +2290,7 @@ fn last_run(run: Run) -> Element(Msg) {
     #("pass", "Pass", run.pass),
   ]
   let of_total = " of " <> int.to_string(run.contracts)
-  html.div([class("run")], [
+  stack.stack([stack.tight(), class("run")], [
     html.div([class("chart-title")], [
       html.text(
         "Last match run, "
@@ -2145,7 +2318,8 @@ fn last_run(run: Run) -> Element(Msg) {
         |> list.map(fn(p) {
           html.div(
             [
-              class("seg " <> p.0),
+              class("seg"),
+              route_role(p.0),
               attribute.style("flex-grow", int.to_string(p.2)),
               attribute.title(p.1 <> ": " <> int.to_string(p.2) <> of_total),
             ],
@@ -2153,11 +2327,11 @@ fn last_run(run: Run) -> Element(Msg) {
           )
         }),
     ),
-    html.div(
-      [class("legend")],
+    cluster.cluster(
+      [class("run-legend"), cluster.tight()],
       list.map(parts, fn(p) {
-        html.span([], [
-          html.span([class("swatch " <> p.0)], []),
+        html.span([class("run-key")], [
+          html.span([class("run-swatch"), route_role(p.0)], []),
           html.text(case p.2 {
             // A part at zero draws no block, so its number goes here.
             0 -> p.1 <> " 0"
@@ -2189,45 +2363,52 @@ fn last_run(run: Run) -> Element(Msg) {
 fn vectors_panel(v: VectorStats) -> Element(Msg) {
   let problems = v.stale + v.zero + v.missing
   panel("Vector database", [
-    html.div([class("tiles")], [
-      tile(
-        "Vectors",
-        compact(v.contract + v.partner),
-        int.to_string(v.contract)
-          <> " contracts · "
-          <> int.to_string(v.partner)
-          <> " partners",
+    stack.stack([], [
+      html.div([class("tiles")], [
+        tile(
+          "Vectors",
+          compact(v.contract + v.partner),
+          int.to_string(v.contract)
+            <> " contracts · "
+            <> int.to_string(v.partner)
+            <> " partners",
+        ),
+        tile("Dimensions", int.to_string(v.dims), v.recipe),
+        tile("Database file", bytes(v.db_bytes), "SQLite, all tables"),
+        tile("Searches", compact(v.searches), case v.searches {
+          0 -> "none yet"
+          _ ->
+            "median "
+            <> ms_text(v.p50)
+            <> " · 95 in 100 under "
+            <> ms_text(v.p95)
+        }),
+        tile(
+          "Problems",
+          int.to_string(problems),
+          int.to_string(v.missing)
+            <> " missing · "
+            <> int.to_string(v.zero)
+            <> " all zeros · "
+            <> int.to_string(v.stale)
+            <> " old recipe",
+        ),
+      ]),
+      chart(
+        "Time of each search, last " <> int.to_string(list.length(v.latencies)),
+        "No searches yet. Press Run a sample search.",
+        v.latencies,
       ),
-      tile("Dimensions", int.to_string(v.dims), v.recipe),
-      tile("Database file", bytes(v.db_bytes), "SQLite, all tables"),
-      tile("Searches", compact(v.searches), case v.searches {
-        0 -> "none yet"
-        _ ->
-          "median " <> ms_text(v.p50) <> " · 95 in 100 under " <> ms_text(v.p95)
-      }),
-      tile(
-        "Problems",
-        int.to_string(problems),
-        int.to_string(v.missing)
-          <> " missing · "
-          <> int.to_string(v.zero)
-          <> " all zeros · "
-          <> int.to_string(v.stale)
-          <> " old recipe",
-      ),
+      case v.last_embed {
+        Some(#(at, summary)) ->
+          html.p([class("muted small")], [
+            html.text(
+              "Last embedding run, " <> local_time(at) <> ": " <> summary,
+            ),
+          ])
+        None -> element.none()
+      },
     ]),
-    chart(
-      "Time of each search, last " <> int.to_string(list.length(v.latencies)),
-      "No searches yet. Press Run a sample search.",
-      v.latencies,
-    ),
-    case v.last_embed {
-      Some(#(at, summary)) ->
-        html.p([class("muted small")], [
-          html.text("Last embedding run, " <> local_time(at) <> ": " <> summary),
-        ])
-      None -> element.none()
-    },
   ])
 }
 
@@ -2383,7 +2564,7 @@ fn feed(events: List(Event)) -> Element(Msg) {
     case events {
       [] -> html.p([class("muted small")], [html.text("Nothing yet.")])
       _ ->
-        keyed.div(
+        keyed.ul(
           [class("feed")],
           list.map(events, fn(e) { #(int.to_string(e.id), feed_row(e)) }),
         )
@@ -2392,8 +2573,8 @@ fn feed(events: List(Event)) -> Element(Msg) {
 }
 
 fn feed_row(e: Event) -> Element(Msg) {
-  html.div([attribute.classes([#("feed-row", True), #("failed", !e.ok)])], [
-    html.span([class("feed-time")], [html.text(local_time(e.at))]),
+  html.li([attribute.classes([#("feed-row", True), #("failed", !e.ok)])], [
+    html.span([class("feed-time num")], [html.text(local_time(e.at))]),
     html.span([class("feed-kind")], [
       html.text(case e.kind {
         "jev" -> "Jev"
@@ -2408,11 +2589,14 @@ fn feed_row(e: Event) -> Element(Msg) {
     html.span([class("feed-what")], [
       case e.ok {
         True -> element.none()
-        False -> html.span([class("mark")], [html.text("✕")])
+        False ->
+          html.span([class("feed-fail")], [
+            icon.labelled(icon.cross_circled, "Failed", []),
+          ])
       },
       html.text(e.summary),
     ]),
-    html.span([class("feed-num")], [
+    html.span([class("feed-num num")], [
       html.text(case e.kind, e.cached {
         "jev", True -> "cached"
         "boot", _ -> ""
@@ -2420,7 +2604,7 @@ fn feed_row(e: Event) -> Element(Msg) {
         _, _ -> ms_text(e.ms)
       }),
     ]),
-    html.span([class("feed-num")], [
+    html.span([class("feed-num num")], [
       html.text(case e.kind, e.ok {
         "jev", True -> thousands(e.tokens) <> " tok"
         _, _ -> ""
@@ -2447,8 +2631,8 @@ const close_call_gap = 0.2
 
 fn evidence_view(m: Match) -> Element(Msg) {
   let e = m.evidence
-  html.div([class("evidence")], [
-    html.div([class("eyebrow")], [html.text("The numbers")]),
+  stack.stack([class("evidence")], [
+    eyebrow.eyebrow([], [html.text("The numbers")]),
     case e.questions {
       [] ->
         html.p([class("muted small")], [
@@ -2457,49 +2641,56 @@ fn evidence_view(m: Match) -> Element(Msg) {
             <> "probabilities to show.",
           ),
         ])
-      questions -> html.div([], list.map(questions, question_view))
+      questions -> stack.stack([], list.map(questions, question_view))
     },
     rank_table(m),
-    html.p([class("muted small")], [
-      html.text(
-        "Vector search: similarity "
-        <> two(m.similarity)
-        <> case e.boost >. 0.0 {
-          True ->
-            " + "
-            <> two(e.boost)
-            <> " for a matching NAICS code = "
-            <> two(m.similarity +. e.boost)
-          False -> ", no NAICS boost"
-        }
-        <> case e.position {
-          0 -> "."
-          n ->
-            ". "
-            <> ordinal(n)
-            <> " closest of "
-            <> int.to_string(e.pool)
-            <> " contracts before Jev read it."
-        },
-      ),
+    stack.stack([stack.packed()], [
+      html.p([class("muted small")], [
+        html.text(
+          "Vector search: similarity "
+          <> two(m.similarity)
+          <> case e.boost >. 0.0 {
+            True ->
+              " + "
+              <> two(e.boost)
+              <> " for a matching NAICS code = "
+              <> two(m.similarity +. e.boost)
+            False -> ", no NAICS boost"
+          }
+          <> case e.position {
+            0 -> "."
+            n ->
+              ". "
+              <> ordinal(n)
+              <> " closest of "
+              <> int.to_string(e.pool)
+              <> " contracts before Jev read it."
+          },
+        ),
+      ]),
+      case e.tokens {
+        0 -> element.none()
+        tokens ->
+          html.p([class("muted small")], [
+            html.text(
+              m.source_detail
+              <> " read "
+              <> thousands(tokens)
+              <> " input tokens for this card, about "
+              <> money(int.to_float(tokens) *. 0.042 /. 1_000_000.0)
+              <> ".",
+            ),
+          ])
+      },
     ]),
-    case e.tokens {
-      0 -> element.none()
-      tokens ->
-        html.p([class("muted small")], [
-          html.text(
-            m.source_detail
-            <> " read "
-            <> thousands(tokens)
-            <> " input tokens for this card, about "
-            <> money(int.to_float(tokens) *. 0.042 /. 1_000_000.0)
-            <> ".",
-          ),
-        ])
-    },
   ])
 }
 
+/// One question Jev answered: a row per answer with the probability Jev gave
+/// it. The rows use ui_system's probability list, built here rather than with
+/// `probability.probability`, which normalises the scores and picks the
+/// largest: these show Jev's numbers as they came, and the server marks which
+/// row is Jev's answer. That row wears the accent.
 fn question_view(q: Question) -> Element(Msg) {
   let gap = case
     list.sort(q.rows, fn(a, b) { float.compare(b.probability, a.probability) })
@@ -2507,8 +2698,8 @@ fn question_view(q: Question) -> Element(Msg) {
     [first, second, ..] -> first.probability -. second.probability
     _ -> 1.0
   }
-  html.div([class("q")], [
-    html.div([class("q-head")], [
+  stack.stack([stack.tight(), class("question")], [
+    cluster.cluster([class("q-head"), cluster.tight()], [
       html.strong([], [html.text(q.title)]),
       case q.score {
         Some(#(value, top)) ->
@@ -2527,50 +2718,48 @@ fn question_view(q: Question) -> Element(Msg) {
         None -> element.none()
       },
       case gap <. close_call_gap {
-        True ->
-          html.span([class("closecall slow")], [
-            html.span([class("mark")], [html.text("!")]),
-            html.text("Close call"),
-          ])
+        True -> kit.badge("warn", "!", "Close call")
         False -> element.none()
       },
     ]),
-    html.div(
-      [],
+    html.ul(
+      [class("ui-probability jev-rows")],
       list.map(q.rows, fn(row) {
-        html.div(
-          [attribute.classes([#("prow", True), #("chosen", row.chosen)])],
+        html.li(
           [
-            html.span([class("plabel")], [
-              html.span([class("pname")], [html.text(row.label)]),
+            attribute.classes([
+              #("ui-probability-row", True),
+              #("ui-probability-winner", row.chosen),
+            ]),
+            attribute.style(
+              "--_p",
+              float.to_string(float.clamp(row.probability, 0.0, 1.0)),
+            ),
+          ],
+          [
+            html.span([class("ui-probability-label")], [
+              html.span([class("jev-row-name")], [html.text(row.label)]),
               case row.text {
                 "" -> element.none()
                 text -> html.span([class("muted")], [html.text(" " <> text)])
               },
+              case row.chosen, q.kind {
+                True, "score" ->
+                  html.span([class("jev-row-tag")], [html.text("most likely")])
+                True, _ ->
+                  html.span([class("jev-row-tag")], [html.text("Jev's answer")])
+                False, _ -> element.none()
+              },
             ]),
-            html.span([class("ptrack")], [
-              html.span(
-                [
-                  // Route bars wear the route colours; the rest one hue.
-                  class(
-                    "pfill "
-                    <> case q.id {
-                      "route" -> row.key
-                      _ -> ""
-                    },
-                  ),
-                  attribute.style("width", pct(row.probability)),
-                ],
-                [],
-              ),
-            ]),
-            html.span([class("pval")], [html.text(pct(row.probability))]),
-            html.span([class("ptag")], [
-              html.text(case row.chosen, q.kind {
-                True, "score" -> "most likely"
-                True, _ -> "Jev's answer"
-                False, _ -> ""
-              }),
+            html.span(
+              [
+                class("ui-probability-track"),
+                attribute.attribute("aria-hidden", "true"),
+              ],
+              [html.span([class("ui-probability-fill")], [])],
+            ),
+            html.span([class("ui-probability-pct")], [
+              html.text(pct(row.probability)),
             ]),
           ],
         )
@@ -2583,55 +2772,58 @@ fn question_view(q: Question) -> Element(Msg) {
 fn rank_table(m: Match) -> Element(Msg) {
   let e = m.evidence
   let sum = list.fold(e.terms, 0.0, fn(total, t) { total +. t.points })
-  let cell = fn(text: String) { html.td([], [html.text(text)]) }
-  html.div([class("q")], [
-    html.div([class("q-head")], [
+  let num = fn(text: String) {
+    table.cell([table.numeric()], [html.text(text)])
+  }
+  let total_row = fn(label: String, value: Float) {
+    table.row([class("rank-total")], [
+      table.row_header([], [html.text(label)]),
+      num(""),
+      num(""),
+      num(two(value)),
+    ])
+  }
+  stack.stack([stack.tight(), class("question")], [
+    cluster.cluster([class("q-head"), cluster.tight()], [
       html.strong([], [html.text("Rank " <> pct(m.rank))]),
       html.span([class("muted")], [
         html.text("our weights, not Jev's: weight × value = points"),
       ]),
     ]),
-    html.table([class("rank")], [
-      html.thead([], [
-        html.tr([], [
-          html.th([], [html.text("Part")]),
-          html.th([], [html.text("Weight")]),
-          html.th([], [html.text("Value")]),
-          html.th([], [html.text("Points")]),
+    table.scroll([class("rank-scroll"), attribute.aria_label("Rank")], [
+      table.table([table.compact(), class("rank")], [
+        table.head([], [
+          table.row([], [
+            table.header([], [html.text("Part")]),
+            table.header([table.numeric()], [html.text("Weight")]),
+            table.header([table.numeric()], [html.text("Value")]),
+            table.header([table.numeric()], [html.text("Points")]),
+          ]),
         ]),
+        table.body(
+          [],
+          list.flatten([
+            list.map(e.terms, fn(t) {
+              table.row([], [
+                table.row_header([], [html.text(t.name)]),
+                num(two(t.weight)),
+                num(two(t.value)),
+                num(two(t.points)),
+              ])
+            }),
+            [total_row("Sum", sum)],
+            case e.pass_factor <. 1.0 {
+              True -> [
+                total_row(
+                  "× " <> two(e.pass_factor) <> " because the route is pass",
+                  m.rank,
+                ),
+              ]
+              False -> []
+            },
+          ]),
+        ),
       ]),
-      html.tbody(
-        [],
-        list.flatten([
-          list.map(e.terms, fn(t) {
-            html.tr([], [
-              cell(t.name),
-              cell(two(t.weight)),
-              cell(two(t.value)),
-              cell(two(t.points)),
-            ])
-          }),
-          [
-            html.tr([class("total")], [
-              cell("Sum"),
-              cell(""),
-              cell(""),
-              cell(two(sum)),
-            ]),
-          ],
-          case e.pass_factor <. 1.0 {
-            True -> [
-              html.tr([class("total")], [
-                cell("× " <> two(e.pass_factor) <> " because the route is pass"),
-                cell(""),
-                cell(""),
-                cell(two(m.rank)),
-              ]),
-            ]
-            False -> []
-          },
-        ]),
-      ),
     ]),
   ])
 }
