@@ -1,7 +1,9 @@
 //// Charts, drawn as SVG by hand. Each is a plain function, generic over the
 //// message type. The rules they follow:
 ////
-//// - One series, one colour (`--series`); text stays in ink.
+//// - One series, one colour (`--chart-series`, ui_system's primary-500;
+////   stats.css sets it and the other chart tokens). Text stays in ink, grid
+////   lines in the border token.
 //// - Columns are at most 24 units wide, rounded at the data end, square at
 ////   the baseline, and never fill their slot.
 //// - Every mark has a hit area as wide as its slot. Hovering or tabbing to
@@ -351,19 +353,21 @@ pub fn columns(
           )
         False -> element.none()
       }
+      // The tick, over a wider line in the surface colour: a 2px ring that
+      // keeps it apart from the column it crosses.
       let expected_tick = case expect_at(i) {
-        Some(e) ->
-          el(
-            "line",
-            [
-              #("class", "expect"),
-              #("x1", f(center -. bar /. 2.0 -. 3.0)),
-              #("x2", f(center +. bar /. 2.0 +. 3.0)),
-              #("y1", f(y_of(a, e))),
-              #("y2", f(y_of(a, e))),
-            ],
-            [],
-          )
+        Some(e) -> {
+          let at = [
+            #("x1", f(center -. bar /. 2.0 -. 3.0)),
+            #("x2", f(center +. bar /. 2.0 +. 3.0)),
+            #("y1", f(y_of(a, e))),
+            #("y2", f(y_of(a, e))),
+          ]
+          el("g", [], [
+            el("line", [#("class", "expect-ring"), ..at], []),
+            el("line", [#("class", "expect"), ..at], []),
+          ])
+        }
         None -> element.none()
       }
       el("g", [], [column, expected_tick, x_tick, peak_label])
