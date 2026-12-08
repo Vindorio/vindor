@@ -1,0 +1,176 @@
+//// Small view pieces and number formatting, shared by every screen. Plain
+//// functions, generic over the message type, so any module can use them.
+
+import gleam/float
+import gleam/int
+import gleam/list
+import gleam/string
+import lustre/attribute.{class}
+import lustre/element.{type Element}
+import lustre/element/html
+
+// --- pieces -----------------------------------------------------------------
+
+/// A card with a small uppercase label above its content.
+pub fn panel(title: String, children: List(Element(msg))) -> Element(msg) {
+  html.section([class("panel")], [
+    html.div([class("eyebrow")], [html.text(title)]),
+    ..children
+  ])
+}
+
+/// A stat tile: what it is, the number, one line of context.
+pub fn tile(label: String, value: String, sub: String) -> Element(msg) {
+  html.div([class("tile")], [
+    html.div([class("tile-label")], [html.text(label)]),
+    html.div([class("tile-value")], [html.text(value)]),
+    html.div([class("tile-sub")], [html.text(sub)]),
+  ])
+}
+
+pub fn chip(text: String) -> Element(msg) {
+  html.span([class("chip")], [html.text(text)])
+}
+
+/// A bar from 0 to 1 with a label before it and a note after.
+pub fn meter(label: String, value: Float, note: String) -> Element(msg) {
+  let value = float.clamp(value, 0.0, 1.0)
+  html.div([class("meter")], [
+    html.span([class("label")], [html.text(label)]),
+    html.span([class("track")], [
+      html.span([class("fill"), attribute.style("width", pct(value))], []),
+    ]),
+    html.span([class("note small")], [html.text(note)]),
+  ])
+}
+
+/// A state shown as a glyph and a word, never colour alone. `tone` is one of
+/// "good", "warn", "bad", "info", "quiet". An empty glyph leaves just the word.
+pub fn badge(tone: String, glyph: String, word: String) -> Element(msg) {
+  html.span([class("badge-pill " <> tone)], [
+    case glyph {
+      "" -> element.none()
+      _ ->
+        html.span([class("glyph"), attribute.attribute("aria-hidden", "true")], [
+          html.text(glyph),
+        ])
+    },
+    html.text(word),
+  ])
+}
+
+// --- numbers as text --------------------------------------------------------
+
+pub fn pct(x: Float) -> String {
+  int.to_string(float.round(x *. 100.0)) <> "%"
+}
+
+/// A share with one decimal: 0.0751 -> "7.5%".
+pub fn pct1(x: Float) -> String {
+  one_decimal(x *. 100.0) <> "%"
+}
+
+/// Two decimal places, always: 0.8 -> "0.80".
+pub fn two(x: Float) -> String {
+  let hundredths = float.round(float.absolute_value(x) *. 100.0)
+  case x <. 0.0 && hundredths > 0 {
+    True -> "-"
+    False -> ""
+  }
+  <> int.to_string(hundredths / 100)
+  <> "."
+  <> string.pad_start(int.to_string(hundredths % 100), 2, "0")
+}
+
+pub fn one_decimal(x: Float) -> String {
+  let tenths = float.round(float.absolute_value(x) *. 10.0)
+  case x <. 0.0 && tenths > 0 {
+    True -> "-"
+    False -> ""
+  }
+  <> int.to_string(tenths / 10)
+  <> "."
+  <> int.to_string(tenths % 10)
+}
+
+/// 1284 -> "1,284".
+pub fn thousands(n: Int) -> String {
+  case n < 0, n < 1000 {
+    True, _ -> "-" <> thousands(-n)
+    False, True -> int.to_string(n)
+    False, False ->
+      thousands(n / 1000)
+      <> ","
+      <> string.pad_start(int.to_string(n % 1000), 3, "0")
+  }
+}
+
+/// In full under 10,000, then 12.9K, then 4.2M.
+pub fn compact(n: Int) -> String {
+  case n < 10_000, n < 1_000_000 {
+    True, _ -> thousands(n)
+    False, True -> one_decimal(int.to_float(n) /. 1000.0) <> "K"
+    False, False -> one_decimal(int.to_float(n) /. 1_000_000.0) <> "M"
+  }
+}
+
+/// Contract dollars: "$842", "$12.9K", "$4.2M", "$1.3B".
+pub fn dollars(usd: Float) -> String {
+  let size = float.absolute_value(usd)
+  let sign = case usd <. 0.0 {
+    True -> "-"
+    False -> ""
+  }
+  sign
+  <> "$"
+  <> case size <. 10_000.0, size <. 1.0e6, size <. 1.0e9 {
+    True, _, _ -> thousands(float.round(size))
+    _, True, _ -> one_decimal(size /. 1000.0) <> "K"
+    _, _, True -> one_decimal(size /. 1.0e6) <> "M"
+    _, _, _ -> one_decimal(size /. 1.0e9) <> "B"
+  }
+}
+
+pub fn ms_text(ms: Int) -> String {
+  case ms < 1000 {
+    True -> int.to_string(ms) <> " ms"
+    False -> one_decimal(int.to_float(ms) /. 1000.0) <> " s"
+  }
+}
+
+pub fn bytes(n: Int) -> String {
+  case n < 1024, n < 1_048_576 {
+    True, _ -> int.to_string(n) <> " B"
+    False, True -> int.to_string(n / 1024) <> " KB"
+    False, False -> one_decimal(int.to_float(n) /. 1_048_576.0) <> " MB"
+  }
+}
+
+/// 1 -> "1st", 2 -> "2nd", 11 -> "11th".
+pub fn ordinal(n: Int) -> String {
+  int.to_string(n)
+  <> case n % 100, n % 10 {
+    11, _ | 12, _ | 13, _ -> "th"
+    _, 1 -> "st"
+    _, 2 -> "nd"
+    _, 3 -> "rd"
+    _, _ -> "th"
+  }
+}
+
+/// Whether a text is a name the source prints in capitals, as it prints
+/// company names and pay items. Such a name is set in small capitals: the
+/// same letters, easier on the eye. An identifier is not one: every word of
+/// it that has letters also has a digit.
+pub fn shouts(text: String) -> Bool {
+  let is_letter = fn(c) { string.lowercase(c) != string.uppercase(c) }
+  let is_digit = fn(c) { string.contains("0123456789", c) }
+  let letters = string.to_graphemes(text) |> list.count(is_letter)
+  let has_word =
+    string.split(text, " ")
+    |> list.any(fn(word) {
+      let parts = string.to_graphemes(word)
+      list.count(parts, is_letter) >= 2 && !list.any(parts, is_digit)
+    })
+  letters >= 4 && string.uppercase(text) == text && has_word
+}

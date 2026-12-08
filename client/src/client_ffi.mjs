@@ -1,0 +1,22 @@
+export function percent_encode(s) {
+  return encodeURIComponent(s);
+}
+
+export function after(ms, callback) {
+  setTimeout(callback, ms);
+}
+
+// "2026-12-04T21:56:44.140Z" -> "13:56:44" in the reader's own time zone.
+export function local_time(iso) {
+  const date = new Date(iso);
+  return isNaN(date) ? iso : date.toLocaleTimeString([], { hour12: false });
+}
+
+// "2026-12-08T06:00:44.140Z" -> "Dec 7, 2026, 10:00 PM" in the reader's own
+// time zone and locale.
+export function local_moment(iso) {
+  const date = new Date(iso);
+  return isNaN(date)
+    ? iso
+    : date.toLocaleString([], { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}

@@ -1,0 +1,119 @@
+//// The URLs of the app, as a type. `parse` never fails: an unknown path is
+//// `NotFound`, so a mistyped link shows a page instead of a blank screen.
+
+import gleam/uri.{type Uri}
+
+pub type Route {
+  Matches
+  Search
+  /// Every notice you follow, by stage.
+  Pursuits
+  /// The workspace for one tracked notice.
+  Pursuit(id: String)
+  Monitor
+  Stats(StatsRoute)
+  NotFound(path: String)
+}
+
+pub type StatsRoute {
+  Overview
+  Problem(Problem)
+  Sources
+  Review
+  /// One review item's own page: the rule and the rows it touched.
+  ReviewItem(id: String)
+  /// One TxDOT letting: its controlling CCSJ and the day it was let.
+  Letting(ccsj: String, date: String)
+}
+
+/// The six statistics problems, in the order they are shown.
+pub type Problem {
+  WinnersCurse
+  BidRigging
+  CostOverrun
+  ContractRisk
+  UnbalancedBidding
+  SupplyChain
+}
+
+pub const problems = [
+  WinnersCurse,
+  BidRigging,
+  CostOverrun,
+  ContractRisk,
+  UnbalancedBidding,
+  SupplyChain,
+]
+
+pub fn slug(problem: Problem) -> String {
+  case problem {
+    WinnersCurse -> "winners-curse"
+    BidRigging -> "bid-rigging"
+    CostOverrun -> "cost-overrun"
+    ContractRisk -> "contract-risk"
+    UnbalancedBidding -> "unbalanced-bidding"
+    SupplyChain -> "supply-chain"
+  }
+}
+
+/// The page's name in menus, shown before the server has answered.
+pub fn title(problem: Problem) -> String {
+  case problem {
+    WinnersCurse -> "Winner's curse"
+    BidRigging -> "Bid rigging screens"
+    CostOverrun -> "Cost overrun"
+    ContractRisk -> "Contract risk"
+    UnbalancedBidding -> "Unbalanced bidding"
+    SupplyChain -> "Supply chain"
+  }
+}
+
+pub fn from_slug(text: String) -> Result(Problem, Nil) {
+  case text {
+    "winners-curse" -> Ok(WinnersCurse)
+    "bid-rigging" -> Ok(BidRigging)
+    "cost-overrun" -> Ok(CostOverrun)
+    "contract-risk" -> Ok(ContractRisk)
+    "unbalanced-bidding" -> Ok(UnbalancedBidding)
+    "supply-chain" -> Ok(SupplyChain)
+    _ -> Error(Nil)
+  }
+}
+
+pub fn parse(uri: Uri) -> Route {
+  case uri.path_segments(uri.path) {
+    [] | ["matches"] -> Matches
+    ["search"] -> Search
+    ["pursuits"] -> Pursuits
+    ["pursuits", id] -> Pursuit(id:)
+    ["monitor"] -> Monitor
+    ["stats"] -> Stats(Overview)
+    ["stats", "sources"] -> Stats(Sources)
+    ["stats", "review"] -> Stats(Review)
+    ["stats", "review", id] -> Stats(ReviewItem(id:))
+    ["stats", "lettings", ccsj, date] -> Stats(Letting(ccsj:, date:))
+    ["stats", text] ->
+      case from_slug(text) {
+        Ok(problem) -> Stats(Problem(problem))
+        Error(Nil) -> NotFound(uri.path)
+      }
+    _ -> NotFound(uri.path)
+  }
+}
+
+pub fn to_path(route: Route) -> String {
+  case route {
+    Matches -> "/"
+    Search -> "/search"
+    Pursuits -> "/pursuits"
+    Pursuit(id:) -> "/pursuits/" <> id
+    Monitor -> "/monitor"
+    Stats(Overview) -> "/stats"
+    Stats(Problem(problem)) -> "/stats/" <> slug(problem)
+    Stats(Sources) -> "/stats/sources"
+    Stats(Review) -> "/stats/review"
+    Stats(ReviewItem(id:)) -> "/stats/review/" <> id
+    Stats(Letting(ccsj:, date:)) -> "/stats/lettings/" <> ccsj <> "/" <> date
+    NotFound(path) -> path
+  }
+}

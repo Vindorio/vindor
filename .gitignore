@@ -1,0 +1,10 @@
+build/
+*.db
+*.db-shm
+*.db-wal
+server/priv/static/
+server/priv/model/
+.env
+data/
+.lustre/
+node_modules/

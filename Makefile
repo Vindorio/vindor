@@ -1,0 +1,93 @@
+# vindor-gleam-jev. Everything runs through mise so the pinned Gleam and
+# Erlang are used. `make` with no target builds what's missing and runs it.
+
+# The Jev key lives in .env (ignored by git), written by `make key`.
+ifneq (,$(wildcard .env))
+include .env
+# A hand-written .env may spell the name in lower case; accept that too.
+TYPESAFE_API_KEY ?= $(typesafe_api_key)
+export TYPESAFE_API_KEY
+# The alert email: a Resend key and who gets it. Without them `make alert`
+# is a dry run that writes data/last-alert.html.
+RESEND_API_KEY ?= $(resend_api_key)
+RESEND_FROM ?= $(resend_from)
+VGJ_ALERT_TO ?= $(vgj_alert_to)
+VGJ_PUBLIC_URL ?= $(vgj_public_url)
+export RESEND_API_KEY RESEND_FROM VGJ_ALERT_TO VGJ_PUBLIC_URL
+endif
+
+GLEAM = mise exec -- gleam
+MODEL = server/priv/model/blink-8M/model.safetensors
+BUNDLE = server/priv/static/client.js
+# Every file under client/src, at any depth.
+CLIENT_SRC = $(shell find client/src -type f) client/gleam.toml
+DB = server/vindor-gleam-jev.db
+
+.PHONY: run model client test eval key data reset pull ingest alert daily leads leads-go stats-data stats-suggest
+
+run: $(MODEL) $(BUNDLE)
+	cd server && $(GLEAM) run
+
+model: $(MODEL)
+$(MODEL):
+	scripts/fetch-model.sh
+
+client: $(BUNDLE)
+$(BUNDLE): $(CLIENT_SRC)
+	cd client && $(GLEAM) run -m lustre/dev build --minify
+
+test: $(MODEL)
+	cd server && $(GLEAM) test
+	cd client && $(GLEAM) test
+
+# Score the rules, and Jev when there is a key, against priv/eval/golden.jsonl.
+eval: $(MODEL)
+	cd server && $(GLEAM) run -m vgj/eval
+
+# Save the Jev key that is on the clipboard to .env, then check it works.
+key:
+	@scripts/set-key.sh
+
+# Rebuild the contract list from SAM.gov's public file, then start clean.
+data:
+	scripts/refresh-contracts.py
+	$(MAKE) reset
+
+# Forget the database: contracts, your profile, vectors and Jev's cached answers.
+reset:
+	rm -f $(DB) $(DB)-shm $(DB)-wal
+
+# Every open notice from SAM.gov (about 200 MB to download) into data/.
+pull:
+	scripts/pull-notices.sh
+
+# Load data/notices.jsonl into the database: new, changed and closed notices.
+ingest: $(MODEL)
+	cd server && $(GLEAM) run -m vgj/ingest
+
+# Email the new notices worth a look (a dry run without a Resend key).
+alert: $(MODEL)
+	cd server && $(GLEAM) run -m vgj/alert
+
+# What a daily timer runs.
+daily: pull ingest alert
+
+# The lead board: which open notices you could reach and who to contact. This
+# is a dry run: it says what asking Jev would cost and sends nothing.
+leads: $(MODEL)
+	cd server && $(GLEAM) run -m vgj/leads
+
+# Ask Jev and print the board. Refused above VGJ_LEADS_MAX_USD (0.25).
+leads-go: $(MODEL)
+	cd server && VGJ_LEADS_GO=1 $(GLEAM) run -m vgj/leads
+
+# Fetch the open data behind the Stats pages into server/stats.db. `make reset`
+# does not touch that file.
+stats-data:
+	cd server && $(GLEAM) run -m vgj/stats/ingest
+
+# Ask Jev (or, with VGJ_JEV_ENDPOINT set, a model on this computer) whether the name of each group
+# of matching names on the supply chain page is distinctive. The answer is one reason behind the
+# card's suggestion. A guess: it changes no number.
+stats-suggest:
+	cd server && $(GLEAM) run -m vgj/stats/suggest

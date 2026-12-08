@@ -1,0 +1,14 @@
+{"business": "Peak Clean Co", "contract": "8e48dbbb51ad401fa9d2ebf68027f481", "expect": "team", "why": "Janitorial is exactly their work and the small-business set-aside fits, but it is a remote California site with a mandatory visit, and they are a Colorado first-timer."}
+{"business": "Peak Clean Co", "contract": "4c21fb33e5ad4c3aa309281d54aa929b", "expect": "pass", "why": "Army low-code business systems; a janitorial firm does none of it."}
+{"business": "Peak Clean Co", "contract": "bc4fcb32914347a685b0b332444ceedb", "expect": "pass", "why": "Right state (Colorado) but electrical work, not cleaning."}
+{"business": "Willamette Electric", "contract": "e022e329a81747a4b3119b645b6758de", "expect": "team", "why": "Electrical distribution work fits and the set-aside is small business, but it is in New Mexico, they are licensed in Oregon, and it would be their first federal job."}
+{"business": "Willamette Electric", "contract": "548771f5", "expect": "pass", "why": "Custodial services; an electrician does none of it."}
+{"business": "Old Dominion Systems", "contract": "8249a1893a3442b688e32f912753a261", "expect": "prime", "why": "Open IT solicitation, no set-aside, and a 40-person IT firm with 12 years of federal work."}
+{"business": "Old Dominion Systems", "contract": "124944b303b44bba8d235378eb2c7bfb", "expect": "prime", "why": "IT staff augmentation, full and open; they have the staff and the federal record."}
+{"business": "Old Dominion Systems", "contract": "8e48dbbb51ad401fa9d2ebf68027f481", "expect": "pass", "why": "Janitorial services; an IT firm does none of it."}
+{"business": "Liberty Network Services", "contract": "61f56cee39234f80b2fbec3db2280134", "expect": "prime", "why": "Network cabling and IT room work is their core, the set-aside is small business, and they have federal experience."}
+{"business": "Hudson Controls Engineering", "contract": "d4444eb574bb46fcbf7faa751ce6bd5e", "expect": "prime", "why": "Energy study and arc flash testing is PE work they do, and the SDVOSB set-aside is theirs."}
+{"business": "Hudson Controls Engineering", "contract": "6ef0facc8faf4572975fa45e6a278691", "expect": "team", "why": "SDVOSB set-aside in New York fits them, but it is a $2M to $5M fire alarm construction job and they are an engineering firm, not an electrical contractor."}
+{"business": "Ridgeline IT Solutions", "contract": "8249a1893a3442b688e32f912753a261", "expect": "team", "why": "IT work they partly do, but a 6-person shop with no federal record needs a partner."}
+{"business": "Ridgeline IT Solutions", "contract": "4c21fb33e5ad4c3aa309281d54aa929b", "expect": "pass", "why": "Low-code modernization of Army logistics and finance systems is far from help desk and network admin."}
+{"business": "Ridgeline IT Solutions", "contract": "270e2f6d", "expect": "pass", "why": "Custodial services in Italy; nothing to do with IT."}

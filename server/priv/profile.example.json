@@ -1,0 +1,8 @@
+{
+  "name": "Example Software LLC",
+  "capabilities": "Three-person software firm. Builds and maintains web and mobile applications and data dashboards for clinics and researchers. No federal past performance yet.",
+  "naics": ["541511", "541512"],
+  "certifications": ["small"],
+  "states": ["CA"],
+  "first_contract": true
+}

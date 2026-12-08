@@ -1,0 +1,465 @@
+# vindor-gleam-jev
+
+A small Vindor, written in Gleam. It began as a one-shot experiment and is now where Vindor
+is being rebuilt (`docs/prd/pursuit.md`). It does five things, and has a Monitor screen to
+watch the first three:
+
+1. **Matches.** You describe a business. [Jev](https://docs.typesafe.ai) decides which open
+   federal contracts it should go after, and for each one whether to bid as prime, team up or
+   pass, and which partner to bring.
+2. **Search.** A plain box over a vector search that runs on this computer.
+3. **The daily alert.** An email of the new SAM.gov notices worth a look, and a reminder
+   before each notice you track closes. See [The daily alert](#the-daily-alert) and
+   `docs/prd/daily-alert.md`.
+4. **Pursuits.** Track a notice and follow it to its award result: a stage, your part in
+   it, the reading saved when you started, and a history. See [Pursuits](#pursuits) and
+   `docs/prd/pursuit.md`.
+5. **Stats.** Six questions about government contracting, answered from open public data,
+   with every source checked. See [Stats](#stats) and `docs/prd/stats.md`.
+
+The server is Gleam on Erlang (wisp, mist, SQLite). The page is a
+[Lustre](https://hexdocs.pm/lustre/) app compiled to JavaScript.
+
+## Run it
+
+```sh
+make key    # optional: save the Jev key that's on your clipboard (see below)
+make        # http://127.0.0.1:3000
+```
+
+`make` fetches the embedding model (30 MB) and builds the page the first time. It needs
+[mise](https://mise.jdx.dev) for the pinned Gleam and Erlang.
+
+| Command | What it does |
+|---|---|
+| `make` or `make run` | Build what's missing, then serve on port 3000 |
+| `make test` | Server tests and client tests |
+| `make client` | Rebuild the page into `server/priv/static` |
+| `make key` | Save the Jev key on the clipboard to `.env`, after checking it works |
+| `make eval` | Score the rules, and Jev, against the golden set |
+| `make data` | Rebuild the contract list from SAM.gov's public file, then reset |
+| `make reset` | Delete the database: profile, vectors, Jev's cached answers and the event log |
+| `make pull` | Download today's SAM.gov file (about 240 MB) and list every open notice |
+| `make ingest` | Load that list: new, changed and closed notices |
+| `make alert` | Email the new notices worth a look (a dry run without a Resend key) |
+| `make daily` | `pull`, `ingest`, `alert`: what a daily timer runs |
+| `make leads` | The lead board as a dry run: what asking Jev would cost. Sends nothing |
+| `make leads-go` | Ask Jev and print the board: about 780 requests, about $0.05 |
+| `make stats-data` | Fetch the open data behind the Stats pages into `server/stats.db` |
+| `make stats-suggest` | Ask Jev whether each matching name is distinctive: 9 questions, about $0.0001. One reason behind each card's suggestion |
+
+### The Jev key
+
+1. Sign in at <https://console.typesafe.ai/keys> and create a key.
+2. Copy it.
+3. Run `make key`. It reads the clipboard, asks typesafe.ai whether the key works, and
+   writes `.env` (ignored by git, readable only by you). The key is never printed.
+
+`make run` and `make eval` read `.env`. An exported `TYPESAFE_API_KEY` works too, and so does
+a hand-written `.env` that spells the name in lower case.
+
+Settings: `VGJ_PORT` (3000), `VGJ_DB` (`vindor-gleam-jev.db` in `server/`). `VGJ_JEV_ENDPOINT` sends Jev's
+questions to another server that speaks the same API, such as a local
+[uzu](https://github.com/trymirai/uzu) model; its answers are cached apart from Jev's.
+
+## How a match is decided
+
+1. **Vector search narrows the field.** Your profile is embedded and compared with every
+   contract. The closest 12 go on (a matching NAICS code gets a small boost).
+2. **Vector search picks partners.** For each of those contracts, the 4 partners closest to
+   the notice are candidates.
+3. **Jev answers five questions** about your profile, the notice and those partners, in one
+   request per contract (`server/src/vgj/matcher.gleam`):
+
+   | Question | Type | Answer |
+   |---|---|---|
+   | `fit` | score, 4 levels | How well the work matches what you do |
+   | `eligible` | noul | Probability you may bid as prime under the set-aside |
+   | `capacity` | score, 3 levels | Whether you could deliver it alone |
+   | `route` | choice | `prime`, `team` or `pass` |
+   | `partner` | choice | Which candidate partner fills the gap, or `none` |
+
+4. **Code ranks.** `rank = 0.5 × fit + 0.3 × eligible + 0.2 × capacity`, and a `pass` is
+   multiplied by 0.4. The weights are in `matcher.rank`; change them there.
+
+Jev returns numbers, not prose. So a card shows the rubric level Jev thinks most likely ("The
+business does most of the work in the notice…"), not a written reason.
+
+### The numbers on a card
+
+Every card Jev decided shows everything Jev returned ("Hide the numbers" turns it off):
+
+- **Each question as a row of bars**, one per possible answer, with the probability Jev gave
+  it: prime / team / pass, each fit level, yes / no for the set-aside, each capacity level,
+  and each of the four candidate partners plus "no partner needed".
+- **Jev's confidence** for the question, as Jev reports it.
+- **Close call**, when the two most likely answers are within 20 points of each other.
+- **The average level** of a score. Jev's score is the probability-weighted average of the
+  levels; the level marked "most likely" is the one with the highest probability. They can
+  differ: half "level 1" and a third "level 3" averages to about 2.
+- **The rank, worked out**: weight × value = points for the three parts, the sum, and the
+  × 0.4 when the route is pass.
+- **What vector search found**: the similarity, the NAICS boost, and where the contract came
+  among the 103 before Jev read it.
+- **What it cost**: the model version and the input tokens read for that card.
+
+Every answer is cached in SQLite by the SHA-256 of the request, so the same profile and notice
+are only paid for once. A run of 12 contracts is about 15,000 input tokens.
+
+### The yardstick
+
+- **On the page:** every card Jev decided also says what the rules would have done ("the
+  rules agree" or "the rules would say pass"), and the line above the cards counts the
+  agreements.
+- **`make eval`:** `server/priv/eval/golden.jsonl` has 14 profile × contract pairs with the
+  route a person would pick and why. The eval prints each pair, how many routes the rules and
+  Jev get right, and whether the ranking puts prime above team above pass for each business.
+  The rules get 11 of 14 routes and 6 of 8 rank pairs. Change the weights in `matcher.rank`
+  and run it again to see whether the order improves.
+- **The labels are drafts.** Claude wrote them from the notice text, and also wrote the
+  rules, so the two lean the same way. Correct the file where you disagree; it is one JSON
+  object per line.
+
+### Without a key
+
+With no `TYPESAFE_API_KEY`, the same five answers come from simple rules (NAICS overlap, a
+set-aside table, "first federal contract"). Those cards say **Rules, not Jev**, and the header
+shows "Jev off: rules". The same happens for a single card if a call to Jev fails.
+
+## Vector search
+
+- **Model:** [Model2Vec](https://github.com/MinishLab/model2vec) `blink-8M`, cut to 256
+  dimensions. It is a tokenizer and one table of vectors, so embedding is a lookup and an
+  average, done in Gleam (`wordpiece.gleam`, `model2vec.gleam`, copied from vindor-atproto).
+- **Storage:** the `vectors` table in the same SQLite file, one little-endian f32 blob per row,
+  tagged with the recipe `blink-8M/256/1`.
+- **Search:** a cosine scan over every row, done on the stored blobs in Erlang
+  (`vgj_embed_ffi.erl`). About 100 ms for 6,500 notices. Past tens of thousands it needs an
+  index.
+
+`GET /api/search?q=…&kind=contract|partner` returns the 20 nearest.
+
+## Monitor
+
+The third screen. It asks the server for news every 2 seconds while it is open.
+
+- **Health.** Five checks run every 5 seconds: the database (write a row, read it back), the
+  embedding model (embed a sentence, count the dimensions), the vector table (every contract
+  and partner has a vector), Jev (judged by its last call, so checking costs no tokens) and
+  the **fake feature**. Each row shows the last 40 results as bars: short is OK, medium is
+  slow (over 300 ms), tall is failing.
+- **The fake feature** is a pretend dependency, there so you can see what a health check does
+  when something goes wrong. The buttons on its row make it `healthy`, `slow`, `flaky` or
+  `failing`; the headline, the bars and the feed follow within 5 seconds.
+- **Jev.** Calls split into live, cached and failed; the cache hit rate; input tokens paid
+  for and their cost at $0.042 per million; the median and 95th-percentile time of live
+  calls; one column per live call; and the last match run (how many prime, team and pass,
+  and how often Jev and the rules chose the same route).
+- **Vector database.** Vectors by kind, the recipe, the file size, search count and times,
+  and problems: rows with no vector, vectors that are all zeros, vectors on an old recipe.
+- **Live feed.** Every Jev call, search, match run, embedding run, server start and change
+  of health, newest first.
+- **Buttons.** Ping Jev (one real, uncached question, about 280 tokens), Run matches, Run a
+  sample search, Clear Jev cache (so the next run makes live calls again).
+
+Everything shown comes from the `events` and `health` tables in the same SQLite file; they
+keep the newest 5,000 events and 2,000 check results.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /health` | Runs every check now. 200, or 503 when one is failing |
+| `GET /api/monitor?after=N` | The numbers above, and events newer than id `N` |
+| `POST /api/jev/ping` | One uncached question to Jev |
+| `POST /api/jev/cache/clear` | Forget Jev's cached answers |
+| `POST /api/fake/<mode>` | Set the fake feature: `healthy`, `slow`, `flaky`, `failing` |
+
+## The daily alert
+
+`make daily` does three things, and each can be run alone:
+
+1. **`make pull`** downloads SAM.gov's public Contract Opportunities file (no key) and writes
+   every open notice to `data/notices.jsonl`: 6,498 on 2026-12-04. A download under 50 MB is
+   thrown away and yesterday's list kept.
+2. **`make ingest`** brings the database in line with that list. A notice not seen before gets
+   a `first_seen` time. One whose text changed is embedded again. One past its deadline, or
+   gone from the list, is closed. If more than a fifth go missing at once, none are closed:
+   that is a bad download, not a busy day. The first ingest took 51 seconds, a repeat half a
+   second.
+3. **`make alert`** takes the open notices first seen since the last alert and never emailed,
+   keeps the 40 closest to your profile by vector search, and has Jev judge those with the
+   same five questions as the Matches tab. It emails the ones that are not a pass and rank
+   0.45 or higher, the best 10. Nothing to say means no email.
+
+A notice is recorded as sent only after Resend accepts the email, so nothing is emailed twice
+and a failed send is tried again on the next run. The three numbers (40, 0.45, 10) are rows in
+the `settings` table: `alert_pool`, `alert_min_rank`, `alert_max_items`.
+
+**Reminders.** Each match card and search result has a Track button. A tracked notice whose
+bid has not gone in (Tracking, Pursuing or Bid ready) is listed in the email when it is 7
+days away or less, and again at 2 days, once each.
+
+**Mail.** Put these in `.env` by hand (either case works):
+
+| Variable | What it is |
+|---|---|
+| `RESEND_API_KEY` | A [Resend](https://resend.com) key. Without it the alert is a dry run |
+| `VGJ_ALERT_TO` | Who gets the alert. Without it the alert is a dry run |
+| `RESEND_FROM` | The sender. Default `Vindor <onboarding@resend.dev>`, Resend's test sender, which only delivers to the address the Resend account was opened with |
+| `VGJ_PUBLIC_URL` | Where the app lives, for the link in the email. Default `http://127.0.0.1:3000` |
+
+A dry run sends nothing and records nothing as sent: it writes the email to
+`data/last-alert.html` and `data/last-alert.txt`.
+
+**See it.** `/alert/preview` shows the email that would go out now, and sends nothing. The
+Monitor tab has a Daily alert panel (what is waiting, how mail is set up, the last five runs,
+a button to run it now) and two more health checks: `notices` and `alert` fail when the last
+run went wrong or was more than 26 hours ago, and are off until each has run once.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /alert/preview` | The email as it would go out now. Sends nothing |
+| `POST /api/alert/send` | Run the alert now |
+
+Running it daily on a server and sign-up are the next milestones in
+`docs/prd/daily-alert.md`.
+
+## The lead board
+
+`make leads` answers a different question from Matches: of the open notices, which could a small
+firm reach, and who should it contact about each one. It is a command, not a page yet. The plan
+it belongs to is [docs/prd/go-to-market.md](docs/prd/go-to-market.md).
+
+1. Vector search shortlists the 400 notices closest to your profile (`VGJ_LEADS_POOL`).
+2. Jev answers the five match questions for each, and seven more about the notice alone: how much
+   labour the work needs, and whether it is software work, asks for past performance, needs a
+   clearance, is tied to a site, invites a capability statement, or is going to one named firm.
+   The business is not in that second request, so its answers are cached once for every profile.
+3. Code does the rest (`server/src/vgj/leads.gleam`):
+   - **Reach** adds the answers up with weights written there. A notice going to one named firm
+     is multiplied by 0.4.
+   - **Score** is half the match rank and half the reach.
+   - **Stage** is read from the notice type, and decides who to contact: the contracting officer
+     for a sources sought or presolicitation notice, likely bidders for an open solicitation you
+     would not bid alone, the named firm for a sole-source notice.
+
+`make leads` prints what a run would send and cost and sends nothing. It checks its own estimate
+against what Jev billed for requests already in the cache. `make leads-go` asks, prints the best
+20 (`VGJ_LEADS_TOP`) and writes every lead to `data/leads.jsonl`. A run estimated above
+`VGJ_LEADS_MAX_USD` (0.25) is refused.
+
+**A board for another firm.** `VGJ_LEADS_PROFILE=path/to/profile.json make leads` uses that
+profile in place of the saved one; `server/priv/profile.example.json` shows the shape, and a
+relative path is read from `server/`. A live run then writes `data/leads-<firm>.jsonl` and
+`data/leads-<firm>.md`. The `.md` file is one page: the best five leads (`VGJ_LEADS_PAGE`) that
+were read, are not a pass and are not past their deadline, each with why it is there, what the
+notice says is in the way, who to contact and the link. Your own run writes `data/leads.md` the
+same way. A second firm costs about as much as the first unless its shortlist overlaps: only
+the seven notice questions are shared between profiles.
+
+Read the board with two limits in mind:
+
+- A notice's text is stored cut to 2,000 characters, and requirements often sit in attachments
+  this never reads. An answer between 30% and 70% is printed with a `?`: the text does not say.
+- The reach weights suit a software firm and are a first guess. No one has judged a board by
+  hand yet. `make eval` scores the yes-or-no questions against 17 draft labels in
+  `server/priv/eval/notices.jsonl`; it has not been run on them.
+
+## Pursuits
+
+A pursuit is one notice you decided to follow. **Track** on a match card or a search result
+starts one; `/pursuits` lists them by stage and `/pursuits/<id>` is the workspace for one.
+
+- **Stages.** Tracking → Pursuing → Bid ready → Submitted → Won or Lost. Passed (no bid) is
+  open from any stage before the bid goes in. Each stage can step back once, a result can
+  be taken back to Submitted, and a passed notice can be picked up again. The moves are a
+  table in code (`moves` in `server/src/vgj/pursuit.gleam`); the server refuses any other.
+- **Your part.** Three facts you fill in: your role (prime or subcontractor), your prime or
+  teaming partner and whether they are secured, and whether you held this work before.
+- **The reading.** When tracking starts, the judgement the Matches tab shows is saved with
+  the pursuit: Jev's, with the model's versioned name, or the rules', with the reason Jev
+  was not asked. It is kept as it was, so the award result can be set beside it later. It
+  moves no stage.
+- **History.** Every stage move, change of facts, note and reading, with its time.
+- **Stop tracking** removes a pursuit only while it is still at Tracking. After that,
+  Passed is the way out and the history stays.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /api/pursuits` | Every pursuit with its stage and days left |
+| `GET /api/pursuits/<id>` | One pursuit: facts, history, readings |
+| `POST /api/pursuits/<id>` | Start tracking; saves the first reading |
+| `PUT /api/pursuits/<id>` | `{"stage": …}` to move it, or the four facts |
+| `POST /api/pursuits/<id>/notes` | `{"text": …}` adds a note |
+| `DELETE /api/pursuits/<id>` | Stop tracking (only at Tracking) |
+
+Tracking with a Jev key asks Jev once about that notice (about 2,000 input tokens; 2,067 on
+2026-12-07). Without a key the rules answer and nothing leaves this computer.
+
+## Stats
+
+`/stats` has one page per question. Run `make stats-data` once to fill them: about eleven
+minutes the first time (29 requests to TxDOT, about 1,900 to USAspending). Later runs fetch only the TxDOT letting months that changed, and
+reuse the stored USAspending answers (`VGJ_STATS_FRESH=1 make stats-data` asks again).
+
+**The rule.** A page shows a number only when it is computed from fetched data by a formula
+the page prints. Anything else (a threshold, a verdict, a fact about a source that was not
+read at the source) is listed on `/stats/review` with how it ended up:
+
+| Outcome | Meaning |
+|---|---|
+| In the app | It became a number, figure or table; the item links to it |
+| Handled by a rule | Found in the data; a stated rule decides what the pages do with it |
+| Left out | Shown nowhere as a number, with two reasons and what would change that |
+| Yours to decide | The evidence is on the page; the verdict is a person's |
+
+| Page | State | What it shows |
+|---|---|---|
+| Winner's curse | Live, TxDOT | Bids per letting, money left on the table, low bid against the engineer's estimate |
+| Bid rigging screens | Live, TxDOT | Spread of bids and relative distance with each letting's position among the others; first digits against Benford's law, overall and vendor by vendor; the papers read |
+| Unbalanced bidding | Live, TxDOT | Unit price against the engineer's unit estimate, an unbalance index per bid, mobilization as a share of the bid and of the estimate |
+| Cost overrun | Live, USAspending | Growth in obligations after the base award, and growth in the ceiling since award, per award and by type of action |
+| Contract risk | Live, USAspending | Offers received, extent competed, pricing type, against growth and terminations |
+| Supply chain | Live, USAspending | Prime to subcontractor links from subaward reports; spellings joined by UEI; look-alike names listed, not joined |
+
+- **A letting page** (`/stats/lettings/<ccsj>/<date>`, linked from the tables) shows every
+  bidder and the low bid item by item.
+- **Each item found in the data** has its own page (`/stats/review/<id>`): the rule and the
+  rows it touched. A problem page lists its own items under "What to know about these
+  numbers", and a letting page shows the flags that apply to it.
+- **Rows priced per day** (unit `$/D`, 136 of them) are described as a number of days, so
+  they are left out of every price ratio, the first-digit count and the unbalance index.
+  TxDOT's stated total leaves them out too: that explains 111 of the 122 bids whose item
+  rows do not add up to the total.
+- **`/stats/sources`** lists 17 sources with what was confirmed, what was wrong in the list
+  this started from, and a link for each fact. A fact is one of three things: **read** at
+  the source (with the link), **observed** by this app's own data pull, or **left out** with
+  the reason.
+- **Request limits** are observed, not guessed: neither TxDOT nor USAspending publishes a
+  number, so every `make stats-data` records how many requests it sent to each host, how
+  long they took and how many were refused, and the sources page reports the largest pull
+  on record (2026-12-06: 1,892 requests to USAspending in 516 seconds, none refused).
+- **Every chart** has a "Show the values" table under it, and shows a value at once on hover
+  or keyboard focus.
+- **The federal pages** study one cohort: the 451 definitive contracts for highway, street
+  and bridge construction (NAICS 237310) signed in fiscal year 2021, each with its detail and
+  every action on it (1,806 actions), from the USAspending API (no key). "Growth" is growth
+  in obligations after the base award; it is never called cost overrun.
+- **Ceiling growth** compares each award's ceiling now (base and all options) with the
+  ceiling its base action set. The ceiling at award is only in USAspending's transaction
+  file, so `make stats-data` asks for one small file (three columns, about 50 KB zipped),
+  waits about half a minute for it, and opens it in memory.
+- **Vendors are named** in the Benford table, each with 1,000 or more unit prices, beside
+  the gap chance alone would give that many prices. A gap is not evidence of wrongdoing.
+- **References** on a page list each paper a method rests on, and the page that was read.
+- **The supply chain page** reads the 1,667 subcontract reports filed under highway
+  construction prime contracts with a subaward date in fiscal years 2021 to 2025. The same
+  subaward is often reported several times, so reports are grouped into 864 subawards and
+  never added up; a subaward whose reports disagree on the amount is counted but left out of
+  the dollars: the tile says what they would add, between each one's lowest and highest
+  report. Companies are joined only by UEI.
+- **Names that match** under different UEIs are yours to answer. Each group has a card on
+  the supply chain page with what USAspending has on record for each UEI (registered name,
+  parent company, address) and what the records share. **Same company** joins the UEIs in
+  every number on the page, **Different companies** leaves them apart, **Undo** takes the
+  answer back. The answer is kept in `server/stats.db`. The Review count in the menu is the
+  number of groups still waiting, so it reaches zero.
+- **Companies that share a parent on record** are listed as families (7 on 2026-12-06). The
+  source states the parent, so the table is a fact; a parent and its subsidiary are still
+  counted apart. USAspending has a profile for 384 of the 560 companies in the reports; a
+  card says so when one of its UEIs has none.
+- **Each card carries a suggestion** and the reasons for it. Rules read from the records
+  come first: a UEI with no profile means "Unsure"; one parent company on record means
+  "Likely the same company"; names that state different kinds of company (Inc. and LLC)
+  mean "Likely different companies". Where the rules are silent, **`make stats-suggest`**
+  asks Jev one thing: is this company name distinctive, one that two unrelated businesses
+  would be unlikely to both choose? At 70% or more, with the same legal form, the card
+  says "Likely the same company"; otherwise "Unsure". Jev is not asked whether the
+  records are one company: the records alone do not settle that. A suggestion is a guess
+  and changes no number. The table is `suggestion` in
+  `server/src/vgj/stats/names.gleam`. The
+  questions go to two places only: TypeSafe's Jev when `VGJ_JEV_ENDPOINT` is unset, or a
+  model on this computer when it is set to one. Any other endpoint is refused, and with no
+  key and no endpoint it asks nothing.
+- **The other data** is TxDOT's bid tabulations on the Texas Open Data Portal (dataset
+  `de7b-7dna`, no key): 18,888 bids in 4,139 lettings and 806,694 item prices on 2026-12-06.
+  It lives in `server/stats.db` (about 55 MB), a separate file, so `make reset` leaves it
+  alone. Set `VGJ_STATS_DB` to put it elsewhere.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /api/stats/index` | The six pages, each with one headline number |
+| `GET /api/stats/problem/<slug>` | One page: tiles, figures, tables, definitions, sources |
+| `GET /api/stats/letting?ccsj=…&let=…` | One letting |
+| `GET /api/stats/sources` | Every source and what was checked |
+| `GET /api/stats/review` | Every item that could not simply be stated, with its outcome |
+| `GET /api/stats/review/<id>` | One item found in the data: the rule and the rows it touched |
+| `POST /api/stats/verdict/<id>/<answer>` | Your answer about one group of matching names: `same`, `different`, or `none` to undo |
+
+## Data
+
+- `server/priv/seed/contracts.jsonl`: 103 real open notices from SAM.gov's public Contract
+  Opportunities file, sampled across 9 NAICS codes, newest version of each. Deadlines start
+  2026-12-08, so the set goes stale. `make data` rebuilds it with
+  `scripts/refresh-contracts.py`: it uses vindor-atproto's copy of the file when that is next
+  door, or downloads it (about 200 MB), and keeps notices due at least 4 days out.
+- `server/priv/seed/partners.jsonl`: 12 made-up businesses from vindor-atproto's seed data.
+  The first one, Ridgeline IT Solutions, is your profile until you edit it.
+
+## What leaves this computer
+
+Calls to `api.typesafe.ai`: your profile, one notice and four partner profiles per call.
+`make stats-suggest` also calls it, once for each group of matching names: the registered
+company name from USAspending (a public record) and nothing else. And,
+only when `RESEND_API_KEY` and `VGJ_ALERT_TO` are both set, the alert email to
+`api.resend.com`. `make pull` downloads from `sam.gov` and sends nothing. `make stats-data`
+downloads from `data.texas.gov`, `api.usaspending.gov` and `files.usaspending.gov` and sends only the queries. The Stats pages themselves make no
+outside calls, and the fonts are served from this computer. The server listens on 127.0.0.1
+only.
+
+## Layout
+
+```
+server/src/server.gleam        start: load model, open db, seed, embed, serve
+server/src/vgj/jev.gleam       Jev client: questions, answers, retries, cache
+server/src/vgj/matcher.gleam   the five questions, the seven notice questions, the rules stand-in, the ranking
+server/src/vgj/vectors.gleam   encode, blobs, cosine, nearest
+server/src/vgj/ingest.gleam    make ingest: new, changed and closed notices
+server/src/vgj/alert.gleam     make alert: choose, render, record; reminders for tracked notices
+server/src/vgj/leads.gleam     make leads: the lead board; reach, stage and who to contact
+server/src/vgj/pursuit.gleam   pursuits: the stage table, facts, history, the saved reading
+server/src/vgj/mailer.gleam    one email through Resend, or a file on a dry run
+server/src/vgj/clock.gleam     now in UTC, today's date here, days to a deadline
+server/src/vgj/db.gleam        SQLite: schema, seed, reads, Jev cache, events, health results
+server/src/vgj/router.gleam    /api/status, /api/profile, /api/matches, /api/search, /api/monitor, /health
+server/src/vgj/monitor.gleam   the Monitor tab's numbers, from the event log
+server/src/vgj/health.gleam    the health checks, their loop, and the fake feature
+server/src/vgj/eval.gleam      make eval: rules and Jev against the golden set
+server/priv/eval/golden.jsonl  the hand-labelled pairs
+server/priv/eval/notices.jsonl the hand-labelled answers to the notice questions
+server/src/vgj/stats/          Stats: catalog (sources and facts), math, store (stats.db),
+                               txdot, items and federal (the pulls), screens, federal_pages,
+                               supply and pages (the documents), api
+client/src/client.gleam        the Lustre app: Matches, Search and Monitor
+client/src/route.gleam         URLs to screens and back
+client/src/pursuit/            the Pursuits list and the workspace for one pursuit
+client/src/stats/              the Stats screens: one renderer for every page
+client/src/ui/                 shared view pieces, number formatting and the charts
+scripts/fetch-model.sh         get blink-8M, checked against its sha256
+scripts/set-key.sh             make key
+scripts/refresh-contracts.py   make data (a sample), and --all for make pull
+scripts/pull-notices.sh        make pull
+docs/prd/daily-alert.md        the plan for the alert: four milestones
+docs/prd/stats.md              the plan for Stats: six pages, the sources, what is deferred
+```
+
+## Not done
+
+- The Monitor's charts show a value on hover through the browser's own tooltip, which is
+  slow to appear. The feed lists the same numbers.
+- The golden set is 14 draft labels. That is enough to see a gap, not to tune weights on.
+- One profile, no sign-in.
+- A pursuit's facts are typed in by hand, and Jev reads a notice once, when tracking
+  starts. Guidance at each stage, the makegov pipeline and notifications for tracked
+  notices are the next epics in `docs/prd/pursuit.md`.
+- No real alert email has been sent yet: it needs a Resend key in `.env`.
+- The alert is not on a timer. `make daily` is the command a timer would run.

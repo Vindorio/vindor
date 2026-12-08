@@ -1,0 +1,17 @@
+{"contract": "10e97575e854", "question": "software", "expect": false, "why": "Window and exterior cleaning at a VA clinic."}
+{"contract": "10e97575e854", "question": "onsite", "expect": true, "why": "Cleaning at a named address in Columbus, Ohio."}
+{"contract": "10e97575e854", "question": "sole_source", "expect": false, "why": "An RFQ open to all service-disabled veteran-owned small businesses."}
+{"contract": "59d7011a10ee", "question": "onsite", "expect": true, "why": "Install and commission a control system in a laundry building in Waco, Texas."}
+{"contract": "6072c29f4bcc", "question": "software", "expect": false, "why": "A renewal of Salesforce subscription licences: the case the question names as not counting."}
+{"contract": "b8fceec9c4cf", "question": "software", "expect": false, "why": "Perpetual licences and email support for a document-protection product."}
+{"contract": "a67b085ef1d6", "question": "software", "expect": false, "why": "Installing network drops in a building."}
+{"contract": "a67b085ef1d6", "question": "clearance", "expect": true, "why": "The text says SECRET CLEARANCE REQUIRED."}
+{"contract": "a67b085ef1d6", "question": "onsite", "expect": true, "why": "Cabling in Bldg. T112 at Fort Shafter, with a site visit."}
+{"contract": "cd1d115008a6", "question": "clearance", "expect": true, "why": "Staff must hold a TS/SCI or Secret clearance."}
+{"contract": "619bcdb9e115", "question": "past_performance", "expect": true, "why": "Offerors return a Past Performance Questionnaire."}
+{"contract": "79f46bc59cd2", "question": "past_performance", "expect": true, "why": "Respondents must submit recent and relevant past performance information."}
+{"contract": "66b34bb21e5b", "question": "sole_source", "expect": true, "why": "A notice of intent to award to Applied Research Associates as the only responsible source."}
+{"contract": "224e795a23c5", "question": "software", "expect": true, "why": "Custom software development and sustainment of a web application."}
+{"contract": "224e795a23c5", "question": "capability_statement", "expect": true, "why": "The office is seeking capability statements from qualified businesses."}
+{"contract": "6a73c84a50ec", "question": "software", "expect": true, "why": "Staff to maintain a mission planning software tool."}
+{"contract": "733942773e28", "question": "capability_statement", "expect": true, "why": "Hard case: it refuses generic capability statements but requires a response describing capabilities specific to the work."}

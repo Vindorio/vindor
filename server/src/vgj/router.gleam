@@ -1,0 +1,578 @@
+//// HTTP: the JSON API under /api, the Lustre client everywhere else.
+////
+//// GET  /api/status                      what's loaded, and whether Jev is live
+//// GET  /api/profile, PUT /api/profile   the business the matches are for
+//// GET  /api/matches?limit=12            contracts ranked by Jev
+//// GET  /api/search?q=…&kind=contract    vector search (kind: contract | partner)
+//// GET  /api/monitor?after=N             the Monitor tab: stats and new events
+//// GET  /api/pursuits                    every tracked notice with its stage
+//// GET  /api/pursuits/<id>               one pursuit: facts, history, readings
+//// POST /api/pursuits/<id>               start tracking (saves the first reading)
+//// PUT  /api/pursuits/<id>               {"stage": …} or the facts
+//// POST /api/pursuits/<id>/notes         {"text": …}
+//// DELETE /api/pursuits/<id>             stop tracking (only at Tracking)
+//// POST /api/jev/ping                    one uncached question, to test the key
+//// POST /api/jev/cache/clear             forget Jev's cached answers
+//// POST /api/fake/<mode>                 set the fake feature: healthy | slow | flaky | failing
+//// GET  /health                          run every health check now: 200, or 503 if one fails
+//// GET  /api/stats/…                     the Stats screens: see `vgj/stats/api`
+//// POST /api/stats/verdict/<id>/<answer> an answer about names that match
+
+import gleam/dynamic/decode
+import gleam/float
+import gleam/http
+import gleam/int
+import gleam/json
+import gleam/list
+import gleam/option.{type Option}
+import gleam/result
+import gleam/string
+import gleam/time/duration
+import gleam/time/timestamp
+import simplifile
+import sqlight
+import vgj/alert
+import vgj/clock
+import vgj/db
+import vgj/health
+import vgj/jev
+import vgj/mailer
+import vgj/matcher
+import vgj/model2vec.{type Model}
+import vgj/monitor
+import vgj/pursuit
+import vgj/stats/api as stats_api
+import vgj/vectors
+import wisp.{type Request, type Response}
+
+pub type Context {
+  Context(
+    db_path: String,
+    static: String,
+    assets: String,
+    model: Model,
+    jev_key: fn() -> Option(String),
+  )
+}
+
+pub fn handle(req: Request, ctx: Context) -> Response {
+  use <- wisp.log_request(req)
+  use <- wisp.rescue_crashes
+  use req <- wisp.handle_head(req)
+  use <- wisp.serve_static(req, under: "/assets", from: ctx.assets)
+  use <- wisp.serve_static(req, under: "/", from: ctx.static)
+  case wisp.path_segments(req) {
+    ["health"] -> health_now(ctx)
+    ["alert", "preview"] -> alert_preview(ctx)
+    ["api", "stats", ..rest] -> stats_api.handle(req, rest)
+    ["api", ..rest] -> api(req, rest, ctx)
+    _ -> index(ctx)
+  }
+}
+
+fn api(req: Request, path: List(String), ctx: Context) -> Response {
+  use conn <- sqlight.with_connection(ctx.db_path)
+  case req.method, path {
+    http.Get, ["status"] -> status(conn, ctx)
+    http.Get, ["profile"] -> get_profile(conn)
+    http.Put, ["profile"] -> put_profile(req, conn)
+    http.Get, ["matches"] -> matches(req, conn, ctx)
+    http.Get, ["search"] -> search(req, conn, ctx)
+    http.Get, ["monitor"] -> monitor(req, conn, ctx)
+    http.Post, ["jev", "ping"] -> ping(conn, ctx)
+    http.Post, ["alert", "send"] -> send_alert(conn, ctx)
+    http.Get, ["pursuits"] -> pursuits(conn)
+    http.Get, ["pursuits", id] -> pursuit_detail(conn, id)
+    http.Post, ["pursuits", id] -> track(conn, id, ctx)
+    http.Put, ["pursuits", id] -> change_pursuit(req, conn, id)
+    http.Post, ["pursuits", id, "notes"] -> add_note(req, conn, id)
+    http.Delete, ["pursuits", id] -> untrack(conn, id)
+    http.Post, ["jev", "cache", "clear"] -> clear_cache(conn)
+    http.Post, ["fake", mode] ->
+      case health.set_fake_mode(conn, mode) {
+        Ok(mode) ->
+          ok(
+            json.object([
+              #("ok", json.bool(True)),
+              #("message", json.string("Fake feature is now " <> mode)),
+            ]),
+          )
+        Error(Nil) ->
+          error(400, "mode is one of " <> string.join(health.fake_modes, ", "))
+      }
+    _, _ -> error(404, "no such endpoint")
+  }
+}
+
+fn index(ctx: Context) -> Response {
+  case simplifile.read(ctx.static <> "/index.html") {
+    Ok(html) -> wisp.html_response(html, 200)
+    Error(_) ->
+      wisp.html_response(
+        "<p>The client isn't built yet: run <code>make client</code>.</p>",
+        503,
+      )
+  }
+}
+
+fn status(conn: sqlight.Connection, ctx: Context) -> Response {
+  json.object([
+    #(
+      "jev",
+      json.string(case ctx.jev_key() {
+        option.Some(_) -> "live"
+        option.None -> "off"
+      }),
+    ),
+    #("jev_model", json.string(jev.model)),
+    #("recipe", json.string(vectors.recipe)),
+    #("contracts", json.int(db.open_contracts(conn))),
+    #("partners", json.int(db.count(conn, "partners"))),
+    #("vectors", json.int(db.count(conn, "vectors"))),
+    #("cached_answers", json.int(db.count(conn, "jev_cache"))),
+  ])
+  |> ok
+}
+
+fn get_profile(conn: sqlight.Connection) -> Response {
+  case db.profile(conn) {
+    Ok(p) -> ok(db.partner_to_json(p))
+    Error(Nil) -> error(404, "no profile yet")
+  }
+}
+
+fn put_profile(req: Request, conn: sqlight.Connection) -> Response {
+  use body <- wisp.require_json(req)
+  case decode.run(body, db.partner_decoder()) {
+    Error(_) -> error(400, "a profile needs at least name and capabilities")
+    Ok(p) -> {
+      let p =
+        db.Partner(
+          ..p,
+          did: "did:local:you",
+          naics: clean(p.naics, string.trim),
+          certifications: clean(p.certifications, string.lowercase),
+          states: clean(p.states, string.uppercase),
+        )
+      case db.save_profile(conn, p) {
+        Ok(Nil) -> ok(db.partner_to_json(p))
+        Error(e) -> error(500, e.message)
+      }
+    }
+  }
+}
+
+fn clean(items: List(String), f: fn(String) -> String) -> List(String) {
+  items
+  |> list.map(string.trim)
+  |> list.map(f)
+  |> list.filter(fn(s) { s != "" })
+}
+
+fn matches(req: Request, conn: sqlight.Connection, ctx: Context) -> Response {
+  let limit =
+    list.key_find(wisp.get_query(req), "limit")
+    |> result.try(int.parse)
+    |> result.unwrap(12)
+    |> int.clamp(1, 40)
+  case db.profile(conn) {
+    Error(Nil) -> error(409, "set a profile first")
+    Ok(profile) -> {
+      let started = timestamp.system_time()
+      let found =
+        matcher.run(
+          conn,
+          profile,
+          ctx.model,
+          matcher.Options(
+            db_path: ctx.db_path,
+            key: ctx.jev_key(),
+            limit:,
+            only: option.None,
+          ),
+        )
+      json.object([
+        #("profile", db.partner_to_json(profile)),
+        #("took_ms", json.int(since_ms(started))),
+        #("matches", json.array(found, matcher.to_json)),
+        #("tracked", json.array(pursuit.ids(conn), json.string)),
+      ])
+      |> ok
+    }
+  }
+}
+
+fn search(req: Request, conn: sqlight.Connection, ctx: Context) -> Response {
+  let query = wisp.get_query(req)
+  let q = list.key_find(query, "q") |> result.unwrap("") |> string.trim
+  let kind = case list.key_find(query, "kind") {
+    Ok("partner") -> "partner"
+    _ -> "contract"
+  }
+  let started = timestamp.system_time()
+  case vectors.encode(ctx.model, q) {
+    Error(Nil) -> {
+      log_search(conn, q, kind, 0, Error(Nil))
+      json.object([
+        #("query", json.string(q)),
+        #("kind", json.string(kind)),
+        #("took_ms", json.int(0)),
+        #("results", json.preprocessed_array([])),
+      ])
+      |> ok
+    }
+    Ok(vector) -> {
+      let hits = case kind {
+        "partner" -> vectors.nearest(vector, db.vectors_of(conn, kind), 20)
+        _ -> vectors.nearest_blobs(vector, db.contract_blobs(conn), 20)
+      }
+      let results = case kind {
+        "partner" -> {
+          let partners = db.partners(conn)
+          list.filter_map(hits, fn(hit) {
+            list.find(partners, fn(p) { p.did == hit.0 })
+            |> result.map(fn(p) {
+              #(
+                p.name,
+                hit.1,
+                hit_json(
+                  p.did,
+                  p.name,
+                  p.capabilities,
+                  string.join(p.certifications, ", ")
+                    <> " · "
+                    <> string.join(p.states, ", "),
+                  "",
+                  hit.1,
+                ),
+              )
+            })
+          })
+        }
+        _ -> {
+          let contracts =
+            db.contracts_by_ids(conn, list.map(hits, fn(hit) { hit.0 }))
+          list.filter_map(hits, fn(hit) {
+            list.find(contracts, fn(c) { c.id == hit.0 })
+            |> result.map(fn(c) {
+              #(
+                c.title,
+                hit.1,
+                hit_json(
+                  c.id,
+                  c.title,
+                  string.slice(c.description, 0, 220),
+                  c.agency <> " · NAICS " <> c.naics <> " · due " <> c.deadline,
+                  c.link,
+                  hit.1,
+                ),
+              )
+            })
+          })
+        }
+      }
+      let ms = since_ms(started)
+      log_search(
+        conn,
+        q,
+        kind,
+        ms,
+        list.first(results) |> result.map(fn(top) { #(top.0, top.1) }),
+      )
+      json.object([
+        #("query", json.string(q)),
+        #("kind", json.string(kind)),
+        #("took_ms", json.int(ms)),
+        #("tracked", json.array(pursuit.ids(conn), json.string)),
+        #(
+          "results",
+          json.preprocessed_array(list.map(results, fn(row) { row.2 })),
+        ),
+      ])
+      |> ok
+    }
+  }
+}
+
+/// One `search` event: what was asked, and the best hit with its score.
+fn log_search(
+  conn: sqlight.Connection,
+  q: String,
+  kind: String,
+  ms: Int,
+  top: Result(#(String, Float), Nil),
+) -> Nil {
+  db.log_event(
+    conn,
+    kind: "search",
+    ok: True,
+    ms:,
+    cached: False,
+    tokens: 0,
+    summary: "“"
+      <> string.slice(q, 0, 60)
+      <> "” in "
+      <> kind
+      <> "s → "
+      <> case top {
+      Ok(#(title, score)) ->
+        string.slice(title, 0, 48)
+        <> " ("
+        <> float.to_string(float.to_precision(score, 2))
+        <> ")"
+      Error(Nil) -> "nothing: no word in the query is in the model"
+    },
+    detail: json.object([
+      #("query", json.string(q)),
+      #("kind", json.string(kind)),
+    ]),
+  )
+}
+
+fn health_now(ctx: Context) -> Response {
+  use conn <- sqlight.with_connection(ctx.db_path)
+  let checks = health.run(conn, ctx.model, option.is_some(ctx.jev_key()))
+  let status = case health.overall(checks) {
+    "down" -> 503
+    _ -> 200
+  }
+  health.fresh_json(checks) |> json.to_string |> wisp.json_response(status)
+}
+
+fn monitor(req: Request, conn: sqlight.Connection, ctx: Context) -> Response {
+  let after =
+    list.key_find(wisp.get_query(req), "after")
+    |> result.try(int.parse)
+    |> result.unwrap(0)
+  monitor.document(conn, ctx.db_path, option.is_some(ctx.jev_key()), after)
+  |> ok
+}
+
+fn ping(conn: sqlight.Connection, ctx: Context) -> Response {
+  let outcome = case ctx.jev_key() {
+    option.None -> {
+      jev.log_failure(conn, "Ping", jev.NoKey)
+      Error(jev.NoKey)
+    }
+    option.Some(key) -> jev.ping(conn, key)
+  }
+  case outcome {
+    Ok(reply) ->
+      json.object([
+        #("ok", json.bool(True)),
+        #("message", json.string("Jev answered (" <> reply.model <> ")")),
+      ])
+    Error(e) ->
+      json.object([
+        #("ok", json.bool(False)),
+        #("message", json.string(jev.describe_error(e))),
+      ])
+  }
+  |> ok
+}
+
+fn clear_cache(conn: sqlight.Connection) -> Response {
+  let cleared = db.clear_jev_cache(conn)
+  json.object([
+    #("ok", json.bool(True)),
+    #(
+      "message",
+      json.string("Forgot " <> int.to_string(cleared) <> " cached answers"),
+    ),
+  ])
+  |> ok
+}
+
+fn hit_json(
+  id: String,
+  title: String,
+  text: String,
+  meta: String,
+  link: String,
+  score: Float,
+) -> json.Json {
+  json.object([
+    #("id", json.string(id)),
+    #("title", json.string(title)),
+    #("text", json.string(text)),
+    #("meta", json.string(meta)),
+    #("link", json.string(link)),
+    #("score", json.float(score)),
+  ])
+}
+
+fn since_ms(started: timestamp.Timestamp) -> Int {
+  timestamp.difference(started, timestamp.system_time())
+  |> duration.to_milliseconds
+}
+
+/// The email the alert would send right now. Sends nothing.
+fn alert_preview(ctx: Context) -> Response {
+  use conn <- sqlight.with_connection(ctx.db_path)
+  alert.preview(
+    conn,
+    ctx.model,
+    ctx.jev_key(),
+    ctx.db_path,
+    mailer.config(),
+    clock.today(),
+  )
+  |> wisp.html_response(200)
+}
+
+/// Run the alert now: a real email when Resend is set up, else a dry run.
+fn send_alert(conn: sqlight.Connection, ctx: Context) -> Response {
+  let outcome =
+    alert.run(
+      conn,
+      ctx.model,
+      ctx.jev_key(),
+      ctx.db_path,
+      mailer.config(),
+      clock.now(),
+      clock.today(),
+    )
+  json.object([
+    #(
+      "ok",
+      json.bool(case outcome {
+        alert.NotSent(_) -> False
+        _ -> True
+      }),
+    ),
+    #("message", json.string(alert.describe(outcome))),
+  ])
+  |> ok
+}
+
+// --- pursuits ------------------------------------------------------------------
+
+fn pursuits(conn: sqlight.Connection) -> Response {
+  let today = clock.today()
+  json.object([
+    #("today", json.string(today)),
+    #("pursuits", json.array(pursuit.all(conn), pursuit.to_json(_, today))),
+  ])
+  |> ok
+}
+
+fn pursuit_detail(conn: sqlight.Connection, id: String) -> Response {
+  case pursuit.get(conn, id) {
+    Ok(found) -> ok(pursuit.detail_json(conn, found, clock.today()))
+    Error(Nil) -> error(404, pursuit.describe(pursuit.NotTracked))
+  }
+}
+
+fn refused(refusal: pursuit.Refusal) -> Response {
+  error(
+    case refusal {
+      pursuit.NoSuchNotice | pursuit.NotTracked -> 404
+      pursuit.NotAllowed(..) -> 409
+      pursuit.Invalid(_) -> 400
+    },
+    pursuit.describe(refusal),
+  )
+}
+
+/// Start tracking a notice. A new pursuit gets its first reading here: the
+/// same judgement the Matches tab shows, saved with the model's name. With
+/// no profile yet there is nothing to read the notice against, so none is
+/// saved.
+fn track(conn: sqlight.Connection, id: String, ctx: Context) -> Response {
+  let now = clock.now()
+  case pursuit.track(conn, id, now) {
+    Error(refusal) -> refused(refusal)
+    Ok(#(tracked, new)) -> {
+      case new, db.profile(conn) {
+        True, Ok(profile) -> {
+          let read =
+            matcher.judge(
+              conn,
+              profile,
+              tracked.contract,
+              ctx.model,
+              matcher.Options(
+                db_path: ctx.db_path,
+                key: ctx.jev_key(),
+                limit: 1,
+                only: option.None,
+              ),
+            )
+          let _ = pursuit.save_reading(conn, id, pursuit.reading_of(read, now))
+          Nil
+        }
+        _, _ -> Nil
+      }
+      ok(pursuit.detail_json(conn, tracked, clock.today()))
+    }
+  }
+}
+
+/// A body with `stage` moves the pursuit; any other body saves the facts.
+fn change_pursuit(
+  req: Request,
+  conn: sqlight.Connection,
+  id: String,
+) -> Response {
+  use body <- wisp.require_json(req)
+  let now = clock.now()
+  let stage = decode.run(body, decode.at(["stage"], decode.string))
+  let facts =
+    decode.run(body, {
+      use role <- decode.field("role", decode.string)
+      use partner <- decode.field("partner", decode.string)
+      use partner_secured <- decode.field("partner_secured", decode.bool)
+      use held_before <- decode.field("held_before", decode.string)
+      decode.success(pursuit.Facts(
+        role:,
+        partner:,
+        partner_secured:,
+        held_before:,
+      ))
+    })
+  let changed = case stage, facts {
+    Ok(stage), _ ->
+      case pursuit.parse(stage) {
+        Ok(to) -> pursuit.move(conn, id, to, now)
+        Error(Nil) ->
+          Error(pursuit.Invalid("There is no stage " <> stage <> "."))
+      }
+    _, Ok(facts) -> pursuit.set_facts(conn, id, facts, now)
+    _, _ ->
+      Error(pursuit.Invalid(
+        "Send a stage, or role, partner, partner_secured and held_before.",
+      ))
+  }
+  case changed {
+    Ok(found) -> ok(pursuit.detail_json(conn, found, clock.today()))
+    Error(refusal) -> refused(refusal)
+  }
+}
+
+fn add_note(req: Request, conn: sqlight.Connection, id: String) -> Response {
+  use body <- wisp.require_json(req)
+  let text =
+    decode.run(body, decode.at(["text"], decode.string)) |> result.unwrap("")
+  case pursuit.note(conn, id, text, clock.now()), pursuit.get(conn, id) {
+    Ok(Nil), Ok(found) -> ok(pursuit.detail_json(conn, found, clock.today()))
+    Error(refusal), _ -> refused(refusal)
+    _, Error(Nil) -> refused(pursuit.NotTracked)
+  }
+}
+
+fn untrack(conn: sqlight.Connection, id: String) -> Response {
+  case pursuit.untrack(conn, id) {
+    Ok(Nil) -> ok(json.object([#("id", json.string(id))]))
+    Error(refusal) -> refused(refusal)
+  }
+}
+
+fn ok(body: json.Json) -> Response {
+  wisp.json_response(json.to_string(body), 200)
+}
+
+fn error(status: Int, message: String) -> Response {
+  json.object([#("error", json.string(message))])
+  |> json.to_string
+  |> wisp.json_response(status)
+}
