@@ -1,8 +1,8 @@
 /* Vindor. The look comes from ui_system (served first as ui_system.css, in
    cascade layers; `make ui-css` refreshes the copy). This file holds the
-   self-hosted fonts and maps the app's old custom properties onto ui_system's
-   tokens, so the screens not yet rebuilt on ui_system follow its light and
-   dark themes. Each screen's own rules are in css/. */
+   self-hosted fonts and maps the shell's few old custom properties onto
+   ui_system's tokens, so they follow its light and dark themes. Each screen's
+   own rules are in css/. */
 
 @import url("/assets/css/shell.css");
 @import url("/assets/css/matches.css");
@@ -29,10 +29,10 @@
 
 /* --- The old tokens, on ui_system's ------------------------------------------ */
 
-/* ui_system flips its scales for dark mode (prefers-color-scheme), so these
-   follow without a dark block of their own. */
+/* The few the shell still uses (css/shell.css). ui_system flips its scales
+   for dark mode (prefers-color-scheme), so these follow without a dark block
+   of their own. */
 :root {
-  --bg: var(--ui-page);
   --card: var(--ui-surface);
   --well: var(--ui-surface-2);
   --ink: var(--ui-ink);
@@ -41,54 +41,7 @@
   --faint: var(--ui-base-500);
   --line: var(--ui-border);
   --accent: var(--ui-primary-500);
-  --accent-ink: var(--ui-primary-600);
-  --accent-soft: var(--ui-primary-50);
   --link: var(--ui-link);
   --btn: var(--ui-base-900);
-  --btn-hover: var(--ui-base-975);
   --btn-ink: var(--ui-base-0);
-  --shadow: none;
-  --shadow-lift: var(--ui-shadow-xs);
-  --mesh-1: var(--ui-primary-50);
-  --mesh-2: var(--ui-base-50);
-  --mesh-3: var(--ui-primary-100);
-  --mesh-4: var(--ui-base-25);
-
-  /* Status, always shown with a glyph and a word. */
-  --good: var(--ui-success-600);
-  --warn: var(--ui-warning-700);
-  --bad: var(--ui-danger-600);
-  --good-soft: var(--ui-success-50);
-  --warn-soft: var(--ui-warning-50);
-  --bad-soft: var(--ui-danger-50);
-  --on-status: var(--ui-base-0);
-  --error: var(--ui-danger-600);
-  --flash: var(--ui-warning-50);
-
-  --sans: var(--ui-font-sans);
-  --mono: var(--ui-font-mono);
-
-  /* Marks: prime / team / pass and the chart series. Each set is checked with
-     the dataviz palette validator on the card colour, light and dark:
-     lightness band, chroma, colour-blind and normal-vision separation. Marks
-     only; text stays in ink. These are the app's own, so they keep a dark set. */
-  --prime: #257de0;
-  --team: #f47230;
-  --pass: #00b894;
-  --on-prime: #ffffff;
-  --on-team: #14161a;
-  --on-pass: #14161a;
-  --series: #0a8fa3;
-  --series-2: #f47230;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --prime: #338ced;
-    --team: #e76624;
-    --pass: #00a888;
-    --on-prime: #14161a;
-    --series: #2fa3b5;
-    --series-2: #e76624;
-  }
 }
