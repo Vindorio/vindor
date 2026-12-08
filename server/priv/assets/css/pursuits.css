@@ -22,15 +22,6 @@
 .pursuit-meta { color: var(--ui-muted); font-size: var(--ui-text-sm); }
 .pursuit-facts-line { color: var(--ui-ink); }
 
-/* Notice links in Matches and Search, once the notice is tracked. */
-a.tracked-link {
-  flex: none; white-space: nowrap; font-size: 13px; font-weight: 600; text-decoration: none;
-  color: var(--accent-ink); border: 1px solid var(--accent); background: var(--accent-soft);
-  border-radius: var(--ui-radius-sm); padding: 3px 10px;
-}
-a.tracked-link:hover { text-decoration: underline; }
-.card > a.tracked-link { display: inline-block; margin-top: 4px; }
-
 /* --- One pursuit -------------------------------------------------------------- */
 
 .pursuit-head .pursuits-title { font-size: var(--ui-text-3xl); }
