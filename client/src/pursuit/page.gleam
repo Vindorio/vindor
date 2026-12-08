@@ -9,6 +9,7 @@
 //// page only draws them.
 
 import gleam/dynamic/decode
+import gleam/float
 import gleam/http
 import gleam/http/request
 import gleam/int
@@ -25,7 +26,24 @@ import lustre/event
 import modem
 import remote.{type Remote, Failed, Loaded, Loading, NotAsked, describe}
 import rsvp
-import ui/kit.{badge, panel, pct, tile}
+import ui/kit.{pct, tile}
+import ui_system/alert
+import ui_system/badge
+import ui_system/breadcrumb
+import ui_system/button
+import ui_system/card
+import ui_system/checkbox
+import ui_system/eyebrow
+import ui_system/field
+import ui_system/fieldset
+import ui_system/icon
+import ui_system/input
+import ui_system/layout/cluster
+import ui_system/layout/stack
+import ui_system/radio
+import ui_system/role
+import ui_system/stepper
+import ui_system/textarea
 
 // --- model ------------------------------------------------------------------
 
@@ -532,29 +550,33 @@ pub fn view(model: Model, id: Option(String)) -> Element(Msg) {
 }
 
 fn list_view(model: Model) -> Element(Msg) {
-  html.main([class("pursuits")], [
-    html.div([class("page-head")], [
-      html.h1([], [html.text("Pursuits")]),
-      html.p([class("lede")], [
+  stack.of(html.main, [class("pursuits"), stack.relaxed()], [
+    html.header([class("pursuits-head")], [
+      html.h1([class("pursuits-title")], [html.text("Pursuits")]),
+      html.p([class("pursuits-lede")], [
         html.text(
           "The notices you follow, from the day you start tracking to the award result.",
         ),
       ]),
     ]),
     case model.list {
-      NotAsked | Loading -> html.p([class("muted")], [html.text("Loading…")])
-      Failed(why) -> html.p([class("error")], [html.text(why)])
+      NotAsked | Loading -> loading()
+      Failed(why) -> problem(why)
       Loaded([]) ->
-        html.div([class("callout")], [
-          html.strong([], [html.text("Nothing tracked yet.")]),
-          html.p([], [
-            html.text("Press Track on a notice in "),
-            html.a([attribute.href("/")], [html.text("Matches")]),
-            html.text(" or "),
-            html.a([attribute.href("/search")], [html.text("Search")]),
-            html.text(
-              ". It shows up here, and the alert email reminds you 7 days and 2 days before it closes.",
-            ),
+        card.card([card.soft()], [
+          card.header([], [
+            card.title([], [html.text("Nothing tracked yet.")]),
+          ]),
+          card.content([], [
+            html.p([], [
+              html.text("Press Track on a notice in "),
+              html.a([attribute.href("/")], [html.text("Matches")]),
+              html.text(" or "),
+              html.a([attribute.href("/search")], [html.text("Search")]),
+              html.text(
+                ". It shows up here, and the alert email reminds you 7 days and 2 days before it closes.",
+              ),
+            ]),
           ]),
         ])
       Loaded(found) -> {
@@ -562,8 +584,8 @@ fn list_view(model: Model) -> Element(Msg) {
           list.filter(found, fn(p) { list.contains(stages, p.stage) })
         }
         let count = fn(stages) { int.to_string(list.length(at(stages))) }
-        html.div([], [
-          html.div([class("tiles")], [
+        stack.stack([stack.relaxed()], [
+          html.div([class("tiles pursuit-tiles")], [
             tile(
               "In progress",
               count(["tracking", "pursuing", "bid_ready"]),
@@ -574,75 +596,85 @@ fn list_view(model: Model) -> Element(Msg) {
             tile("Lost", count(["lost"]), ""),
             tile("Passed", count(["passed"]), "no bid"),
           ]),
-          element.fragment(
-            [
-              #("Tracking", ["tracking"]),
-              #("Pursuing", ["pursuing"]),
-              #("Bid ready", ["bid_ready"]),
-              #("Submitted", ["submitted"]),
-              #("Finished", ["won", "lost", "passed"]),
-            ]
-            |> list.filter_map(fn(group) {
-              case at(group.1) {
-                [] -> Error(Nil)
-                rows -> Ok(stage_group(group.0, rows))
-              }
-            }),
-          ),
+          ..[
+            #("Tracking", "tracking", ["tracking"]),
+            #("Pursuing", "pursuing", ["pursuing"]),
+            #("Bid ready", "bid-ready", ["bid_ready"]),
+            #("Submitted", "submitted", ["submitted"]),
+            #("Finished", "finished", ["won", "lost", "passed"]),
+          ]
+          |> list.filter_map(fn(group) {
+            let #(title, slug, stages) = group
+            case at(stages) {
+              [] -> Error(Nil)
+              rows -> Ok(stage_group(title, slug, rows))
+            }
+          })
         ])
       }
     },
   ])
 }
 
-fn stage_group(title: String, rows: List(Pursuit)) -> Element(Msg) {
-  html.section([class("stage-group")], [
-    html.h2([], [
-      html.text(title),
-      html.span([class("count")], [html.text(int.to_string(list.length(rows)))]),
+fn stage_group(
+  title: String,
+  slug: String,
+  rows: List(Pursuit),
+) -> Element(Msg) {
+  let heading = "pursuits-" <> slug
+  stack.of(html.section, [stack.tight(), attribute.aria_labelledby(heading)], [
+    cluster.cluster([cluster.tight()], [
+      eyebrow.of(html.h2, [attribute.id(heading)], [html.text(title)]),
+      badge.count([badge.soft(), role.base()], list.length(rows)),
     ]),
-    html.div([class("cards")], list.map(rows, pursuit_row)),
+    stack.of(
+      html.ul,
+      [stack.tight(), class("pursuit-list")],
+      list.map(rows, fn(p) { html.li([], [pursuit_card(p)]) }),
+    ),
   ])
 }
 
-fn pursuit_row(p: Pursuit) -> Element(Msg) {
+/// One pursuit in the list: the whole card opens its workspace.
+fn pursuit_card(p: Pursuit) -> Element(Msg) {
   let c = p.contract
-  html.a(
-    [
-      attribute.href("/pursuits/" <> p.id),
-      attribute.classes([#("card", True), #("pursuit-row", True)]),
-    ],
-    [
-      html.div([class("bar")], [
+  card.card([card.interactive(), class("pursuit-card")], [
+    card.header([], [
+      html.div([class("pursuit-card-top")], [
         stage_badge(p),
-        html.span([class("spacer")], []),
-        html.span([class("muted small")], [
+        html.span([class("pursuit-when")], [
           html.text(case p.closed || p.stage == "submitted" {
             True -> "Due " <> c.deadline
             False -> days_text(p.days_left) <> " · " <> c.deadline
           }),
         ]),
       ]),
-      html.h3([], [html.text(c.title)]),
-      html.p([class("muted small")], [
-        html.text(
-          [c.agency, c.kind, "NAICS " <> c.naics, c.set_aside_label, c.state]
-          |> list.filter(fn(s) { s != "" && s != "None" && s != "NAICS " })
-          |> string.join(" · "),
-        ),
+      card.title_link([attribute.href("/pursuits/" <> p.id)], [
+        html.text(c.title),
       ]),
-      html.p([class("small facts-line")], [html.text(facts_line(p))]),
-    ],
-  )
+    ]),
+    card.content([], [
+      stack.stack([stack.packed()], [
+        html.p([class("pursuit-meta")], [
+          html.text(
+            [c.agency, c.kind, "NAICS " <> c.naics, c.set_aside_label, c.state]
+            |> list.filter(fn(s) { s != "" && s != "None" && s != "NAICS " })
+            |> string.join(" · "),
+          ),
+        ]),
+        html.p([class("pursuit-facts-line")], [html.text(facts_line(p))]),
+      ]),
+    ]),
+  ])
 }
 
 fn stage_badge(p: Pursuit) -> Element(Msg) {
   case p.stage {
-    "won" -> badge("good", "✓", "Won")
-    "lost" -> badge("bad", "×", "Lost")
-    "passed" -> badge("quiet", "", "Passed")
-    "submitted" -> badge("info", "→", "Submitted")
-    _ -> badge("info", "", p.stage_label)
+    "won" -> kit.badge("good", "✓", "Won")
+    "lost" -> kit.badge("bad", "×", "Lost")
+    "passed" -> kit.badge("quiet", "", "Passed")
+    "submitted" -> kit.badge("info", "→", "Submitted")
+    _ -> kit.badge("info", "", p.stage_label)
   }
 }
 
@@ -670,21 +702,23 @@ fn facts_line(p: Pursuit) -> String {
 }
 
 fn workspace(model: Model) -> Element(Msg) {
-  html.main([class("pursuits")], [
-    html.p([class("crumb")], [
-      html.a([attribute.href("/pursuits")], [html.text("Pursuits")]),
-      html.span([class("sep")], [html.text("/")]),
-      html.text(case model.detail {
-        Loaded(d) -> d.pursuit.stage_label
-        _ -> "…"
-      }),
+  stack.of(html.main, [class("pursuits"), stack.relaxed()], [
+    breadcrumb.breadcrumb([breadcrumb.slash()], [
+      breadcrumb.item([attribute.href("/pursuits")], [html.text("Pursuits")]),
+      breadcrumb.current([], [
+        html.text(case model.detail {
+          Loaded(d) -> d.pursuit.stage_label
+          _ -> "…"
+        }),
+      ]),
     ]),
     case model.detail {
-      NotAsked | Loading -> html.p([class("muted")], [html.text("Loading…")])
+      NotAsked | Loading -> loading()
       Failed(why) ->
-        html.div([class("callout")], [
-          html.strong([], [html.text(why)]),
-          html.p([], [
+        alert.alert([role.danger()], [
+          alert.indicator(icon.exclamation_triangle([])),
+          alert.title([], [html.text(why)]),
+          alert.content([], [
             html.a([attribute.href("/pursuits")], [
               html.text("Back to your pursuits"),
             ]),
@@ -692,40 +726,9 @@ fn workspace(model: Model) -> Element(Msg) {
         ])
       Loaded(detail) -> {
         let p = detail.pursuit
-        let c = p.contract
-        html.div([], [
-          html.div([class("page-head")], [
-            html.h1([], [html.text(c.title)]),
-            html.p([class("muted")], [
-              html.text(
-                [
-                  c.agency,
-                  c.office,
-                  c.kind,
-                  "NAICS " <> c.naics,
-                  c.set_aside_label,
-                  c.state,
-                ]
-                |> list.filter(fn(s) { s != "" && s != "None" && s != "NAICS " })
-                |> string.join(" · "),
-              ),
-            ]),
-            html.p([class("deadline")], [
-              // Once the bid is in or the pursuit is over, the countdown
-              // says nothing useful.
-              html.strong([], [
-                html.text(case p.closed || p.stage == "submitted" {
-                  True -> "Due " <> c.deadline
-                  False -> days_text(p.days_left) <> " · due " <> c.deadline
-                }),
-              ]),
-              html.text(" · "),
-              html.a([attribute.href(c.link), attribute.target("_blank")], [
-                html.text("Open the notice on SAM.gov"),
-              ]),
-            ]),
-          ]),
-          stage_panel(p, model),
+        stack.stack([stack.relaxed()], [
+          notice_head(p),
+          stage_panel(p, detail.events, model),
           facts_panel(p, model),
           reading_panel(detail.readings),
           history_panel(detail.events, model),
@@ -735,58 +738,139 @@ fn workspace(model: Model) -> Element(Msg) {
   ])
 }
 
-fn stage_panel(p: Pursuit, model: Model) -> Element(Msg) {
-  let now = order(p.stage)
-  let step = fn(at: Int, label: String) {
-    html.li(
-      [
-        attribute.classes([
-          #("step", True),
-          #("done", now < 9 && at < now),
-          #("now", at == now),
-        ]),
-        ..case at == now {
-          True -> [attribute.attribute("aria-current", "step")]
-          False -> []
-        }
-      ],
-      [
-        html.span([class("dot")], [
-          html.text(case now < 9 && at < now {
-            True -> "✓"
-            False -> int.to_string(at + 1)
-          }),
-        ]),
-        html.span([class("step-label")], [html.text(label)]),
-      ],
-    )
-  }
-  panel("Stage", [
-    html.ol([class("steps")], [
-      step(0, "Tracking"),
-      step(1, "Pursuing"),
-      step(2, "Bid ready"),
-      step(3, "Submitted"),
-      step(4, case p.stage {
-        "won" -> "Won"
-        "lost" -> "Lost"
-        _ -> "Result"
-      }),
+/// The notice: its title, who put it out, and when bids are due.
+fn notice_head(p: Pursuit) -> Element(Msg) {
+  let c = p.contract
+  stack.of(html.header, [stack.tight(), class("pursuit-head")], [
+    html.h1([class("pursuits-title")], [html.text(c.title)]),
+    html.p([class("pursuit-meta")], [
+      html.text(
+        [
+          c.agency,
+          c.office,
+          c.kind,
+          "NAICS " <> c.naics,
+          c.set_aside_label,
+          c.state,
+        ]
+        |> list.filter(fn(s) { s != "" && s != "None" && s != "NAICS " })
+        |> string.join(" · "),
+      ),
     ]),
+    cluster.cluster([cluster.tight(), class("pursuit-deadline")], [
+      // Once the bid is in or the pursuit is over, the countdown says
+      // nothing useful.
+      html.strong([], [
+        html.text(case p.closed || p.stage == "submitted" {
+          True -> "Due " <> c.deadline
+          False -> days_text(p.days_left) <> " · due " <> c.deadline
+        }),
+      ]),
+      button.link(
+        [
+          button.outline(),
+          button.small(),
+          role.base(),
+          attribute.href(c.link),
+          attribute.target("_blank"),
+        ],
+        [
+          html.text("Open the notice on SAM.gov"),
+          icon.external_link([attribute.aria_hidden(True)]),
+        ],
+      ),
+    ]),
+  ])
+}
+
+/// A section of the workspace: a card with an eyebrow, and something at
+/// the end of the header line when there is one.
+fn panel(
+  name: String,
+  title: String,
+  aside: Element(Msg),
+  children: List(Element(Msg)),
+) -> Element(Msg) {
+  card.of(html.section, [class("pursuit-panel pursuit-panel-" <> name)], [
+    card.header([], [
+      html.div([class("pursuit-panel-top")], [
+        card.eyebrow([], [html.text(title)]),
+        aside,
+      ]),
+    ]),
+    card.content([], [stack.stack([], children)]),
+  ])
+}
+
+/// The steps on the way to a result. A passed pursuit shows how far it got
+/// and strikes out the steps it never reached.
+fn stage_steps(p: Pursuit, events: List(Event)) -> List(stepper.Step) {
+  let labels = ["Tracking", "Pursuing", "Bid ready", "Submitted"]
+  case p.stage {
+    "won" -> stepper.progress(list.append(labels, ["Won"]), current: 4)
+    "lost" -> stepper.progress(list.append(labels, ["Lost"]), current: 4)
+    "passed" -> {
+      // The newest move to Passed says which stage it left.
+      let left =
+        list.find(events, fn(e) { e.kind == "stage" && e.to == "Passed" })
+        |> result.map(fn(e) { e.from })
+        |> result.unwrap("Tracking")
+      let reached =
+        list.index_fold(labels, 0, fn(found, label, at) {
+          case label == left {
+            True -> at
+            False -> found
+          }
+        })
+      list.index_map(labels, fn(label, at) {
+        stepper.Step(label, case at <= reached {
+          True -> stepper.Done
+          False -> stepper.Skipped
+        })
+      })
+      |> list.append([stepper.Step("Passed", stepper.Current)])
+    }
+    stage ->
+      stepper.progress(list.append(labels, ["Result"]), current: order(stage))
+  }
+}
+
+fn stage_panel(p: Pursuit, events: List(Event), model: Model) -> Element(Msg) {
+  panel("stage", "Stage", element.none(), [
+    stepper.stepper(
+      [
+        attribute.aria_label("Pursuit stage"),
+        case p.stage {
+          "won" -> role.success()
+          "lost" -> role.danger()
+          "passed" -> role.base()
+          _ -> role.primary()
+        },
+      ],
+      stage_steps(p, events),
+    ),
     case p.stage {
       "passed" ->
-        html.p([class("muted")], [
+        html.p([class("pursuit-quiet")], [
           html.text("Passed: you decided not to bid on this one."),
         ])
       _ -> element.none()
     },
-    html.div(
-      [class("moves")],
+    cluster.cluster(
+      [cluster.tight()],
       list.map(p.moves, fn(move) {
         let #(label, forward) = move_label(p.stage, move)
-        html.button(
+        button.button(
           [
-            attribute.classes([#("primary", forward)]),
+            case move.stage {
+              "won" -> role.success()
+              "lost" -> role.danger()
+              _ -> role.primary()
+            },
+            case forward {
+              True -> attribute.none()
+              False -> button.outline()
+            },
             attribute.disabled(model.busy),
             event.on_click(UserClickedMove(move.stage)),
           ],
@@ -796,15 +880,17 @@ fn stage_panel(p: Pursuit, model: Model) -> Element(Msg) {
     ),
     case model.problem {
       "" -> element.none()
-      why -> html.p([class("error small")], [html.text(why)])
+      why -> problem(why)
     },
     case p.stage {
       "tracking" ->
-        html.p([class("muted small")], [
+        html.p([class("pursuit-quiet pursuit-stop")], [
           html.text("Tracked by mistake? "),
-          html.button(
+          button.button(
             [
-              class("sublink"),
+              button.ghost(),
+              button.small(),
+              role.danger(),
               attribute.disabled(model.busy),
               event.on_click(UserClickedStopTracking),
             ],
@@ -819,183 +905,226 @@ fn stage_panel(p: Pursuit, model: Model) -> Element(Msg) {
 
 fn facts_panel(p: Pursuit, model: Model) -> Element(Msg) {
   let pick = fn(
+    name: String,
     value: String,
     current: String,
     label: String,
     on: fn(String) -> Msg,
   ) {
-    html.button(
+    radio.with_label(
       [
-        attribute.classes([#("small", True), #("on", value == current)]),
-        attribute.attribute("aria-pressed", case value == current {
-          True -> "true"
-          False -> "false"
-        }),
+        attribute.name(name),
+        attribute.value(value),
+        attribute.checked(value == current),
         attribute.disabled(model.busy),
-        event.on_click(on(value)),
+        event.on_change(on),
       ],
       [html.text(label)],
     )
   }
-  panel("Your part", [
-    html.div([class("fact")], [
-      html.div([class("fact-label")], [html.text("Your role")]),
-      html.div([class("picks")], [
-        pick("prime", p.role, "Prime contractor", UserPickedRole),
-        pick("sub", p.role, "Subcontractor", UserPickedRole),
-        pick("", p.role, "Not set", UserPickedRole),
-      ]),
+  panel("facts", "Your part", element.none(), [
+    fieldset.fieldset([fieldset.horizontal()], [html.text("Your role")], [
+      pick("role", "prime", p.role, "Prime contractor", UserPickedRole),
+      pick("role", "sub", p.role, "Subcontractor", UserPickedRole),
+      pick("role", "", p.role, "Not set", UserPickedRole),
     ]),
-    html.div([class("fact")], [
-      html.div([class("fact-label")], [
-        html.text(case p.role {
-          "sub" -> "The prime you are teaming with"
-          "prime" -> "Your teaming partner"
-          _ -> "Your prime or teaming partner"
-        }),
-      ]),
-      html.div([class("picks")], [
-        html.input([
-          attribute.type_("text"),
-          attribute.value(model.partner),
-          attribute.placeholder("Company name"),
-          attribute.attribute("aria-label", "Partner's company name"),
-          event.on_input(UserTypedPartner),
-          event.on_keydown(UserPressedKeyInPartner),
-        ]),
-        html.button(
-          [
-            class("small"),
-            attribute.disabled(
-              model.busy || string.trim(model.partner) == p.partner,
+    stack.stack([stack.tight()], [
+      field.field(
+        [field.eyebrow()],
+        id: "pursuit-partner",
+        label: [
+          html.text(case p.role {
+            "sub" -> "The prime you are teaming with"
+            "prime" -> "Your teaming partner"
+            _ -> "Your prime or teaming partner"
+          }),
+        ],
+        help: [],
+        error: [],
+        control: fn(wiring) {
+          cluster.cluster([cluster.tight(), class("pursuit-partner")], [
+            input.input([
+              attribute.type_("text"),
+              attribute.value(model.partner),
+              attribute.placeholder("Company name"),
+              event.on_input(UserTypedPartner),
+              event.on_keydown(UserPressedKeyInPartner),
+              ..wiring
+            ]),
+            button.button(
+              [
+                button.outline(),
+                role.primary(),
+                attribute.disabled(
+                  model.busy || string.trim(model.partner) == p.partner,
+                ),
+                event.on_click(UserClickedSavePartner),
+              ],
+              [html.text("Save name")],
             ),
-            event.on_click(UserClickedSavePartner),
-          ],
-          [html.text("Save name")],
-        ),
-        case p.partner {
-          "" -> element.none()
-          _ ->
-            html.label([class("check")], [
-              html.input([
-                attribute.type_("checkbox"),
-                attribute.checked(p.partner_secured),
-                attribute.disabled(model.busy),
-                event.on_check(UserToggledSecured),
-              ]),
-              html.text("Secured: they have agreed"),
-            ])
+          ])
         },
-      ]),
+      ),
+      case p.partner {
+        "" -> element.none()
+        _ ->
+          checkbox.with_label(
+            [
+              attribute.checked(p.partner_secured),
+              attribute.disabled(model.busy),
+              event.on_check(UserToggledSecured),
+            ],
+            [html.text("Secured: they have agreed")],
+          )
+      },
     ]),
-    html.div([class("fact")], [
-      html.div([class("fact-label")], [
-        html.text("Have you held this work before, as the prime?"),
-      ]),
-      html.div([class("picks")], [
-        pick("yes", p.held_before, "Yes", UserPickedHeld),
-        pick("no", p.held_before, "No", UserPickedHeld),
-        pick("", p.held_before, "Not known", UserPickedHeld),
-      ]),
-    ]),
+    fieldset.fieldset(
+      [fieldset.horizontal()],
+      [html.text("Have you held this work before, as the prime?")],
+      [
+        pick("held", "yes", p.held_before, "Yes", UserPickedHeld),
+        pick("held", "no", p.held_before, "No", UserPickedHeld),
+        pick("held", "", p.held_before, "Not known", UserPickedHeld),
+      ],
+    ),
   ])
 }
 
 fn reading_panel(readings: List(Reading)) -> Element(Msg) {
-  panel("The reading when you started tracking", case list.last(readings) {
-    Error(Nil) -> [
-      html.p([class("muted")], [
-        html.text(
-          "No reading was saved: there was no profile to read the notice against when tracking started.",
-        ),
-      ]),
-    ]
-    Ok(r) -> [
-      html.p([class("reading-head")], [
+  let title = "The reading when you started tracking"
+  case list.last(readings) {
+    Error(Nil) ->
+      panel("reading", title, element.none(), [
+        html.p([class("pursuit-quiet")], [
+          html.text(
+            "No reading was saved: there was no profile to read the notice against when tracking started.",
+          ),
+        ]),
+      ])
+    Ok(r) ->
+      panel(
+        "reading",
+        title,
         case r.source {
-          "jev" -> badge("info", "", "Jev · " <> r.detail)
-          _ -> badge("quiet", "", "Rules")
+          "jev" -> kit.badge("info", "", "Model reading")
+          _ -> kit.badge("quiet", "", "Rules")
         },
-        html.strong([], [html.text(" " <> r.route_label)]),
-        html.text(case r.source {
-          "jev" -> " · " <> pct(r.route_probability)
-          _ -> ""
-        }),
-      ]),
-      html.dl([class("reading")], [
-        html.dt([], [html.text("Fit")]),
-        html.dd([], [
-          html.text(
-            int.to_string(r.fit)
-            <> " of "
-            <> int.to_string(r.fit_of)
-            <> ". "
-            <> r.fit_label,
-          ),
+        [
+          case r.source {
+            "jev" ->
+              stack.stack([stack.tight()], [
+                html.p([class("pursuit-reading-who")], [
+                  html.text("Jev · " <> r.detail <> " · the route it picked"),
+                ]),
+                route_reading(r),
+              ])
+            _ ->
+              html.p([class("pursuit-reading-route")], [
+                html.text("Route: "),
+                html.strong([], [html.text(r.route_label)]),
+              ])
+          },
+          html.dl([class("pursuit-reading")], [
+            reading_row(
+              "Fit",
+              int.to_string(r.fit)
+                <> " of "
+                <> int.to_string(r.fit_of)
+                <> ". "
+                <> r.fit_label,
+            ),
+            reading_row("May bid as prime", pct(r.eligible)),
+            reading_row(
+              "Can deliver alone",
+              int.to_string(r.capacity)
+                <> " of "
+                <> int.to_string(r.capacity_of)
+                <> ". "
+                <> r.capacity_label,
+            ),
+            reading_row("Partner it picked", case r.partner {
+              "" -> "None"
+              name -> name
+            }),
+          ]),
+          html.p([class("pursuit-quiet")], [
+            html.text(
+              "Read on "
+              <> when(r.at)
+              <> case r.source {
+                "jev" -> "."
+                _ -> ". Jev was not asked: " <> r.detail <> "."
+              }
+              <> " A guess, kept as it was: it moves no stage.",
+            ),
+          ]),
+        ],
+      )
+  }
+}
+
+/// Jev's route and the probability it gave it, drawn as a ui_system
+/// probability row: the answer it picked is the accent. The reading keeps
+/// only that route's probability, and `probability.probability` scales its
+/// rows to add up to 1, so the one row is built from the same classes.
+fn route_reading(r: Reading) -> Element(Msg) {
+  html.ul([class("ui-probability"), attribute.aria_label("Jev's route")], [
+    html.li(
+      [
+        class("ui-probability-row ui-probability-winner"),
+        attribute.style("--_p", float.to_string(r.route_probability)),
+      ],
+      [
+        html.span([class("ui-probability-label")], [html.text(r.route_label)]),
+        html.span([class("ui-probability-track"), attribute.aria_hidden(True)], [
+          html.span([class("ui-probability-fill")], []),
         ]),
-        html.dt([], [html.text("May bid as prime")]),
-        html.dd([], [html.text(pct(r.eligible))]),
-        html.dt([], [html.text("Can deliver alone")]),
-        html.dd([], [
-          html.text(
-            int.to_string(r.capacity)
-            <> " of "
-            <> int.to_string(r.capacity_of)
-            <> ". "
-            <> r.capacity_label,
-          ),
+        html.span([class("ui-probability-pct")], [
+          html.text(pct(r.route_probability)),
         ]),
-        html.dt([], [html.text("Partner it picked")]),
-        html.dd([], [
-          html.text(case r.partner {
-            "" -> "None"
-            name -> name
-          }),
-        ]),
-      ]),
-      html.p([class("muted small")], [
-        html.text(
-          "Read on "
-          <> when(r.at)
-          <> case r.source {
-            "jev" -> "."
-            _ -> ". Jev was not asked: " <> r.detail <> "."
-          }
-          <> " A guess, kept as it was: it moves no stage.",
-        ),
-      ]),
-    ]
-  })
+      ],
+    ),
+  ])
+}
+
+fn reading_row(term: String, value: String) -> Element(Msg) {
+  html.div([class("pursuit-reading-row")], [
+    html.dt([], [html.text(term)]),
+    html.dd([], [html.text(value)]),
+  ])
 }
 
 fn history_panel(events: List(Event), model: Model) -> Element(Msg) {
-  panel("History", [
-    html.div([class("note-box")], [
-      html.textarea(
+  panel("history", "History", element.none(), [
+    stack.stack([stack.tight(), class("pursuit-note-box")], [
+      textarea.textarea(
         [
-          attribute.rows(2),
+          textarea.rows(2),
           attribute.placeholder(
             "Add a note: a call, a question, what you decided",
           ),
-          attribute.attribute("aria-label", "Note"),
+          attribute.aria_label("Note"),
           event.on_input(UserTypedNote),
         ],
         model.note,
       ),
-      html.button(
-        [
-          attribute.disabled(model.busy || string.trim(model.note) == ""),
-          event.on_click(UserClickedAddNote),
-        ],
-        [html.text("Add note")],
-      ),
+      cluster.cluster([cluster.from_end()], [
+        button.button(
+          [
+            role.primary(),
+            attribute.disabled(model.busy || string.trim(model.note) == ""),
+            event.on_click(UserClickedAddNote),
+          ],
+          [html.text("Add note")],
+        ),
+      ]),
     ]),
     html.ol(
-      [class("history")],
+      [class("pursuit-history")],
       list.map(events, fn(e) {
-        html.li([class("history-item kind-" <> e.kind)], [
-          html.span([class("history-at")], [html.text(when(e.at))]),
-          html.span([class("history-text")], [
+        html.li([class("pursuit-event pursuit-event-" <> e.kind)], [
+          html.span([class("pursuit-event-at")], [html.text(when(e.at))]),
+          html.span([class("pursuit-event-text")], [
             html.text(case e.kind, e.from, e.to, e.text {
               "stage", "", _, "" -> "Started tracking."
               "stage", "", _, text -> "Started tracking. " <> text
@@ -1008,5 +1137,17 @@ fn history_panel(events: List(Event), model: Model) -> Element(Msg) {
         ])
       }),
     ),
+  ])
+}
+
+fn loading() -> Element(Msg) {
+  html.p([class("pursuit-quiet")], [html.text("Loading…")])
+}
+
+/// Why the server refused, in its words.
+fn problem(why: String) -> Element(Msg) {
+  alert.alert([role.danger()], [
+    alert.indicator(icon.exclamation_triangle([])),
+    alert.content([], [html.text(why)]),
   ])
 }
