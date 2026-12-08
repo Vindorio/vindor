@@ -568,7 +568,7 @@ fn page_head(
             [],
             list.append(
               list.map(crumbs, fn(crumb) {
-                breadcrumb.item([attribute.href(crumb.1)], [
+                breadcrumb.link([attribute.href(crumb.1)], [
                   html.text(crumb.0),
                 ])
               }),

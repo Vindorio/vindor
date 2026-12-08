@@ -703,8 +703,8 @@ fn facts_line(p: Pursuit) -> String {
 
 fn workspace(model: Model) -> Element(Msg) {
   stack.of(html.main, [class("pursuits"), stack.relaxed()], [
-    breadcrumb.breadcrumb([breadcrumb.slash()], [
-      breadcrumb.item([attribute.href("/pursuits")], [html.text("Pursuits")]),
+    breadcrumb.breadcrumb([breadcrumb.separators(breadcrumb.Slash)], [
+      breadcrumb.link([attribute.href("/pursuits")], [html.text("Pursuits")]),
       breadcrumb.current([], [
         html.text(case model.detail {
           Loaded(d) -> d.pursuit.stage_label
@@ -929,7 +929,7 @@ fn facts_panel(p: Pursuit, model: Model) -> Element(Msg) {
       pick("role", "", p.role, "Not set", UserPickedRole),
     ]),
     stack.stack([stack.tight()], [
-      field.field(
+      field.wired(
         [field.eyebrow()],
         id: "pursuit-partner",
         label: [

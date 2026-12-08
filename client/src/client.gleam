@@ -892,7 +892,7 @@ fn view(model: Model) -> Element(Msg) {
     _ -> False
   }
   // Square corners everywhere; light or dark follows the system.
-  html.div([class("app"), theme.radius(theme.Square)], [
+  html.div([class("app"), theme.corners(theme.Square)], [
     header(model),
     html.div([attribute.classes([#("page", True), #("wide", wide)])], [
       case model.route {
@@ -1110,7 +1110,7 @@ fn profile_view(model: Model) -> Element(Msg) {
 
 fn profile_form(d: Draft) -> Element(Msg) {
   let text_field = fn(id, label, value, placeholder, on_input) {
-    field.field(
+    field.wired(
       [],
       id:,
       label: [html.text(label)],
@@ -1133,7 +1133,7 @@ fn profile_form(d: Draft) -> Element(Msg) {
     card.header([], [card.eyebrow([], [html.text("Matching for")])]),
     stack.stack([], [
       text_field("profile-name", "Name", d.name, "", UserEditedName),
-      field.field(
+      field.wired(
         [],
         id: "profile-capabilities",
         label: [html.text("What you do")],
@@ -1300,8 +1300,9 @@ fn match_card(m: Match, numbers: Bool, state: Following) -> Element(Msg) {
     ]),
     case m.partner {
       Some(p) ->
-        collapse.collapse([class("partner"), collapse.default_expanded(True)], [
-          collapse.trigger([], [
+        collapse.collapse(
+          [class("partner"), collapse.default_expanded(True)],
+          trigger: html.span([], [
             html.text("Team with " <> p.name),
             html.span([class("muted partner-p")], [
               html.text(case p.probability >. 0.0 {
@@ -1310,20 +1311,21 @@ fn match_card(m: Match, numbers: Bool, state: Following) -> Element(Msg) {
               }),
             ]),
           ]),
-          html.p([class("muted small")], [
+          content: html.p([class("muted small")], [
             html.text(
               p.capabilities
               <> " "
               <> string.uppercase(string.join(p.certifications, ", ")),
             ),
           ]),
-        ])
+        )
       None -> element.none()
     },
-    collapse.collapse([class("excerpt")], [
-      collapse.trigger([], [html.text("Notice excerpt")]),
-      html.p([class("small")], [html.text(c.excerpt <> "…")]),
-    ]),
+    collapse.collapse(
+      [class("excerpt")],
+      trigger: html.text("Notice excerpt"),
+      content: html.p([class("small")], [html.text(c.excerpt <> "…")]),
+    ),
     case numbers, m.evidence.terms {
       False, _ | True, [] -> element.none()
       True, _ -> evidence_view(m)
@@ -1944,17 +1946,17 @@ fn health_panel(h: Health) -> Element(Msg) {
   let #(tone, glyph, headline) = case h.status {
     "ok" -> #(
       role.success(),
-      icon.check_circled([icon.size("20px")]),
+      icon.check_circled([icon.sized("20px")]),
       "Everything is working",
     )
     "degraded" -> #(
       role.warning(),
-      icon.exclamation_triangle([icon.size("20px")]),
+      icon.exclamation_triangle([icon.sized("20px")]),
       "Slow: " <> named("slow"),
     )
     _ -> #(
       role.danger(),
-      icon.cross_circled([icon.size("20px")]),
+      icon.cross_circled([icon.sized("20px")]),
       "Failing: " <> named("fail"),
     )
   }
