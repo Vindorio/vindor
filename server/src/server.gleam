@@ -4,6 +4,9 @@
 ////
 //// Env: TYPESAFE_API_KEY (Jev; without it matches use simple rules),
 //// VGJ_PORT (3000), VGJ_DB (vindor-gleam-jev.db, next to gleam.toml).
+//// Hosted: PORT (listen on 0.0.0.0), VGJ_READONLY=1 (no writes, no Jev),
+//// VGJ_DAILY_REFRESH=1 (see `vgj/refresh`), VGJ_OUTREACH_DATABASE_URL (for
+//// unsubscribe links). See `vgj/config`.
 
 import envoy
 import gleam/erlang/process
@@ -16,18 +19,23 @@ import gleam/string
 import gleam/time/duration
 import gleam/time/timestamp
 import mist
+import vgj/config
 import vgj/db
 import vgj/health
+import vgj/ingest
 import vgj/jev
+import vgj/refresh
 import vgj/router
+import vgj/unsubscribe
 import vgj/vectors
 import wisp
 import wisp/wisp_mist
 
 pub fn main() -> Nil {
   wisp.configure_logger()
-  let port =
-    envoy.get("VGJ_PORT") |> result.try(int.parse) |> result.unwrap(3000)
+  let port = config.port(envoy.get)
+  let host = config.host(envoy.get)
+  let readonly = config.readonly(envoy.get)
   let db_path = envoy.get("VGJ_DB") |> result.unwrap("vindor-gleam-jev.db")
   let assert Ok(priv) = wisp.priv_directory("server")
 
@@ -66,7 +74,12 @@ pub fn main() -> Nil {
       )
   }
 
-  let jev_key = jev.env_key
+  // The public copy never asks Jev, whatever keys are set: every question
+  // costs money and nobody there can see the answer change.
+  let jev_key = case readonly {
+    True -> fn() { option.None }
+    False -> jev.env_key
+  }
   case jev_key() {
     option.Some(_) -> io.println("Jev: live (" <> "jev-latest" <> ")")
     option.None ->
@@ -97,6 +110,42 @@ pub fn main() -> Nil {
     health.loop(db_path, model, fn() { option.is_some(jev_key()) })
   })
 
+  case config.daily_refresh(envoy.get) {
+    True -> {
+      let now = config.refresh_on_boot(envoy.get) || refresh.first_boot(conn)
+      io.println(case now {
+        True -> "refresh: daily at 06:15 New York time; first run now"
+        False -> "refresh: daily at 06:15 New York time"
+      })
+      refresh.start(
+        refresh.Deps(
+          db_path:,
+          model:,
+          pull_script: envoy.get("VGJ_SCRIPTS")
+          |> result.unwrap("../scripts")
+            <> "/pull-notices.sh",
+          notices: ingest.notices_path(),
+        ),
+        now,
+      )
+    }
+    False -> Nil
+  }
+
+  let outreach = case envoy.get("VGJ_OUTREACH_DATABASE_URL") {
+    Ok(url) ->
+      case unsubscribe.connect(url) {
+        Ok(conn) -> option.Some(conn)
+        Error(Nil) -> {
+          io.println_error(
+            "VGJ_OUTREACH_DATABASE_URL is not a postgres:// URL; unsubscribe links can't be honoured",
+          )
+          option.None
+        }
+      }
+    Error(Nil) -> option.None
+  }
+
   let ctx =
     router.Context(
       db_path:,
@@ -104,14 +153,25 @@ pub fn main() -> Nil {
       assets: priv <> "/assets",
       model:,
       jev_key:,
+      readonly:,
+      outreach:,
     )
   let assert Ok(_) =
     wisp_mist.handler(router.handle(_, ctx), wisp.random_string(64))
     |> mist.new
-    |> mist.bind("127.0.0.1")
+    |> mist.bind(host)
     |> mist.port(port)
     |> mist.start
-  io.println("listening on http://127.0.0.1:" <> int.to_string(port))
+  io.println(
+    "listening on http://"
+    <> host
+    <> ":"
+    <> int.to_string(port)
+    <> case readonly {
+      True -> " (read-only)"
+      False -> ""
+    },
+  )
   process.sleep_forever()
 }
 

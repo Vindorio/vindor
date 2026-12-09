@@ -29,6 +29,7 @@ import gleam/time/timestamp
 import sqlight.{type Connection}
 import vgj/clock
 import vgj/db.{type Contract}
+import vgj/model2vec
 import vgj/vectors
 import wisp
 
@@ -48,16 +49,36 @@ pub type Report {
 
 pub fn main() -> Nil {
   let db_path = envoy.get("VGJ_DB") |> result.unwrap("vindor-gleam-jev.db")
-  let path = envoy.get("VGJ_NOTICES") |> result.unwrap("../data/notices.jsonl")
+  let path = notices_path()
   let assert Ok(priv) = wisp.priv_directory("server")
   let assert Ok(model) = vectors.load(priv)
   let assert Ok(conn) = db.open(db_path)
   let assert Ok(Nil) = db.migrate(conn)
   let assert Ok(_) = db.seed(conn, priv)
+  case run(conn, model, path) {
+    Ok(summary) -> io.println(summary)
+    Error(why) -> io.println_error(why <> ". Run `make pull` first.")
+  }
+}
+
+/// Where `make pull` leaves the notices: `VGJ_NOTICES`, or `data/` beside
+/// the server.
+pub fn notices_path() -> String {
+  envoy.get("VGJ_NOTICES") |> result.unwrap("../data/notices.jsonl")
+}
+
+/// Read `path` into the database and embed what is new. The outcome is
+/// also stored for the Monitor and the health check. `Ok` carries the
+/// summary; `Error` says why nothing was read, or that the file looked bad
+/// enough that no notice was closed.
+pub fn run(
+  conn: Connection,
+  model: model2vec.Model,
+  path: String,
+) -> Result(String, String) {
   let started = timestamp.system_time()
   case db.read_contracts(path) {
     Error(why) -> {
-      io.println_error(why <> ". Run `make pull` first.")
       remember(conn, clock.now(), False, why)
       db.log_event(
         conn,
@@ -69,6 +90,7 @@ pub fn main() -> Nil {
         summary: "Ingest failed: " <> why,
         detail: json.object([]),
       )
+      Error(why)
     }
     Ok(notices) -> {
       let now = clock.now()
@@ -79,7 +101,6 @@ pub fn main() -> Nil {
         |> duration.to_milliseconds
       let summary =
         describe(report) <> ", " <> int.to_string(embedded) <> " embedded"
-      io.println(summary <> " in " <> int.to_string(ms) <> " ms")
       remember(conn, now, !report.guarded, summary)
       db.log_event(
         conn,
@@ -99,6 +120,11 @@ pub fn main() -> Nil {
           #("embedded", json.int(embedded)),
         ]),
       )
+      let said = summary <> " in " <> int.to_string(ms) <> " ms"
+      case report.guarded {
+        True -> Error(said)
+        False -> Ok(said)
+      }
     }
   }
 }

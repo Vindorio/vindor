@@ -26,6 +26,7 @@ import lustre/event
 import modem
 import remote.{type Remote, Failed, Loaded, Loading, NotAsked, describe}
 import rsvp
+import site
 import ui/kit.{pct, tile}
 import ui_system/alert
 import ui_system/badge
@@ -858,7 +859,7 @@ fn stage_panel(p: Pursuit, events: List(Event), model: Model) -> Element(Msg) {
     },
     cluster.cluster(
       [cluster.tight()],
-      list.map(p.moves, fn(move) {
+      list.map(moves(p), fn(move) {
         let #(label, forward) = move_label(p.stage, move)
         button.button(
           [
@@ -882,8 +883,8 @@ fn stage_panel(p: Pursuit, events: List(Event), model: Model) -> Element(Msg) {
       "" -> element.none()
       why -> problem(why)
     },
-    case p.stage {
-      "tracking" ->
+    case p.stage, site.readonly() {
+      "tracking", False ->
         html.p([class("pursuit-quiet pursuit-stop")], [
           html.text("Tracked by mistake? "),
           button.button(
@@ -898,12 +899,22 @@ fn stage_panel(p: Pursuit, events: List(Event), model: Model) -> Element(Msg) {
           ),
           html.text(" removes it and its history."),
         ])
-      _ -> element.none()
+      _, _ -> element.none()
     },
   ])
 }
 
+/// The stages this pursuit can move to; none on the read-only copy.
+fn moves(p: Pursuit) {
+  case site.readonly() {
+    True -> []
+    False -> p.moves
+  }
+}
+
 fn facts_panel(p: Pursuit, model: Model) -> Element(Msg) {
+  // On the read-only copy the facts show but can't be changed.
+  let locked = model.busy || site.readonly()
   let pick = fn(
     name: String,
     value: String,
@@ -916,7 +927,7 @@ fn facts_panel(p: Pursuit, model: Model) -> Element(Msg) {
         attribute.name(name),
         attribute.value(value),
         attribute.checked(value == current),
-        attribute.disabled(model.busy),
+        attribute.disabled(locked),
         event.on_change(on),
       ],
       [html.text(label)],
@@ -945,23 +956,28 @@ fn facts_panel(p: Pursuit, model: Model) -> Element(Msg) {
           cluster.cluster([cluster.tight(), class("pursuit-partner")], [
             input.input([
               attribute.type_("text"),
+              attribute.disabled(site.readonly()),
               attribute.value(model.partner),
               attribute.placeholder("Company name"),
               event.on_input(UserTypedPartner),
               event.on_keydown(UserPressedKeyInPartner),
               ..wiring
             ]),
-            button.button(
-              [
-                button.outline(),
-                role.primary(),
-                attribute.disabled(
-                  model.busy || string.trim(model.partner) == p.partner,
-                ),
-                event.on_click(UserClickedSavePartner),
-              ],
-              [html.text("Save name")],
-            ),
+            case site.readonly() {
+              True -> element.none()
+              False ->
+                button.button(
+                  [
+                    button.outline(),
+                    role.primary(),
+                    attribute.disabled(
+                      model.busy || string.trim(model.partner) == p.partner,
+                    ),
+                    event.on_click(UserClickedSavePartner),
+                  ],
+                  [html.text("Save name")],
+                )
+            },
           ])
         },
       ),
@@ -971,7 +987,7 @@ fn facts_panel(p: Pursuit, model: Model) -> Element(Msg) {
           checkbox.with_label(
             [
               attribute.checked(p.partner_secured),
-              attribute.disabled(model.busy),
+              attribute.disabled(locked),
               event.on_check(UserToggledSecured),
             ],
             [html.text("Secured: they have agreed")],
@@ -1096,29 +1112,33 @@ fn reading_row(term: String, value: String) -> Element(Msg) {
 
 fn history_panel(events: List(Event), model: Model) -> Element(Msg) {
   panel("history", "History", element.none(), [
-    stack.stack([stack.tight(), class("pursuit-note-box")], [
-      textarea.textarea(
-        [
-          textarea.rows(2),
-          attribute.placeholder(
-            "Add a note: a call, a question, what you decided",
+    case site.readonly() {
+      True -> element.none()
+      False ->
+        stack.stack([stack.tight(), class("pursuit-note-box")], [
+          textarea.textarea(
+            [
+              textarea.rows(2),
+              attribute.placeholder(
+                "Add a note: a call, a question, what you decided",
+              ),
+              attribute.aria_label("Note"),
+              event.on_input(UserTypedNote),
+            ],
+            model.note,
           ),
-          attribute.aria_label("Note"),
-          event.on_input(UserTypedNote),
-        ],
-        model.note,
-      ),
-      cluster.cluster([cluster.from_end()], [
-        button.button(
-          [
-            role.primary(),
-            attribute.disabled(model.busy || string.trim(model.note) == ""),
-            event.on_click(UserClickedAddNote),
-          ],
-          [html.text("Add note")],
-        ),
-      ]),
-    ]),
+          cluster.cluster([cluster.from_end()], [
+            button.button(
+              [
+                role.primary(),
+                attribute.disabled(model.busy || string.trim(model.note) == ""),
+                event.on_click(UserClickedAddNote),
+              ],
+              [html.text("Add note")],
+            ),
+          ]),
+        ])
+    },
     html.ol(
       [class("pursuit-history")],
       list.map(events, fn(e) {

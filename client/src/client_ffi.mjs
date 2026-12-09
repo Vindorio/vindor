@@ -20,3 +20,8 @@ export function local_moment(iso) {
     ? iso
     : date.toLocaleString([], { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
+
+// The public copy of the site marks its page <html data-readonly>.
+export function readonly() {
+  return document.documentElement.hasAttribute("data-readonly");
+}

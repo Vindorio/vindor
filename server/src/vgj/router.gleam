@@ -17,6 +17,11 @@
 //// GET  /health                          run every health check now: 200, or 503 if one fails
 //// GET  /api/stats/…                     the Stats screens: see `vgj/stats/api`
 //// POST /api/stats/verdict/<id>/<answer> an answer about names that match
+//// GET or POST /unsubscribe/<token>      an email's unsubscribe link: see `vgj/unsubscribe`
+////
+//// With `readonly` (VGJ_READONLY=1, the public site) every `/api` request
+//// other than GET is refused with 403, before it reaches its handler, and
+//// the page tells the client to hide the buttons that would send one.
 
 import gleam/dynamic/decode
 import gleam/float
@@ -29,6 +34,7 @@ import gleam/result
 import gleam/string
 import gleam/time/duration
 import gleam/time/timestamp
+import pog
 import simplifile
 import sqlight
 import vgj/alert
@@ -42,6 +48,7 @@ import vgj/model2vec.{type Model}
 import vgj/monitor
 import vgj/pursuit
 import vgj/stats/api as stats_api
+import vgj/unsubscribe
 import vgj/vectors
 import wisp.{type Request, type Response}
 
@@ -52,6 +59,10 @@ pub type Context {
     assets: String,
     model: Model,
     jev_key: fn() -> Option(String),
+    /// Refuse every write under /api.
+    readonly: Bool,
+    /// The outreach sender's Postgres, for unsubscribe links.
+    outreach: Option(pog.Connection),
   )
 }
 
@@ -62,11 +73,25 @@ pub fn handle(req: Request, ctx: Context) -> Response {
   use <- wisp.serve_static(req, under: "/assets", from: ctx.assets)
   use <- wisp.serve_static(req, under: "/", from: ctx.static)
   case wisp.path_segments(req) {
+    ["unsubscribe", token] -> unsubscribe_link(req, token, ctx)
+    ["api", ..] if ctx.readonly && req.method != http.Get ->
+      error(403, "read-only: this copy of Vindor takes no changes")
     ["health"] -> health_now(ctx)
     ["alert", "preview"] -> alert_preview(ctx)
     ["api", "stats", ..rest] -> stats_api.handle(req, rest)
     ["api", ..rest] -> api(req, rest, ctx)
     _ -> index(ctx)
+  }
+}
+
+fn unsubscribe_link(req: Request, token: String, ctx: Context) -> Response {
+  case req.method {
+    http.Get | http.Post -> {
+      let #(status, page) =
+        unsubscribe.page(unsubscribe.unsubscribe(ctx.outreach, token))
+      wisp.html_response(page, status)
+    }
+    _ -> wisp.method_not_allowed([http.Get, http.Post])
   }
 }
 
@@ -106,6 +131,7 @@ fn api(req: Request, path: List(String), ctx: Context) -> Response {
 
 fn index(ctx: Context) -> Response {
   case simplifile.read(ctx.static <> "/index.html") {
+    Ok(html) if ctx.readonly -> wisp.html_response(mark_readonly(html), 200)
     Ok(html) -> wisp.html_response(html, 200)
     Error(_) ->
       wisp.html_response(
@@ -113,6 +139,12 @@ fn index(ctx: Context) -> Response {
         503,
       )
   }
+}
+
+/// `<html data-readonly>`: the client reads it before its first render, so
+/// no write button ever shows.
+pub fn mark_readonly(html: String) -> String {
+  string.replace(html, "<html lang=\"en\">", "<html lang=\"en\" data-readonly>")
 }
 
 fn status(conn: sqlight.Connection, ctx: Context) -> Response {
@@ -130,6 +162,7 @@ fn status(conn: sqlight.Connection, ctx: Context) -> Response {
     #("partners", json.int(db.count(conn, "partners"))),
     #("vectors", json.int(db.count(conn, "vectors"))),
     #("cached_answers", json.int(db.count(conn, "jev_cache"))),
+    #("readonly", json.bool(ctx.readonly)),
   ])
   |> ok
 }

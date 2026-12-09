@@ -10,6 +10,7 @@
 ////   and a live feed of events. It polls while it is open.
 //// - Stats: six procurement statistics problems (see `stats/page`).
 
+import gleam/bool
 import gleam/dynamic/decode
 import gleam/float
 import gleam/http
@@ -32,6 +33,7 @@ import pursuit/page as pursuit
 import remote.{type Remote, Failed, Loaded, Loading, NotAsked, describe}
 import route.{type Route}
 import rsvp
+import site
 import stats/page as stats
 import ui/kit.{
   bytes, chip, compact, meter, ms_text, ordinal, panel, pct, thousands, tile,
@@ -1005,19 +1007,23 @@ fn matches_view(model: Model) -> Element(Msg) {
               }),
             ],
           ),
-          button.button(
-            [
-              button.small(),
-              event.on_click(UserClickedAskJev),
-              attribute.disabled(model.matches == Loading),
-            ],
-            [
-              html.text(case model.matches {
-                Loading -> "Asking Jev…"
-                _ -> "Ask Jev again"
-              }),
-            ],
-          ),
+          case site.readonly() {
+            True -> element.none()
+            False ->
+              button.button(
+                [
+                  button.small(),
+                  event.on_click(UserClickedAskJev),
+                  attribute.disabled(model.matches == Loading),
+                ],
+                [
+                  html.text(case model.matches {
+                    Loading -> "Asking Jev…"
+                    _ -> "Ask Jev again"
+                  }),
+                ],
+              )
+          },
         ]),
       ]),
       case model.matches {
@@ -1086,10 +1092,18 @@ fn profile_view(model: Model) -> Element(Msg) {
             card.eyebrow([], [html.text("Matching for")]),
             card.title_of(html.h2, [], [html.text(p.name)]),
           ]),
-          button.button(
-            [button.outline(), button.small(), event.on_click(UserClickedEdit)],
-            [html.text("Edit")],
-          ),
+          case site.readonly() {
+            True -> element.none()
+            False ->
+              button.button(
+                [
+                  button.outline(),
+                  button.small(),
+                  event.on_click(UserClickedEdit),
+                ],
+                [html.text("Edit")],
+              )
+          },
         ]),
         card.content([], [html.p([], [html.text(p.capabilities)])]),
         cluster.cluster(
@@ -1201,8 +1215,9 @@ fn following(model: Model, id: String) -> Following {
 /// Track a notice: it becomes a pursuit, and the alert email reminds you 7
 /// days and 2 days before it closes. A tracked notice links to its pursuit.
 fn track_button(id: String, state: Following) -> Element(Msg) {
-  case state {
-    Tracked ->
+  case state, site.readonly() {
+    _, True -> element.none()
+    Tracked, False ->
       button.link(
         [
           class("track-button"),
@@ -1214,7 +1229,7 @@ fn track_button(id: String, state: Following) -> Element(Msg) {
         ],
         [html.text("✓ Tracked · open")],
       )
-    _ ->
+    _, False ->
       button.button(
         [
           class("track-button"),
@@ -2014,7 +2029,11 @@ fn check_row(c: Check, fake_mode: String) -> Element(Msg) {
     html.div([class("check-detail")], [
       // The buttons come first so they stay put when the detail changes.
       case c.name {
-        "fake feature" -> fake_switch(fake_mode)
+        "fake feature" ->
+          case site.readonly() {
+            True -> element.none()
+            False -> fake_switch(fake_mode)
+          }
         _ -> element.none()
       },
       html.span([class("muted")], [html.text(c.detail)]),
@@ -2051,6 +2070,7 @@ fn fake_switch(current: String) -> Element(Msg) {
 // Buttons
 
 fn actions(model: Model) -> Element(Msg) {
+  use <- bool.guard(site.readonly(), element.none())
   cluster.cluster([class("monitor-actions"), cluster.tight()], [
     button.button([button.outline(), event.on_click(UserClickedPing)], [
       html.text("Ping Jev"),
@@ -2112,12 +2132,19 @@ fn alerts_panel(a: Alerts) -> Element(Msg) {
         ),
       ]),
       cluster.cluster([cluster.tight()], [
-        button.button([button.outline(), event.on_click(UserClickedSendAlert)], [
-          html.text(case a.live {
-            True -> "Send alert now"
-            False -> "Run the alert now (dry run)"
-          }),
-        ]),
+        case site.readonly() {
+          True -> element.none()
+          False ->
+            button.button(
+              [button.outline(), event.on_click(UserClickedSendAlert)],
+              [
+                html.text(case a.live {
+                  True -> "Send alert now"
+                  False -> "Run the alert now (dry run)"
+                }),
+              ],
+            )
+        },
         button.link(
           [
             button.ghost(),
