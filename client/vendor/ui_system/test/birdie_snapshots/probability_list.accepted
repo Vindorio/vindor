@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: probability list
+file: ./test/ui_system/probability_test.gleam
+test_name: probability_list_test
+---
+<ul class="ui-probability"><li class="ui-probability-row ui-probability-winner" style="--_p:0.61;"><span class="ui-probability-label">Billing<span class="ui-visually-hidden">, most likely</span></span><span aria-hidden="true" class="ui-probability-track"><span class="ui-probability-fill"></span></span><span class="ui-probability-pct">61%</span></li><li class="ui-probability-row" style="--_p:0.27;"><span class="ui-probability-label">Bug report</span><span aria-hidden="true" class="ui-probability-track"><span class="ui-probability-fill"></span></span><span class="ui-probability-pct">27%</span></li><li class="ui-probability-row" style="--_p:0.12;"><span class="ui-probability-label">Feature request</span><span aria-hidden="true" class="ui-probability-track"><span class="ui-probability-fill"></span></span><span class="ui-probability-pct">12%</span></li></ul>

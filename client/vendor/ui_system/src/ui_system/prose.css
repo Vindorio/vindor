@@ -1,0 +1,161 @@
+/* Prose: long-form text. Everything below the root uses :where() so it has
+   zero specificity: components inside prose keep their own styles. */
+
+.ui-prose {
+  --_measure: 65ch;
+  --_flow: 1em;
+
+  max-inline-size: var(--_measure);
+  color: var(--ui-ink-2);
+  font-size: var(--ui-text-md);
+  line-height: var(--ui-leading-relaxed);
+}
+
+.ui-prose.ui-prose-narrow { --_measure: 45ch; }
+.ui-prose.ui-prose-wide { --_measure: 80ch; }
+.ui-prose.ui-prose-full { --_measure: none; }
+
+/* Flow: even space between blocks, more above headings. */
+:where(.ui-prose) > :where(* + *) { margin-block-start: var(--_flow); }
+:where(.ui-prose) > :where(h1, h2, h3, h4, h5, h6):where(:not(:first-child)) { margin-block-start: 1.75em; }
+:where(.ui-prose) > :where(h1, h2, h3, h4, h5, h6) + * { margin-block-start: 0.5em; }
+
+/* Headings */
+:where(.ui-prose) :where(h1, h2, h3, h4, h5, h6) {
+  color: var(--ui-ink);
+  font-weight: var(--ui-weight-bold);
+  line-height: var(--ui-leading-tight);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+:where(.ui-prose) :where(h1) { font-size: var(--ui-text-3xl); letter-spacing: -0.02em; }
+:where(.ui-prose) :where(h2) { font-size: var(--ui-text-2xl); }
+:where(.ui-prose) :where(h3) { font-size: var(--ui-text-xl); }
+:where(.ui-prose) :where(h4) { font-size: var(--ui-text-lg); }
+:where(.ui-prose) :where(h5) { font-size: var(--ui-text-md); }
+
+:where(.ui-prose) :where(h6) {
+  font-size: var(--ui-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-muted);
+}
+
+/* Inline text */
+:where(.ui-prose) :where(strong, b) { color: var(--ui-ink); font-weight: var(--ui-weight-semibold); }
+:where(.ui-prose) :where(small) { font-size: var(--ui-text-sm); color: var(--ui-muted); }
+
+:where(.ui-prose) :where(a) {
+  color: var(--ui-link);
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  transition: text-decoration-color var(--ui-dur-fast) var(--ui-ease);
+}
+
+:where(.ui-prose) :where(a:hover) { text-decoration-color: currentColor; }
+
+:where(.ui-prose) :where(code) {
+  padding: 0.1em 0.4em;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-xs);
+  background: var(--ui-surface-3);
+  color: var(--ui-ink);
+  font-family: var(--ui-font-mono);
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+
+:where(.ui-prose) :where(kbd) {
+  padding: 0.05em 0.4em;
+  border: 1px solid var(--ui-border-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--ui-radius-xs);
+  font-family: var(--ui-font-mono);
+  font-size: 0.8em;
+  color: var(--ui-ink);
+}
+
+:where(.ui-prose) :where(mark) {
+  background: var(--ui-role-tint-strong);
+  color: inherit;
+  padding: 0 0.15em;
+  border-radius: var(--ui-radius-2xs);
+}
+
+/* Lists */
+:where(.ui-prose) :where(ul, ol) { padding-inline-start: 1.5em; }
+:where(.ui-prose) :where(li + li) { margin-block-start: 0.4em; }
+:where(.ui-prose) :where(li > ul, li > ol) { margin-block-start: 0.4em; }
+:where(.ui-prose) :where(li)::marker { color: var(--ui-muted); }
+:where(.ui-prose) :where(ol > li)::marker { font-variant-numeric: tabular-nums; }
+
+/* Quotes */
+:where(.ui-prose) :where(blockquote) {
+  padding-inline-start: var(--ui-space-lg);
+  border-inline-start: 2px solid var(--ui-border-strong);
+  color: var(--ui-ink-2);
+}
+
+:where(.ui-prose) :where(blockquote > * + *) { margin-block-start: 0.5em; }
+
+/* Code blocks */
+:where(.ui-prose) :where(pre) {
+  padding: var(--ui-space-md) var(--ui-space-lg);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-2);
+  color: var(--ui-ink);
+  font-size: var(--ui-text-sm);
+  line-height: 1.6;
+  overflow-x: auto;
+  tab-size: 2;
+}
+
+:where(.ui-prose) :where(pre code) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: inherit;
+  overflow-wrap: normal;
+}
+
+/* Rules */
+:where(.ui-prose) :where(hr) {
+  height: 0;
+  border: 0;
+  border-block-start: 1px solid var(--ui-border);
+  margin-block: 2em;
+}
+
+/* Media */
+:where(.ui-prose) :where(img, video) { border-radius: var(--ui-radius-md); }
+:where(.ui-prose) :where(figcaption) { margin-block-start: 0.5em; font-size: var(--ui-text-sm); color: var(--ui-muted); }
+
+/* Tables */
+:where(.ui-prose) :where(table) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ui-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+:where(.ui-prose) :where(th, td) {
+  padding: var(--ui-space-sm) var(--ui-space-md);
+  border-block-end: 1px solid var(--ui-border);
+  text-align: start;
+  vertical-align: top;
+}
+
+:where(.ui-prose) :where(th:first-child, td:first-child) { padding-inline-start: 0; }
+:where(.ui-prose) :where(th:last-child, td:last-child) { padding-inline-end: 0; }
+
+:where(.ui-prose) :where(thead th) {
+  border-block-end-color: var(--ui-border-strong);
+  color: var(--ui-ink);
+  font-weight: var(--ui-weight-semibold);
+}

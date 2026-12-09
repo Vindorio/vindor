@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: field default
+file: ./test/ui_system/field_test.gleam
+test_name: field_default_test
+---
+<div class="ui-field"><label class="ui-field-label" for="name">Name</label><div class="ui-field-control"><input class="ui-input" id="name"></div></div>

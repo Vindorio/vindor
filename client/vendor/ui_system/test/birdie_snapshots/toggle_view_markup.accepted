@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: toggle view markup
+file: ./test/ui_system/toggle_test.gleam
+test_name: toggle_view_markup_test
+---
+<div><lustre-ui-toggle class="ui-toggle ui-toggle-outline" pressed value="bold">Bold</lustre-ui-toggle><lustre-ui-toggle class="ui-toggle" disabled>Italic</lustre-ui-toggle></div>

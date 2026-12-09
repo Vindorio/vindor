@@ -1,0 +1,38 @@
+/* Aside (Every Layout's Sidebar). The first child is the sidebar, the last
+   the main content; the content grows 999 times faster, and wraps below
+   the sidebar once it would be narrower than --min. */
+
+.ui-aside {
+  --gap: var(--ui-space-lg);
+  --min: 50%;
+  --_side: auto;
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--gap);
+}
+
+.ui-aside > :first-child {
+  flex-grow: 1;
+  flex-basis: var(--_side);
+}
+
+.ui-aside > :last-child {
+  flex-grow: 999;
+  flex-basis: 0;
+  min-inline-size: var(--min);
+}
+
+.ui-aside.ui-aside-content-first > :first-child { order: 1; }
+.ui-aside.ui-aside-content-last > :first-child { order: 0; }
+
+.ui-aside.ui-aside-align-start { align-items: flex-start; }
+.ui-aside.ui-aside-align-centre { align-items: center; }
+.ui-aside.ui-aside-align-end { align-items: flex-end; }
+.ui-aside.ui-aside-stretch { align-items: stretch; }
+
+.ui-aside.ui-aside-packed { --gap: 0; }
+.ui-aside.ui-aside-tight { --gap: var(--ui-space-sm); }
+.ui-aside.ui-aside-relaxed { --gap: var(--ui-space-2xl); }
+.ui-aside.ui-aside-loose { --gap: var(--ui-space-4xl); }

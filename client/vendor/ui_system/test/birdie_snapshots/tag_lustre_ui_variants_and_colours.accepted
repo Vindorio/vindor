@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: tag lustre_ui variants and colours
+file: ./test/ui_system/tag_test.gleam
+test_name: tag_lustre_ui_test
+---
+<div><span class="ui-tag ui-tag-solid ui-role-primary">solid</span><span class="ui-tag ui-tag-soft ui-role-base">soft</span><span class="ui-tag ui-tag-outline ui-role-danger">outline</span><span class="ui-tag ui-role-warning">warning</span><span class="ui-tag ui-role-success">success</span><span class="ui-tag ui-role-primary">info</span></div>

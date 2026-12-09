@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: avatar default
+file: ./test/ui_system/avatar_test.gleam
+test_name: avatar_default_test
+---
+<span aria-label="Alice Liddell" class="ui-avatar" role="img"><span aria-hidden="true" class="ui-avatar-fallback">AL</span><img alt class="ui-avatar-image" decoding="async" loading="lazy" src="/alice.jpg"></span>

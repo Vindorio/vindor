@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: field help and error
+file: ./test/ui_system/field_test.gleam
+test_name: field_help_and_error_test
+---
+<div class="ui-field ui-field-required ui-field-horizontal ui-field-eyebrow"><label class="ui-field-label" for="email">Email</label><div class="ui-field-control"><input aria-describedby="email-help email-error" aria-errormessage="email-error" aria-invalid="true" class="ui-input" id="email" required type="email"></div><p class="ui-field-help" id="email-help">We&#39;ll send a link.</p><p aria-live="polite" class="ui-field-error" id="email-error">Needs an @.</p></div>

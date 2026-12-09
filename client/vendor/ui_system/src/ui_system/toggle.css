@@ -1,0 +1,68 @@
+/* Toggle: a ghost button at rest; pressed, the accent's soft fill and ink
+   (magenta marks the decision). The colours are the same steps the accent
+   role uses for its soft variant, so they reverse with the theme. */
+
+.ui-toggle {
+  --_bg: transparent;
+  --_bg-hover: var(--ui-surface-2);
+  --_fg: var(--ui-ink-2);
+  --_border: transparent;
+  --_height: var(--ui-control-md);
+  --_px: 14px;
+  --_font: var(--ui-text-sm);
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--_height);
+  padding: 0 var(--_px);
+  border: 1px solid var(--_border);
+  border-radius: var(--ui-radius-sm);
+  background: var(--_bg);
+  color: var(--_fg);
+  font-family: inherit;
+  font-size: var(--_font);
+  font-weight: var(--ui-weight-semibold);
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--ui-dur-fast) var(--ui-ease),
+    border-color var(--ui-dur-fast) var(--ui-ease),
+    color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-toggle:hover { background: var(--_bg-hover); color: var(--ui-ink); }
+
+.ui-toggle.ui-toggle-soft { --_bg: var(--ui-surface-2); --_bg-hover: var(--ui-surface-3); }
+.ui-toggle.ui-toggle-outline { --_border: var(--ui-border-strong); --_bg-hover: var(--ui-surface-2); }
+
+.ui-toggle[aria-pressed="true"] {
+  --_bg: var(--ui-accent-50);
+  --_bg-hover: var(--ui-accent-100);
+  --_fg: var(--ui-accent-800);
+  color: var(--_fg);
+}
+
+.ui-toggle.ui-toggle-outline[aria-pressed="true"] { --_border: var(--ui-accent-500); }
+
+/* Sizes */
+.ui-toggle.ui-toggle-small { --_height: var(--ui-control-sm); --_px: 10px; --_font: var(--ui-text-sm); }
+.ui-toggle.ui-toggle-medium { --_height: var(--ui-control-md); --_px: 14px; --_font: var(--ui-text-sm); }
+.ui-toggle.ui-toggle-large { --_height: var(--ui-control-lg); --_px: 18px; --_font: var(--ui-text-md); }
+.ui-toggle.ui-toggle-icon { --_px: 0; width: var(--_height); flex: none; }
+
+.ui-toggle svg { width: 1.15em; height: 1.15em; flex: none; }
+
+/* <lustre-ui-toggle> is the button itself: same look, plus the disabled
+   state through its attribute. */
+lustre-ui-toggle.ui-toggle { cursor: default; }
+
+.ui-toggle:disabled,
+.ui-toggle[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}

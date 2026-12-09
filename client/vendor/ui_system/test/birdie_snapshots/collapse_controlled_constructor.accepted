@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: collapse controlled constructor
+file: ./test/ui_system/collapse_test.gleam
+test_name: collapse_controlled_constructor_test
+---
+<lustre-ui-collapse aria-expanded="false"><span slot="trigger">More</span>Less</lustre-ui-collapse>

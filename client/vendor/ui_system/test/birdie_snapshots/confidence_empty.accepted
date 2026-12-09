@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: confidence empty
+file: ./test/ui_system/confidence_test.gleam
+test_name: confidence_empty_test
+---
+<figure class="ui-confidence"><div class="ui-confidence-head"><figcaption class="ui-confidence-caption"><span class="ui-confidence-eyebrow">Choice question with no options</span></figcaption><div class="ui-confidence-score"><output class="ui-confidence-value">–</output><span class="ui-confidence-score-label">confidence</span></div></div><div class="ui-confidence-chart"><div aria-hidden="true" class="ui-confidence-grid"><span class="ui-confidence-gridline" style="--_at:100%;"><span class="ui-confidence-tick">100%</span></span><span class="ui-confidence-gridline" style="--_at:50%;"><span class="ui-confidence-tick">50%</span></span><span class="ui-confidence-gridline" style="--_at:0%;"><span class="ui-confidence-tick">0%</span></span></div><ul class="ui-confidence-bars"></ul></div></figure>

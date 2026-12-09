@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: tooltip markup
+file: ./test/ui_system/tooltip_test.gleam
+test_name: tooltip_markup_test
+---
+<lustre-ui-tooltip align="start" class="ui-tooltip" delay="200" side="bottom"><span class="ui-tooltip-trigger" slot="trigger"><button class="ui-button ui-button-icon">↻</button></span><span class="ui-tooltip-content" role="tooltip" slot="content">Repost</span></lustre-ui-tooltip>

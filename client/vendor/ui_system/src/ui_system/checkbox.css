@@ -1,0 +1,115 @@
+/* Checkbox: a native checkbox with `appearance: none`, drawn as a 22px box
+   with 6px corners (square mode: 0). Checked fills with the role's solid
+   colour; the tick and the indeterminate dash are masks painted in the
+   role's on-solid colour. */
+
+.ui-checkbox {
+  --_size: 22px;
+  --_radius: calc(var(--ui-radius-xs) * 1.5);
+  --_mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 4.5' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --_on: var(--ui-role-solid);
+  --_on-hover: var(--ui-role-solid-hover);
+
+  /* lustre_ui's public variables: the unchecked box and the tick. */
+  --background: var(--ui-surface);
+  --background-hover: var(--ui-role-tint);
+  --border: var(--ui-control);
+  --border-hover: var(--ui-role-border);
+  --border-width: 1px;
+  --size: var(--_size);
+  --padding: calc(var(--size) * 0.125);
+  --check-color: var(--ui-role-on-solid);
+
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-content: center;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  margin: 0;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--_radius);
+  background: var(--background);
+  color: var(--check-color);
+  cursor: pointer;
+  vertical-align: middle;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--ui-dur-fast) var(--ui-ease),
+    border-color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-checkbox::before {
+  content: "";
+  width: calc(var(--size) - 2 * var(--padding));
+  height: calc(var(--size) - 2 * var(--padding));
+  background: currentColor;
+  mask: var(--_mark) center / contain no-repeat;
+  transform: scale(0);
+  transition: transform var(--ui-dur-fast) var(--ui-ease);
+}
+
+/* Sizes */
+.ui-checkbox.ui-checkbox-small { --_size: 18px; --_radius: var(--ui-radius-xs); }
+.ui-checkbox.ui-checkbox-medium { --_size: 22px; }
+.ui-checkbox.ui-checkbox-large { --_size: 24px; }
+
+/* Hover, on the box or on its label's text */
+.ui-checkbox:hover:not(:disabled, :checked, :indeterminate),
+.ui-checkbox-label:hover .ui-checkbox:not(:disabled, :checked, :indeterminate) {
+  background: var(--background-hover);
+  border-color: var(--border-hover);
+}
+
+/* Checked and indeterminate */
+.ui-checkbox:is(:checked, :indeterminate) {
+  background: var(--_on);
+  border-color: var(--_on);
+}
+
+.ui-checkbox:is(:checked, :indeterminate):hover:not(:disabled) {
+  background: var(--_on-hover);
+  border-color: var(--_on-hover);
+}
+
+.ui-checkbox:is(:checked, :indeterminate)::before { transform: scale(1); }
+
+.ui-checkbox:indeterminate {
+  --_mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8h8' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* Invalid */
+.ui-checkbox[aria-invalid="true"]:not(:checked, :indeterminate) {
+  background: var(--ui-danger-25);
+  border-color: var(--ui-danger-500);
+}
+
+/* Disabled */
+.ui-checkbox:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ui-checkbox:disabled:not(:checked, :indeterminate) {
+  background: var(--ui-surface-2);
+  border-color: var(--ui-border-strong);
+}
+
+/* With a label */
+.ui-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-sm);
+  color: var(--ui-ink);
+  font-size: var(--ui-text-md);
+  line-height: var(--ui-leading-snug);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ui-checkbox-label:has(.ui-checkbox:disabled) {
+  color: var(--ui-muted);
+  cursor: not-allowed;
+}

@@ -1,0 +1,80 @@
+/* Segmented meter (TypeSafe). The track is masked into --ui-meter-segments
+   cells; the fill covers a whole number of them. `smooth` drops the mask. */
+
+.ui-meter {
+  --ui-meter-segments: 20;
+  --ui-meter-value: 0;
+  --_fill: var(--ui-ink);
+  --_empty: var(--ui-border);
+  --_height: 10px;
+  --_gap: 2px;
+  --_cell: calc(100% / var(--ui-meter-segments));
+
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-sm);
+  min-width: 8rem;
+  font-size: var(--ui-text-sm);
+  line-height: 1;
+}
+
+.ui-meter-label {
+  flex: none;
+  padding: 3px 6px;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-2xs);
+  background: var(--ui-surface-3);
+  color: var(--ui-ink-2);
+  font-size: var(--ui-text-xs);
+  font-weight: var(--ui-weight-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ui-meter-track {
+  position: relative;
+  flex: 1;
+  height: var(--_height);
+  background: var(--_empty);
+  overflow: hidden;
+  mask-image: repeating-linear-gradient(
+    to right,
+    black 0 calc(var(--_cell) - var(--_gap)),
+    transparent calc(var(--_cell) - var(--_gap)) var(--_cell)
+  );
+}
+
+.ui-meter-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(
+    round(nearest, var(--ui-meter-value) * var(--ui-meter-segments), 1)
+    / var(--ui-meter-segments) * 100%
+  );
+  background: var(--_fill);
+  transition: width var(--ui-dur-fade) var(--ui-ease);
+}
+
+.ui-meter-value {
+  flex: none;
+  min-width: 4ch;
+  text-align: right;
+  font-family: var(--ui-font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-ink);
+}
+
+/* Smooth: one continuous bar */
+.ui-meter.ui-meter-smooth { --_height: 6px; }
+.ui-meter-smooth .ui-meter-track {
+  mask-image: none;
+  border-radius: var(--ui-radius-full);
+}
+.ui-meter-smooth .ui-meter-fill {
+  width: calc(var(--ui-meter-value) * 100%);
+  border-radius: inherit;
+}
+
+/* Colours */
+.ui-meter.ui-meter-solid { --_fill: var(--ui-role-solid); }
+.ui-meter.ui-meter-accent { --_fill: var(--ui-accent); }

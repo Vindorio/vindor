@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: button variants
+file: ./test/ui_system/button_test.gleam
+test_name: button_variants_test
+---
+<div><button class="ui-button ui-button-soft ui-button-small">Soft</button><button class="ui-button ui-button-outline ui-role-danger">Delete</button><a class="ui-button ui-button-ghost ui-button-round">Link</a><button aria-disabled="true" class="ui-button ui-button-icon">×</button></div>

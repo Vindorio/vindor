@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: badge lustre_ui colours and variables
+file: ./test/ui_system/badge_test.gleam
+test_name: badge_lustre_ui_test
+---
+<div><span class="ui-badge ui-role-primary">Primary</span><span class="ui-badge ui-role-accent">Secondary</span><span class="ui-badge ui-role-success">Success</span><span class="ui-badge ui-role-warning">Warning</span><span class="ui-badge ui-role-danger ui-badge-pill" style="--background:red;;--background-hover:darkred;;--border:black;;--border-hover:gray;;--border-width:2px;;--padding-x:4px;--padding-y:2px;;--padding-x:4px;;--padding-y:2px;;--radius:0;;--text:white;">Danger</span></div>

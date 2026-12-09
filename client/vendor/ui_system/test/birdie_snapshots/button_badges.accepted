@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: button badges
+file: ./test/ui_system/button_test.gleam
+test_name: button_badges_test
+---
+<button class="ui-button">Search<span class="ui-button-shortcut" title="⌘+K"><kbd>⌘</kbd><kbd>K</kbd></span><span class="ui-button-count">3</span><span class="ui-button-count">99+</span></button>

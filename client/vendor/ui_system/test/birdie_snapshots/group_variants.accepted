@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: group variants
+file: ./test/ui_system/layout/group_test.gleam
+test_name: group_variants_test
+---
+<div><div class="ui-group ui-group-horizontal" role="group"><button class="ui-button ui-button-outline">Left</button><button class="ui-button ui-button-outline">Right</button></div><div class="ui-group ui-group-vertical" role="group"><button class="ui-button ui-button-outline">Left</button><button class="ui-button ui-button-outline">Right</button></div><span class="ui-group" role="group"><button class="ui-button ui-button-outline">Left</button><button class="ui-button ui-button-outline">Right</button></span></div>

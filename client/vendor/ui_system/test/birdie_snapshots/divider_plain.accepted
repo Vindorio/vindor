@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: divider plain
+file: ./test/ui_system/divider_test.gleam
+test_name: divider_plain_test
+---
+<hr class="ui-divider">

@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: field lustre_ui shape
+file: ./test/ui_system/field_test.gleam
+test_name: field_lustre_ui_test
+---
+<div><label class="ui-field ui-role-danger ui-field-label-end ui-field-message-centre"><span class="ui-field-label">Email</span><input class="ui-input" type="email"><span class="ui-field-message">Needs an @.</span></label><label class="ui-field ui-field-label-centre ui-role-primary"><span class="ui-field-label">Name</span><input class="ui-input"></label><div class="ui-field ui-field-message-start ui-field-message-end ui-role-base"><input aria-label="Search" class="ui-input"><span class="ui-field-message">Press enter</span></div><div class="ui-field ui-field-label-start ui-role-warning ui-role-success ui-role-primary"><input class="ui-input"></div></div>

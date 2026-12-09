@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: table comfortable
+file: ./test/ui_system/table_test.gleam
+test_name: table_comfortable_test
+---
+<table class="ui-table ui-table-comfortable"><tbody><tr><td>x</td></tr></tbody></table>

@@ -1,0 +1,153 @@
+/* Tabs: Bluesky's tab bar. 15px semibold labels, muted until selected, a
+   surface-2 hover, and a 2px underline in the role's solid colour that slides
+   to the selected tab (placed by disclosure_dom.sync_indicator, which sets
+   --_x/--_y/--_w/--_h on it). pills() swaps the underline for a raised thumb
+   in a rounded track. Internals live in <lustre-ui-tabs>'s shadow root. */
+
+lustre-ui-tabs { display: block; }
+
+.ui-tabs-root[data-orientation="vertical"] {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-space-xl);
+}
+
+.ui-tabs-list {
+  position: relative;
+  display: flex;
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.ui-tabs-root[data-orientation="vertical"] .ui-tabs-list {
+  flex-direction: column;
+  flex: none;
+  border-bottom: 0;
+  border-inline-end: 1px solid var(--ui-border);
+}
+
+.ui-tabs-tab {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--ui-control-lg);
+  padding: 0 var(--ui-space-lg);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-md);
+  font-weight: var(--ui-weight-semibold);
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background-color var(--ui-dur-fast) var(--ui-ease),
+    color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-tabs-tab:hover { background: var(--ui-surface-2); color: var(--ui-ink-2); }
+.ui-tabs-tab[aria-selected="true"] { color: var(--ui-ink); }
+.ui-tabs-tab:focus-visible { outline-offset: calc(-1 * var(--ui-focus-width)); }
+
+.ui-tabs-root[data-orientation="vertical"] .ui-tabs-tab { justify-content: flex-start; }
+
+:host(.ui-tabs-full) .ui-tabs-tab { flex: 1 1 0; }
+
+.ui-tabs-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--ui-radius-round);
+  background: var(--ui-role-solid);
+  flex: none;
+}
+
+/* The sliding underline. */
+.ui-tabs-indicator {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: var(--_w, 0px);
+  height: 2px;
+  border-radius: var(--ui-radius-full);
+  background: var(--ui-role-solid);
+  transform: translateX(var(--_x, 0px));
+  pointer-events: none;
+}
+
+.ui-tabs-indicator[data-ready] {
+  transition:
+    transform var(--ui-dur-overlay) var(--ui-ease-overlay),
+    width var(--ui-dur-overlay) var(--ui-ease-overlay),
+    height var(--ui-dur-overlay) var(--ui-ease-overlay);
+}
+
+/* Vertical: a bar on the list's inline-end rule. */
+.ui-tabs-root[data-orientation="vertical"] .ui-tabs-indicator {
+  left: auto;
+  right: -1px;
+  bottom: auto;
+  top: 0;
+  width: 2px;
+  height: var(--_h, 0px);
+  transform: translateY(var(--_y, 0px));
+}
+
+.ui-tabs-panel {
+  padding-block: var(--ui-space-lg);
+  color: var(--ui-ink-2);
+  border-radius: var(--ui-radius-xs);
+}
+
+.ui-tabs-root[data-orientation="vertical"] .ui-tabs-panels { flex: 1; min-width: 0; }
+.ui-tabs-root[data-orientation="vertical"] .ui-tabs-panel { padding-block: var(--ui-space-sm); }
+
+/* Pills: a segmented track with a raised thumb. */
+:host(.ui-tabs-pills) .ui-tabs-list {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-full);
+  background: var(--ui-surface-2);
+}
+
+:host(.ui-tabs-pills.ui-tabs-full) .ui-tabs-list { display: flex; }
+
+:host(.ui-tabs-pills) .ui-tabs-root[data-orientation="vertical"] .ui-tabs-list {
+  display: flex;
+  border-radius: var(--ui-radius-md);
+}
+
+:host(.ui-tabs-pills) .ui-tabs-tab {
+  min-height: var(--ui-control-sm);
+  padding: 0 var(--ui-space-md);
+  border-radius: var(--ui-radius-full);
+  font-size: var(--ui-text-sm);
+}
+
+:host(.ui-tabs-pills) .ui-tabs-root[data-orientation="vertical"] .ui-tabs-tab {
+  border-radius: var(--ui-radius-sm);
+}
+
+:host(.ui-tabs-pills) .ui-tabs-tab:hover { background: transparent; color: var(--ui-ink); }
+:host(.ui-tabs-pills) .ui-tabs-tab:focus-visible { outline-offset: var(--ui-focus-offset); }
+
+:host(.ui-tabs-pills) .ui-tabs-indicator,
+:host(.ui-tabs-pills) .ui-tabs-root[data-orientation="vertical"] .ui-tabs-indicator {
+  top: 0;
+  left: 0;
+  right: auto;
+  bottom: auto;
+  width: var(--_w, 0px);
+  height: var(--_h, 0px);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-full);
+  background: var(--ui-surface);
+  transform: translate(var(--_x, 0px), var(--_y, 0px));
+}
+
+:host(.ui-tabs-pills) .ui-tabs-root[data-orientation="vertical"] .ui-tabs-indicator {
+  border-radius: var(--ui-radius-sm);
+}

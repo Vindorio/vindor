@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: tabs variants constructor
+file: ./test/ui_system/tabs_test.gleam
+test_name: tabs_variants_constructor_test
+---
+<lustre-ui-tabs activation="manual" class="ui-tabs-pills ui-tabs-full" orientation="vertical" tabs="[{&quot;value&quot;:&quot;a&quot;,&quot;label&quot;:&quot;A&quot;,&quot;unread&quot;:false}]"><div slot="panel-a">a</div></lustre-ui-tabs>

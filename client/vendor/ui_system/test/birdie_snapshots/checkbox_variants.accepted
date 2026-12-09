@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: checkbox variants
+file: ./test/ui_system/checkbox_test.gleam
+test_name: checkbox_test
+---
+<div><input aria-label="Select row" class="ui-checkbox" type="checkbox"><input aria-invalid="true" class="ui-checkbox ui-checkbox-small" type="checkbox"><label class="ui-checkbox-label"><input checked class="ui-checkbox ui-checkbox-large" type="checkbox"><span class="ui-checkbox-text">Remember me</span></label></div>

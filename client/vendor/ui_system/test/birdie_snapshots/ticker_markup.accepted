@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: ticker markup
+file: ./test/ui_system/ticker_test.gleam
+test_name: ticker_markup_test
+---
+<lustre-ui-ticker class="ui-ticker" duration="600" easing-function="quartic-out" value="42"></lustre-ui-ticker>

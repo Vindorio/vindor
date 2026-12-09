@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: box variants
+file: ./test/ui_system/layout/box_test.gleam
+test_name: box_variants_test
+---
+<div><div class="ui-box ui-box-packed ui-box-bordered">Packed</div><div class="ui-box ui-box-tight">Tight</div><div class="ui-box ui-box-relaxed">Relaxed</div><div class="ui-box ui-box-loose">Loose</div><div class="ui-box" style="--gap:3rem;">Custom</div><section class="ui-box ui-box-bordered">Section</section></div>

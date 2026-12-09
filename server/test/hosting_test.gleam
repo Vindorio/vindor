@@ -1,0 +1,265 @@
+//// What hosting the app needs: where it listens, the read-only public mode,
+//// unsubscribe links and the daily refresh's schedule.
+
+import envoy
+import exception
+import gleam/dynamic/decode
+import gleam/http
+import gleam/list
+import gleam/option
+import gleam/string
+import gleam/time/calendar.{Date}
+import gleam/time/duration
+import gleam/time/timestamp
+import pog
+import sqlight
+import vgj/config
+import vgj/db
+import vgj/refresh
+import vgj/router
+import vgj/unsubscribe
+import vgj/vectors
+import wisp
+import wisp/simulate
+
+fn env(pairs: List(#(String, String))) -> config.Env {
+  fn(name) { list.key_find(pairs, name) }
+}
+
+// --- where it listens ---------------------------------------------------------
+
+pub fn port_prefers_the_hosts_port_test() {
+  assert config.port(env([#("PORT", "8080"), #("VGJ_PORT", "4000")])) == 8080
+  assert config.port(env([#("VGJ_PORT", "4000")])) == 4000
+  assert config.port(env([])) == 3000
+  assert config.port(env([#("PORT", "eighty")])) == 3000
+}
+
+pub fn a_host_port_means_every_interface_test() {
+  assert config.host(env([#("PORT", "8080")])) == "0.0.0.0"
+  assert config.host(env([])) == "127.0.0.1"
+  assert config.host(env([#("VGJ_PORT", "4000")])) == "127.0.0.1"
+  assert config.host(env([#("VGJ_HOST", "::"), #("PORT", "8080")])) == "::"
+}
+
+pub fn readonly_is_a_flag_test() {
+  assert config.readonly(env([#("VGJ_READONLY", "1")]))
+  assert config.readonly(env([#("VGJ_READONLY", "true")]))
+  assert !config.readonly(env([#("VGJ_READONLY", "0")]))
+  assert !config.readonly(env([]))
+  assert config.daily_refresh(env([#("VGJ_DAILY_REFRESH", "1")]))
+  assert !config.daily_refresh(env([]))
+}
+
+// --- read-only mode -----------------------------------------------------------
+
+const test_db = "build/hosting-test.db"
+
+fn context(readonly: Bool) -> router.Context {
+  let assert Ok(priv) = wisp.priv_directory("server")
+  let assert Ok(model) = vectors.load(priv)
+  let assert Ok(conn) = db.open(test_db)
+  let assert Ok(Nil) = db.migrate(conn)
+  let assert Ok(_) = db.seed(conn, priv)
+  let _ = sqlight.close(conn)
+  router.Context(
+    db_path: test_db,
+    static: priv <> "/static",
+    assets: priv <> "/assets",
+    model:,
+    jev_key: fn() { option.None },
+    readonly:,
+    outreach: option.None,
+  )
+}
+
+pub fn readonly_refuses_every_write_test() {
+  let ctx = context(True)
+  let refused = fn(method, path) {
+    let res = router.handle(simulate.request(method, path), ctx)
+    res.status == 403 && string.contains(simulate.read_body(res), "read-only")
+  }
+  assert refused(http.Put, "/api/profile")
+  assert refused(http.Post, "/api/pursuits/abc")
+  assert refused(http.Put, "/api/pursuits/abc")
+  assert refused(http.Delete, "/api/pursuits/abc")
+  assert refused(http.Post, "/api/pursuits/abc/notes")
+  assert refused(http.Post, "/api/jev/ping")
+  assert refused(http.Post, "/api/jev/cache/clear")
+  assert refused(http.Post, "/api/alert/send")
+  assert refused(http.Post, "/api/fake/failing")
+  assert refused(http.Post, "/api/stats/verdict/x/same")
+}
+
+pub fn readonly_still_reads_test() {
+  let ctx = context(True)
+  let res = router.handle(simulate.request(http.Get, "/api/status"), ctx)
+  assert res.status == 200
+  assert string.contains(simulate.read_body(res), "\"readonly\":true")
+  let res = router.handle(simulate.request(http.Get, "/api/profile"), ctx)
+  assert res.status == 200
+  let res = router.handle(simulate.request(http.Get, "/api/pursuits"), ctx)
+  assert res.status == 200
+}
+
+pub fn writes_work_when_not_readonly_test() {
+  let ctx = context(False)
+  let res =
+    router.handle(simulate.request(http.Post, "/api/jev/cache/clear"), ctx)
+  assert res.status == 200
+}
+
+pub fn the_page_tells_the_client_it_is_readonly_test() {
+  let html = "<!doctype html>\n<html lang=\"en\"><head></head></html>"
+  assert router.mark_readonly(html)
+    == "<!doctype html>\n<html lang=\"en\" data-readonly><head></head></html>"
+}
+
+// --- unsubscribe --------------------------------------------------------------
+
+pub fn unsubscribe_tokens_are_url_safe_base64_test() {
+  assert unsubscribe.valid_token("Zx3_kQ-9aB0cD1eF2gH3iJ4kL5mN6oP7qR8sT9uV0wX")
+  assert !unsubscribe.valid_token("short")
+  assert !unsubscribe.valid_token("has spaces in it but is long enough")
+  assert !unsubscribe.valid_token("quote'or1=1--quote'or1=1--")
+}
+
+pub fn unsubscribe_without_a_database_says_try_again_test() {
+  assert unsubscribe.unsubscribe(option.None, "Zx3_kQ-9aB0cD1eF2gH3iJ4kL5m")
+    == unsubscribe.Unavailable
+  let ctx = context(True)
+  let res =
+    router.handle(
+      simulate.request(http.Get, "/unsubscribe/Zx3_kQ-9aB0cD1eF2gH3iJ4kL5m"),
+      ctx,
+    )
+  assert res.status == 503
+  assert string.contains(simulate.read_body(res), "try the link again")
+  // Only GET and POST.
+  let res =
+    router.handle(simulate.request(http.Put, "/unsubscribe/whatever"), ctx)
+  assert res.status == 405
+}
+
+pub fn unsubscribe_pages_test() {
+  let #(status, page) = unsubscribe.page(unsubscribe.Unsubscribed)
+  assert status == 200
+  assert string.contains(page, "You're unsubscribed.")
+  let #(status, page) = unsubscribe.page(unsubscribe.Unknown)
+  assert status == 200
+  assert string.contains(page, "Nothing was changed.")
+  assert !string.contains(page, "You're unsubscribed")
+  let #(status, _) = unsubscribe.page(unsubscribe.Unavailable)
+  assert status == 503
+}
+
+/// Against a real Postgres holding the outreach tables, when
+/// VGJ_TEST_OUTREACH_URL names one (a throwaway container, never the real
+/// database). The token `test-token-contact-0000000001` must belong to an
+/// outreach contact whose address is not yet suppressed.
+pub fn unsubscribe_writes_one_suppression_test() {
+  case envoy.get("VGJ_TEST_OUTREACH_URL") {
+    Error(Nil) -> Nil
+    Ok(url) -> {
+      let assert Ok(conn) = unsubscribe.connect(url)
+      // The pool starts in its own process; give it a moment.
+      wait_for(conn, 50)
+      let token = "test-token-contact-0000000001"
+      let before = suppressions(conn)
+      assert unsubscribe.unsubscribe(option.Some(conn), token)
+        == unsubscribe.Unsubscribed
+      assert suppressions(conn) == before + 1
+      // A second click changes nothing and still says unsubscribed.
+      assert unsubscribe.unsubscribe(option.Some(conn), token)
+        == unsubscribe.Unsubscribed
+      assert suppressions(conn) == before + 1
+      assert unsubscribe.unsubscribe(
+          option.Some(conn),
+          "no-such-token-00000000000000",
+        )
+        == unsubscribe.Unknown
+      assert suppressions(conn) == before + 1
+    }
+  }
+}
+
+fn suppressions(conn: pog.Connection) -> Int {
+  let assert Ok(pog.Returned(_, [n])) =
+    pog.query("select count(*)::int from email_suppressions")
+    |> pog.returning(decode.at([0], decode.int))
+    |> pog.execute(conn)
+  n
+}
+
+fn wait_for(conn: pog.Connection, tries: Int) -> Nil {
+  let ready =
+    exception.rescue(fn() { pog.query("select 1") |> pog.execute(conn) })
+  case ready, tries {
+    Ok(Ok(_)), _ -> Nil
+    _, 0 -> Nil
+    _, _ -> {
+      sleep(100)
+      wait_for(conn, tries - 1)
+    }
+  }
+}
+
+@external(erlang, "timer", "sleep")
+fn sleep(ms: Int) -> Nil
+
+// --- the daily refresh --------------------------------------------------------
+
+fn at(text: String) -> timestamp.Timestamp {
+  let assert Ok(t) = timestamp.parse_rfc3339(text)
+  t
+}
+
+fn next(text: String) -> String {
+  refresh.next_run(at(text)) |> timestamp.to_rfc3339(calendar.utc_offset)
+}
+
+pub fn refresh_runs_at_quarter_past_six_in_new_york_test() {
+  // Winter: New York is UTC-5, so 06:15 there is 11:15 UTC.
+  assert next("2026-12-08T09:00:00Z") == "2026-12-08T11:15:00Z"
+  // Just after: tomorrow.
+  assert next("2026-12-08T11:15:00Z") == "2026-12-09T11:15:00Z"
+  assert next("2026-12-08T23:30:00Z") == "2026-12-09T11:15:00Z"
+  // Summer: UTC-4, 10:15 UTC.
+  assert next("2026-07-04T00:00:00Z") == "2026-07-04T10:15:00Z"
+  // New Year's Eve rolls over the year.
+  assert next("2026-12-31T12:00:00Z") == "2027-01-01T11:15:00Z"
+}
+
+pub fn refresh_follows_daylight_saving_test() {
+  // 2026: daylight time from Sunday 8 March to Sunday 1 November.
+  assert next("2026-03-07T12:00:00Z") == "2026-03-08T10:15:00Z"
+  assert next("2026-03-06T12:00:00Z") == "2026-03-07T11:15:00Z"
+  assert next("2026-10-31T12:00:00Z") == "2026-11-01T11:15:00Z"
+  assert next("2026-10-30T12:00:00Z") == "2026-10-31T10:15:00Z"
+  assert refresh.new_york_offset(Date(2027, calendar.March, 14))
+    == duration.hours(-4)
+  assert refresh.new_york_offset(Date(2027, calendar.March, 13))
+    == duration.hours(-5)
+}
+
+pub fn refresh_waits_until_the_next_run_test() {
+  assert refresh.wait_ms(at("2026-12-08T11:14:00Z")) == 60_000
+}
+
+pub fn a_crashing_step_is_a_failed_step_test() {
+  let step = refresh.step("boom", fn() { panic as "no network" })
+  assert !step.ok
+  assert string.contains(step.summary, "crashed")
+  let step = refresh.step("fine", fn() { Ok("done") })
+  assert step.ok && step.summary == "done"
+  let step = refresh.step("no", fn() { Error("bad file") })
+  assert !step.ok && step.summary == "bad file"
+}
+
+pub fn refresh_summary_names_each_step_test() {
+  assert refresh.describe([
+      refresh.Step("pull", True, 10, "wrote 6123 notices"),
+      refresh.Step("ingest", False, 0, "skipped"),
+    ])
+    == "pull ok (wrote 6123 notices); ingest failed (skipped)"
+}

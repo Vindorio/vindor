@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: stepper empty
+file: ./test/ui_system/stepper_test.gleam
+test_name: stepper_empty_test
+---
+<div><div class="ui-stepper"><ol class="ui-stepper-list"></ol></div></div>

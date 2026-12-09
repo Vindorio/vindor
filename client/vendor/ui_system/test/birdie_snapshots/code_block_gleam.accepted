@@ -1,0 +1,14 @@
+---
+version: 2.0.3
+title: code_block gleam
+file: ./test/ui_system/code_block_test.gleam
+test_name: code_block_gleam_test
+---
+<div class="ui-code-block"><div class="ui-code-head"><span class="ui-code-filename">src/app.gleam</span></div><div class="ui-code-body"><pre class="ui-code-pre ui-code-numbered" tabindex="0"><code class="ui-code language-gleam"><span class="ui-code-line"><span aria-hidden="true" class="ui-code-ln">1</span><span class="ui-code-text"><span class="ui-code-kw">import</span> gleam/io</span></span><span class="ui-code-line"><span aria-hidden="true" class="ui-code-ln">2</span><span class="ui-code-text"></span></span><span class="ui-code-line"><span aria-hidden="true" class="ui-code-ln">3</span><span class="ui-code-text"><span class="ui-code-com">// Greet someone.</span></span></span><span class="ui-code-line"><span aria-hidden="true" class="ui-code-ln">4</span><span class="ui-code-text"><span class="ui-code-attr">@external</span>(javascript, <span class="ui-code-str">&quot;./ffi.mjs&quot;</span>, <span class="ui-code-str">&quot;now&quot;</span>)</span></span><span class="ui-code-line"><span aria-hidden="true" class="ui-code-ln">5</span><span class="ui-code-text"><span class="ui-code-kw">pub</span> <span class="ui-code-kw">fn</span> <span class="ui-code-fn">main</span>() -&gt; <span class="ui-code-type">Nil</span> {</span></span><span class="ui-code-line ui-code-line-hl"><span aria-hidden="true" class="ui-code-ln">6</span><span class="ui-code-text">  <span class="ui-code-kw">let</span> x = <span class="ui-code-num">1_000</span> + pair.<span class="ui-code-num">0</span></span></span><span class="ui-code-line ui-code-line-hl"><span aria-hidden="true" class="ui-code-ln">7</span><span class="ui-code-text">  io.<span class="ui-code-fn">println</span>(<span class="ui-code-str">&quot;hi \&quot;you\&quot;&quot;</span>)</span></span><span class="ui-code-line"><span aria-hidden="true" class="ui-code-ln">8</span><span class="ui-code-text">}</span></span></code></pre><lustre-ui-copy-button class="ui-code-copy" text="import gleam/io
+
+// Greet someone.
+@external(javascript, &quot;./ffi.mjs&quot;, &quot;now&quot;)
+pub fn main() -&gt; Nil {
+  let x = 1_000 + pair.0
+  io.println(&quot;hi \&quot;you\&quot;&quot;)
+}"></lustre-ui-copy-button></div></div>

@@ -1,0 +1,21 @@
+---
+version: 2.0.3
+title: collapse shadow view closed
+file: ./test/ui_system/collapse_test.gleam
+test_name: collapse_shadow_view_test
+---
+<div class="ui-collapse-root">
+  <button aria-controls="panel" aria-expanded="false" class="ui-collapse-trigger" id="trigger" part="trigger" type="button">
+    <slot name="trigger"></slot>
+    <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="ui-collapse-chevron" fill="none" focusable="false" height="15" part="chevron" viewBox="0 0 15 15" width="15">
+      <path clip-rule="evenodd" d="M3.135 6.158a.5.5 0 0 1 .707-.023L7.5 9.565l3.658-3.43a.5.5 0 0 1 .684.73l-4 3.75a.5.5 0 0 1-.684 0l-4-3.75a.5.5 0 0 1-.023-.707Z" fill="currentColor" fill-rule="evenodd"></path>
+    </svg>
+  </button>
+  <div class="ui-collapse-panel" data-state="closed" id="panel" part="panel">
+    <div class="ui-collapse-clip">
+      <div class="ui-collapse-content" part="content">
+        <slot></slot>
+      </div>
+    </div>
+  </div>
+</div>

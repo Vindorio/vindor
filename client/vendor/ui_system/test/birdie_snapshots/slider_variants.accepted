@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: slider variants
+file: ./test/ui_system/slider_test.gleam
+test_name: slider_test
+---
+<div><input aria-label="Volume" class="ui-slider" max="200" min="0" step="5" style="--fill:25.0%;" type="range" value="50"><div class="ui-slider-field"><input class="ui-slider" style="--fill:33.33%;" type="range" value="1"><div aria-hidden="true" class="ui-slider-ticks"><span class="ui-slider-tick">Low</span><span class="ui-slider-tick"></span><span class="ui-slider-tick"></span><span class="ui-slider-tick">High</span></div></div></div>

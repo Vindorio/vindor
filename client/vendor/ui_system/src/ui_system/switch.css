@@ -1,0 +1,94 @@
+/* Switch: a native checkbox (role=switch) drawn as a pill track with a knob
+   (`::before`) that slides over in `--ui-dur-fast`. Off is a grey track, on
+   is the role's solid colour. */
+
+.ui-switch {
+  --_width: 48px;
+  --_height: 28px;
+  --_pad: 3px;
+  --_knob: calc(var(--_height) - 2 * var(--_pad));
+  --_track: var(--ui-control);
+  --_knob-bg: var(--ui-surface);
+  /* A dark knob vanishes on a dark track: lighten it in dark schemes. */
+  --_knob-bg: light-dark(var(--ui-surface), var(--ui-ink-2));
+
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  width: var(--_width);
+  height: var(--_height);
+  margin: 0;
+  padding: var(--_pad);
+  border: 0;
+  border-radius: var(--ui-radius-full);
+  background: var(--_track);
+  cursor: pointer;
+  vertical-align: middle;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-switch::before {
+  content: "";
+  flex: none;
+  width: var(--_knob);
+  height: var(--_knob);
+  border-radius: var(--ui-radius-round);
+  background: var(--_knob-bg);
+  transition:
+    transform var(--ui-dur-fast) var(--ui-ease),
+    width var(--ui-dur-fast) var(--ui-ease),
+    margin var(--ui-dur-fast) var(--ui-ease),
+    background-color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-switch.ui-switch-small { --_width: 36px; --_height: 22px; }
+.ui-switch.ui-switch-medium { --_width: 48px; --_height: 28px; }
+
+.ui-switch:hover:not(:disabled, :checked) {
+  --_track: color-mix(in srgb, var(--ui-control) 80%, var(--ui-ink));
+}
+
+.ui-switch:checked {
+  --_track: var(--ui-role-solid);
+  --_knob-bg: var(--ui-role-on-solid);
+}
+
+.ui-switch:checked:hover:not(:disabled) { --_track: var(--ui-role-solid-hover); }
+
+.ui-switch:checked::before {
+  transform: translateX(calc(var(--_width) - var(--_knob) - 2 * var(--_pad)));
+}
+
+.ui-switch:dir(rtl):checked::before {
+  transform: translateX(calc(-1 * (var(--_width) - var(--_knob) - 2 * var(--_pad))));
+}
+
+.ui-switch:active:not(:disabled)::before { width: calc(var(--_knob) + 4px); }
+.ui-switch:checked:active:not(:disabled)::before { margin-inline-start: -4px; }
+
+.ui-switch:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* With a label: text on the left, switch on the right. */
+.ui-switch-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-md);
+  color: var(--ui-ink);
+  font-size: var(--ui-text-md);
+  line-height: var(--ui-leading-snug);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ui-switch-label:has(.ui-switch:disabled) {
+  color: var(--ui-muted);
+  cursor: not-allowed;
+}

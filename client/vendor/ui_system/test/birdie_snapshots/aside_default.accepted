@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: aside default
+file: ./test/ui_system/layout/aside_test.gleam
+test_name: aside_default_test
+---
+<div class="ui-aside"><nav>Links</nav><div>Content</div></div>

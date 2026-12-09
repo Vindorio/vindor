@@ -1,0 +1,23 @@
+---
+version: 2.0.3
+title: toggle group shadow view center pressed
+file: ./test/ui_system/toggle_group_test.gleam
+test_name: toggle_group_shadow_view_test
+---
+<div class="ui-toggle-group-root " data-orientation="horizontal" part="group" role="group">
+  <button aria-pressed="false" class="ui-toggle-group-item" id="item-0" part="item" tabindex="-1" type="button">
+    <slot name="item-left">
+      Left
+    </slot>
+  </button>
+  <button aria-pressed="true" class="ui-toggle-group-item" id="item-1" part="item" tabindex="0" type="button">
+    <slot name="item-center">
+      Center
+    </slot>
+  </button>
+  <button aria-pressed="false" class="ui-toggle-group-item" id="item-2" part="item" tabindex="-1" type="button">
+    <slot name="item-right">
+      Right
+    </slot>
+  </button>
+</div>

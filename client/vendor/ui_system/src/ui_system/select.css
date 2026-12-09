@@ -1,0 +1,40 @@
+/* Select: the input look (see input.css) on a native select with the
+   arrow removed. The wrapper draws a chevron mask in the muted colour. */
+
+.ui-select-wrapper {
+  position: relative;
+  display: grid;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.ui-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-inline-end: calc(var(--_px) + 1.5em);
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+
+.ui-select-wrapper::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 12px;
+  width: 1em;
+  height: 1em;
+  background: var(--ui-muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
+  transition: background-color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-select-wrapper:has(.ui-select:focus)::after { background: var(--ui-focus); }
+.ui-select-wrapper:has(.ui-select[aria-invalid="true"])::after { background: var(--ui-danger-500); }
+.ui-select-wrapper:has(.ui-input-small)::after { inset-inline-end: 9px; }
+.ui-select-wrapper:has(.ui-input-large)::after { inset-inline-end: 14px; }
+.ui-select-wrapper:has(.ui-select:disabled)::after { opacity: 0.5; }
+
+/* The placeholder option shows muted while it is the choice. */
+.ui-select:has(.ui-select-placeholder:checked) { color: var(--ui-muted); }
+.ui-select option { color: var(--ui-ink); }

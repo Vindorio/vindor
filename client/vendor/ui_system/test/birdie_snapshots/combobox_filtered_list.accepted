@@ -1,0 +1,31 @@
+---
+version: 2.0.3
+title: combobox filtered list
+file: ./test/ui_system/combobox_test.gleam
+test_name: typing_filters_and_opens_test
+---
+<div class="ui-overlay ui-combobox-panel" data-state="open" part="panel" popover="manual">
+  <ul class="ui-combobox-listbox " id="ui-combobox-listbox" role="listbox">
+    <li aria-selected="true" class="ui-combobox-option " data-active id="ui-combobox-option-0" part="option" role="option">
+      <span class="ui-combobox-label">
+
+        <mark class="ui-combobox-match">
+          Er
+        </mark>
+        lang
+      </span>
+
+    </li>
+    <li aria-selected="false" class="ui-combobox-option  " id="ui-combobox-option-1" part="option" role="option">
+      <span class="ui-combobox-label">
+        Lisp Flavoured 
+        <mark class="ui-combobox-match">
+          Er
+        </mark>
+        lang
+      </span>
+
+    </li>
+  </ul>
+
+</div>

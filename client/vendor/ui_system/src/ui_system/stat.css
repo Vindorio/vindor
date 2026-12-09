@@ -1,0 +1,86 @@
+/* KPI tile: eyebrow label, big tabular number, delta badge, sparkline. */
+
+.ui-stat {
+  display: grid;
+  gap: var(--ui-space-xs);
+  margin: 0;
+  padding: var(--ui-space-lg);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface);
+  min-width: 10rem;
+}
+
+.ui-stat-label {
+  font-size: var(--ui-text-xs);
+  font-weight: var(--ui-weight-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-muted);
+}
+
+.ui-stat-value {
+  margin: 0;
+  font-size: var(--ui-text-4xl);
+  font-weight: var(--ui-weight-semibold);
+  line-height: var(--ui-leading-tight);
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-ink);
+}
+
+.ui-stat-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-md);
+  margin: var(--ui-space-2xs) 0 0;
+}
+
+/* Delta badge */
+.ui-stat-delta {
+  --_ink: var(--ui-muted);
+  --_bg: var(--ui-surface-3);
+
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  padding: 2px 7px;
+  border-radius: var(--ui-radius-full);
+  background: var(--_bg);
+  color: var(--_ink);
+  font-size: var(--ui-text-xs);
+  font-weight: var(--ui-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.ui-stat-arrow { font-size: 0.75em; }
+
+.ui-stat-up,
+.ui-stat-down.ui-stat-inverted {
+  --_ink: var(--ui-success-700);
+  --_bg: color-mix(in srgb, var(--ui-success-500) 14%, transparent);
+}
+
+.ui-stat-down,
+.ui-stat-up.ui-stat-inverted {
+  --_ink: var(--ui-danger-600);
+  --_bg: color-mix(in srgb, var(--ui-danger-500) 12%, transparent);
+}
+
+/* Sparkline */
+.ui-stat-sparkline {
+  flex: 1;
+  min-width: 3rem;
+  height: 28px;
+  overflow: visible;
+}
+
+.ui-stat-sparkline-line {
+  fill: none;
+  stroke: var(--ui-role-solid);
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}

@@ -1,0 +1,109 @@
+/* Dialog: Bluesky's web dialog. A 600px card 10vh from the top with a strong
+   1px border and a large shadow, zooming in over a fading backdrop; on narrow
+   screens a bottom sheet that slides up. Parts are plain light-DOM elements. */
+.ui-dialog-host { display: contents; }
+
+.ui-dialog {
+  --_width: 600px;
+  --_radius: var(--ui-radius-xl);
+  --_padding: var(--ui-space-2xl);
+
+  box-sizing: border-box;
+  width: calc(100% - 2 * var(--ui-space-xl));
+  max-width: var(--_width);
+  max-height: 80vh;
+  margin: 10vh auto auto;
+  padding: var(--_padding);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--_radius);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  box-shadow: var(--ui-shadow-lg);
+  font-size: var(--ui-text-md);
+  line-height: var(--ui-leading-relaxed);
+}
+
+.ui-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-lg);
+  animation: ui-dialog-zoom-in var(--ui-dur-overlay) var(--ui-ease-overlay);
+}
+
+.ui-dialog::backdrop {
+  /* Older browsers don't let ::backdrop inherit custom properties. */
+  background: var(--ui-backdrop, rgb(0 0 0 / 55%));
+  animation: ui-dialog-fade-in var(--ui-dur-fade) var(--ui-ease);
+}
+
+/* Keep the page behind still while a dialog is open. */
+:root:has(.ui-dialog:modal) { overflow: hidden; }
+
+@keyframes ui-dialog-zoom-in {
+  from { opacity: 0; transform: scale(0.95); }
+}
+
+@keyframes ui-dialog-fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes ui-dialog-slide-up {
+  from { transform: translateY(100%); }
+}
+
+/* Parts */
+.ui-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ui-space-md);
+}
+
+.ui-dialog-title {
+  margin: 0;
+  font-size: var(--ui-text-xl);
+  font-weight: var(--ui-weight-semibold);
+  line-height: var(--ui-leading-snug);
+  color: var(--ui-ink);
+}
+
+.ui-dialog-description {
+  margin: 0;
+  color: var(--ui-ink-2);
+  line-height: var(--ui-leading-relaxed);
+}
+
+.ui-dialog-header + .ui-dialog-description { margin-top: calc(-1 * var(--ui-space-sm)); }
+
+.ui-dialog-body { min-width: 0; }
+
+.ui-dialog-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ui-space-sm);
+}
+
+.ui-dialog-header .ui-dialog-close {
+  margin: calc(-1 * var(--ui-space-xs)) calc(-1 * var(--ui-space-xs)) 0 0;
+}
+
+/* Narrow screens: a bottom sheet. */
+@media (max-width: 640px) {
+  .ui-dialog {
+    --_padding: var(--ui-space-xl);
+
+    width: 100%;
+    max-width: none;
+    max-height: 90vh;
+    margin: auto 0 0;
+    border-bottom: 0;
+    border-radius: var(--_radius) var(--_radius) 0 0;
+  }
+
+  .ui-dialog[open] {
+    animation: ui-dialog-slide-up var(--ui-dur-overlay) var(--ui-ease-overlay);
+  }
+}

@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: card interactive
+file: ./test/ui_system/card_test.gleam
+test_name: card_interactive_test
+---
+<div class="ui-card ui-card-interactive"><div class="ui-card-header"><h3 class="ui-card-title"><a class="ui-card-title-link" href="/guides/layout">Layout<span aria-hidden="true" class="ui-card-arrow">→</span></a></h3></div><div class="ui-card-content">Stacks and clusters.</div></div>

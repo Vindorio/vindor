@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: copy_button element
+file: ./test/ui_system/copy_button_test.gleam
+test_name: copy_button_element_test
+---
+<lustre-ui-copy-button text="gleam add ui_system"></lustre-ui-copy-button>

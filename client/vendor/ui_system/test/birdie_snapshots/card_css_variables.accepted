@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: card css variables
+file: ./test/ui_system/card_test.gleam
+test_name: card_css_variables_test
+---
+<div class="ui-card" style="--background:white;;--border:black;;--border-width:2px;;--padding-x:1rem;--padding-y:2rem;;--padding-x:1rem;;--padding-y:2rem;;--radius:0;"><div class="ui-card-content">Custom</div></div>

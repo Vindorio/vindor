@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: stack default
+file: ./test/ui_system/layout/stack_test.gleam
+test_name: stack_default_test
+---
+<div class="ui-stack"><p>One</p><p>Two</p></div>

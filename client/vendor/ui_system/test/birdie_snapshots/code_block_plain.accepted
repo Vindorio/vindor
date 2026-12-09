@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: code_block plain
+file: ./test/ui_system/code_block_test.gleam
+test_name: code_block_plain_test
+---
+<div class="ui-code-block"><div class="ui-code-body"><pre class="ui-code-pre" tabindex="0"><code class="ui-code language-shell"><span class="ui-code-line"><span class="ui-code-text">gleam add ui_system</span></span></code></pre></div></div>

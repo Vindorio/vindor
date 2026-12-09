@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: input variants
+file: ./test/ui_system/input_test.gleam
+test_name: input_variants_test
+---
+<div><input class="ui-input ui-input-small" type="email"><input aria-invalid="true" class="ui-input ui-input-large"><input class="ui-input " disabled></div>

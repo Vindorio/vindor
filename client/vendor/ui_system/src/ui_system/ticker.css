@@ -1,0 +1,8 @@
+/* Ticker: a counting number. Tabular figures keep its width steady while the
+   digits change. */
+.ui-ticker {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-ticker-inner { position: relative; }

@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: sequence default
+file: ./test/ui_system/layout/sequence_test.gleam
+test_name: sequence_default_test
+---
+<div class="ui-sequence"><div>A</div><div>B</div></div>

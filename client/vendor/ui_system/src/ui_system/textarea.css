@@ -1,0 +1,25 @@
+/* Textarea: the input look (see input.css) with vertical padding, a
+   draggable height, and optional growth with the text. */
+
+.ui-textarea {
+  --_py: var(--ui-space-sm);
+
+  padding-block: var(--_py);
+  line-height: var(--ui-leading-relaxed);
+  resize: vertical;
+}
+
+.ui-textarea.ui-input-small { --_py: 5px; }
+.ui-textarea.ui-input-large { --_py: var(--ui-space-md); }
+
+.ui-textarea.ui-textarea-auto {
+  field-sizing: content;
+  resize: none;
+  min-height: calc(var(--ui-textarea-min-rows, 3) * 1lh + 2 * var(--_py) + 2px);
+  max-height: calc(var(--ui-textarea-max-rows, 12) * 1lh + 2 * var(--_py) + 2px);
+}
+
+/* Without field-sizing the box can't grow on its own: let people drag it. */
+@supports not (field-sizing: content) {
+  .ui-textarea.ui-textarea-auto { resize: vertical; max-height: none; }
+}

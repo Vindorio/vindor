@@ -1,0 +1,130 @@
+/* App bar: a sticky header on the surface colour with a 1px bottom border.
+   Brand, main navigation and trailing items sit in one grid row; the links
+   fill the bar's height like tabs, muted until hovered, and the current one
+   gets a 2px underline in the role's solid colour. The header is a size
+   container: below 640px the links drop to a second row that scrolls
+   sideways under the brand. */
+
+.ui-app-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  container: ui-app-bar / inline-size;
+  width: 100%;
+  border-bottom: 1px solid var(--ui-border);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+}
+
+.ui-app-bar-inner {
+  --_row: calc(var(--ui-control-lg) + var(--ui-space-sm));
+  --_pad: var(--ui-space-lg);
+
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(var(--_row), auto);
+  grid-template-areas: "brand nav trailing";
+  align-items: stretch;
+  column-gap: var(--ui-space-xl);
+  padding: 0 var(--_pad);
+}
+
+.ui-app-bar-brand {
+  grid-area: brand;
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-sm);
+  min-width: 0;
+  font-size: var(--ui-text-lg);
+  font-weight: var(--ui-weight-bold);
+  line-height: var(--ui-leading-tight);
+  white-space: nowrap;
+}
+
+.ui-app-bar-brand a {
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--ui-radius-2xs);
+}
+
+/* Navigation */
+.ui-app-bar-nav {
+  grid-area: nav;
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ui-app-bar-nav::-webkit-scrollbar { display: none; }
+
+.ui-app-bar-links {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-app-bar-item { display: flex; }
+
+.ui-app-bar-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--ui-space-md);
+  color: var(--ui-muted);
+  font-size: var(--ui-text-md);
+  font-weight: var(--ui-weight-semibold);
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    background-color var(--ui-dur-fast) var(--ui-ease),
+    color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-app-bar-link:hover { background: var(--ui-surface-2); color: var(--ui-ink-2); }
+.ui-app-bar-link[aria-current="page"] { color: var(--ui-ink); }
+
+/* The nav scrolls, which would clip an outside ring, so draw it inside. */
+.ui-app-bar-link:focus-visible { outline-offset: calc(-1 * var(--ui-focus-width)); }
+
+.ui-app-bar-link[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  border-radius: var(--ui-radius-full);
+  background: var(--ui-role-solid);
+}
+
+/* Trailing items: status chips, counts, an avatar. */
+.ui-app-bar-trailing {
+  grid-area: trailing;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ui-space-sm);
+  white-space: nowrap;
+}
+
+/* Narrow bars: brand and trailing on top, links scrolling underneath. */
+@container ui-app-bar (max-width: 639.98px) {
+  .ui-app-bar-inner {
+    --_row: var(--ui-control-lg);
+
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(var(--_row), auto);
+    grid-template-areas:
+      "brand trailing"
+      "nav nav";
+  }
+
+  .ui-app-bar-nav {
+    min-height: var(--ui-control-lg);
+    margin: 0 calc(-1 * var(--_pad));
+    padding: 0 calc(var(--_pad) - var(--ui-space-md));
+  }
+}

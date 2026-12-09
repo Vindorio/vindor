@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: switch variants
+file: ./test/ui_system/checkbox_test.gleam
+test_name: switch_test
+---
+<div><input aria-label="Wi-Fi" class="ui-switch ui-switch-small" role="switch" type="checkbox"><label class="ui-switch-label"><span class="ui-switch-text">Autoplay</span><input checked class="ui-switch" role="switch" type="checkbox"></label></div>

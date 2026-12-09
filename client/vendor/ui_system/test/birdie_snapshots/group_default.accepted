@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: group default
+file: ./test/ui_system/layout/group_test.gleam
+test_name: group_default_test
+---
+<div aria-label="Alignment" class="ui-group" role="group"><button class="ui-button ui-button-outline">Left</button><button class="ui-button ui-button-outline">Right</button></div>

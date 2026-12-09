@@ -1,0 +1,59 @@
+/* Schema fields and type pills (TypeSafe): type first, square mono pill;
+   nested fields hang off a 1px left rule. */
+
+.ui-schema { display: grid; gap: var(--ui-space-lg); }
+
+.ui-schema-field { display: grid; gap: var(--ui-space-xs); }
+
+.ui-schema-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-sm);
+}
+
+.ui-schema-type {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 0;
+  background: var(--ui-surface-3);
+  color: var(--ui-ink-2);
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-xs);
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.ui-schema-name {
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-sm);
+  font-weight: var(--ui-weight-semibold);
+  color: var(--ui-ink);
+}
+
+.ui-schema-required {
+  padding: 2px 5px;
+  background: var(--ui-ink);
+  color: var(--ui-page);
+  font-size: var(--ui-text-2xs);
+  font-weight: var(--ui-weight-bold);
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.ui-schema-description {
+  margin: 0;
+  color: var(--ui-ink-2);
+  font-size: var(--ui-text-sm);
+  line-height: var(--ui-leading-relaxed);
+}
+
+.ui-schema-children {
+  display: grid;
+  gap: var(--ui-space-md);
+  margin-top: var(--ui-space-xs);
+  border-left: 1px solid var(--ui-border-strong);
+  padding-left: 1rem;
+}

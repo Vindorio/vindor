@@ -1,0 +1,37 @@
+/* Keyboard keys: mono, a 1px border and a 1px line under it, like a keycap
+   seen from the front. */
+
+.ui-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75em;
+  height: 1.75em;
+  padding: 0 0.4em;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-xs);
+  box-shadow: 0 1px 0 var(--ui-border-strong);
+  background: var(--ui-surface-2);
+  color: var(--ui-ink-2);
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-xs);
+  font-weight: var(--ui-weight-medium);
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: 0.1em;
+}
+
+.ui-kbd.ui-kbd-small, .ui-kbd-small > .ui-kbd { font-size: var(--ui-text-2xs); }
+.ui-kbd.ui-kbd-large, .ui-kbd-large > .ui-kbd { font-size: var(--ui-text-sm); }
+
+/* A combination: <kbd class="ui-kbd-shortcut"><kbd>⌘</kbd><kbd>K</kbd></kbd> */
+.ui-kbd-shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: inherit;
+  vertical-align: 0.1em;
+}
+
+.ui-kbd-shortcut > .ui-kbd { vertical-align: baseline; }
+.ui-kbd-plus { color: var(--ui-faint); font-size: var(--ui-text-xs); }

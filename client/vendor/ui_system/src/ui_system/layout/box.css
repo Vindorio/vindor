@@ -1,0 +1,18 @@
+/* Box: even padding, optional border. */
+
+.ui-box {
+  --gap: var(--ui-space-lg);
+
+  display: block;
+  padding: var(--gap);
+}
+
+.ui-box.ui-box-packed { --gap: 0; }
+.ui-box.ui-box-tight { --gap: var(--ui-space-sm); }
+.ui-box.ui-box-relaxed { --gap: var(--ui-space-2xl); }
+.ui-box.ui-box-loose { --gap: var(--ui-space-4xl); }
+
+.ui-box.ui-box-bordered {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+}

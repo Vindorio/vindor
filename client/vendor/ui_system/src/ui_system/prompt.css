@@ -1,0 +1,30 @@
+/* Prompt: Bluesky's confirm dialog. Narrow, very round (36px: 1.8 × the xl
+   radius, so square mode still zeroes it), big title, stacked full-width
+   buttons. */
+.ui-prompt > .ui-dialog {
+  --_width: 320px;
+  --_radius: calc(var(--ui-radius-xl) * 1.8);
+}
+
+.ui-prompt > .ui-dialog[open] { gap: var(--ui-space-sm); }
+
+.ui-prompt-title {
+  font-size: var(--ui-text-3xl);
+  font-weight: var(--ui-weight-semibold);
+  line-height: var(--ui-leading-tight);
+}
+
+.ui-prompt-description {
+  font-size: var(--ui-text-md);
+  color: var(--ui-ink-2);
+  line-height: var(--ui-leading-snug);
+}
+
+.ui-dialog-title + .ui-prompt-description { margin-top: 0; }
+
+.ui-prompt-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-sm);
+  margin-top: var(--ui-space-lg);
+}

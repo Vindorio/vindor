@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: table compact striped sticky
+file: ./test/ui_system/table_test.gleam
+test_name: table_test
+---
+<div aria-label="Results" class="ui-table-scroll" role="region" tabindex="0"><table class="ui-table ui-table-compact ui-table-striped ui-table-sticky"><caption class="ui-table-caption">Eval results</caption><thead><tr><th scope="col">Model</th><th class="ui-table-numeric" scope="col">Accuracy</th></tr></thead><tbody><tr aria-current="true"><th class="ui-table-row-header" scope="row">jev-2</th><td class="ui-table-numeric">94.1%</td></tr><tr class><th class="ui-table-row-header" scope="row">jev-1</th><td class="ui-table-numeric">90.2%</td></tr></tbody></table></div>

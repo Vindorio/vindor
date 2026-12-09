@@ -1,0 +1,66 @@
+/* Toggle group: a segmented control. A 1px frame, 1px rules between the
+   toggles, and the pressed ones in the accent's soft fill and ink (magenta
+   marks the decision). Internals live in <lustre-ui-toggle-group>'s shadow root. */
+
+lustre-ui-toggle-group { display: inline-block; vertical-align: middle; }
+lustre-ui-toggle-group.ui-toggle-group-full { display: block; }
+
+.ui-toggle-group-root {
+  --_height: var(--ui-control-md);
+  display: inline-flex;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface);
+  overflow: hidden;
+}
+
+:host(.ui-toggle-group-small) .ui-toggle-group-root { --_height: var(--ui-control-sm); }
+:host(.ui-toggle-group-full) .ui-toggle-group-root { display: flex; }
+
+.ui-toggle-group-root[data-orientation="vertical"] { flex-direction: column; }
+
+.ui-toggle-group-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--_height);
+  padding: 0 var(--ui-space-md);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ui-ink-2);
+  font-size: var(--ui-text-sm);
+  font-weight: var(--ui-weight-semibold);
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
+  transition:
+    background-color var(--ui-dur-fast) var(--ui-ease),
+    color var(--ui-dur-fast) var(--ui-ease);
+}
+
+:host(.ui-toggle-group-full) .ui-toggle-group-item { flex: 1 1 0; }
+
+.ui-toggle-group-item + .ui-toggle-group-item { border-inline-start: 1px solid var(--ui-border); }
+
+.ui-toggle-group-root[data-orientation="vertical"] .ui-toggle-group-item {
+  justify-content: flex-start;
+}
+
+.ui-toggle-group-root[data-orientation="vertical"] .ui-toggle-group-item + .ui-toggle-group-item {
+  border-inline-start: 0;
+  border-top: 1px solid var(--ui-border);
+}
+
+.ui-toggle-group-item:hover { background: var(--ui-surface-2); color: var(--ui-ink); }
+
+.ui-toggle-group-item[aria-pressed="true"] {
+  background: var(--ui-accent-50);
+  color: var(--ui-accent-800);
+}
+
+.ui-toggle-group-item[aria-pressed="true"]:hover { background: var(--ui-accent-100); }
+
+/* The frame clips, so draw the ring inside the toggle. */
+.ui-toggle-group-item:focus-visible { outline-offset: calc(-1 * var(--ui-focus-width)); }

@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: avatar stack
+file: ./test/ui_system/avatar_test.gleam
+test_name: avatar_stack_test
+---
+<span aria-label="Followed by 2 people" class="ui-avatar-stack"><span aria-label="Ada" class="ui-avatar ui-avatar-small" role="img"><span aria-hidden="true" class="ui-avatar-fallback">A</span><img alt class="ui-avatar-image" decoding="async" loading="lazy" src="/a.jpg"></span><span aria-label="Grace Hopper" class="ui-avatar ui-avatar-small" role="img"><span aria-hidden="true" class="ui-avatar-fallback">GH</span></span></span>

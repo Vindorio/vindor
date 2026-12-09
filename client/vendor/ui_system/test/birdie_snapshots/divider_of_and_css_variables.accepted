@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: divider of and css variables
+file: ./test/ui_system/divider_test.gleam
+test_name: divider_lustre_ui_test
+---
+<ul><li class="ui-divider" role="separator"></li><div class="ui-divider ui-divider-labelled"><span class="ui-divider-label">or</span></div><hr class="ui-divider" style="--colour:red;;--gap:1rem;;--margin:1rem;;--size-x:2px;;--size-y:2px;"></ul>

@@ -1,0 +1,46 @@
+---
+version: 2.0.3
+title: tabs shadow view
+file: ./test/ui_system/tabs_test.gleam
+test_name: tabs_shadow_view_test
+---
+<div class="ui-tabs-root" data-orientation="horizontal">
+  <div aria-label="Feeds" class="ui-tabs-list " part="list" role="tablist">
+    <button aria-controls="panel-0" aria-selected="true" class="ui-tabs-tab" id="tab-0" part="tab" role="tab" tabindex="0" type="button">
+      <span class="ui-tabs-label" part="label">
+        <slot name="tab-following">
+          Following
+        </slot>
+      </span>
+
+    </button>
+    <button aria-controls="panel-1" aria-selected="false" class="ui-tabs-tab" id="tab-1" part="tab" role="tab" tabindex="-1" type="button">
+      <span class="ui-tabs-label" part="label">
+        <slot name="tab-discover">
+          Discover
+        </slot>
+      </span>
+      <span aria-label="unread" class="ui-tabs-dot" part="dot" role="img"></span>
+    </button>
+    <button aria-controls="panel-2" aria-selected="false" class="ui-tabs-tab" id="tab-2" part="tab" role="tab" tabindex="-1" type="button">
+      <span class="ui-tabs-label" part="label">
+        <slot name="tab-likes">
+          Likes
+        </slot>
+      </span>
+
+    </button>
+    <span aria-hidden="true" class="ui-tabs-indicator" part="indicator"></span>
+  </div>
+  <div class="ui-tabs-panels">
+    <div aria-labelledby="tab-0" class="ui-tabs-panel" id="panel-0" part="panel" role="tabpanel" tabindex="0">
+      <slot name="panel-following"></slot>
+    </div>
+    <div aria-labelledby="tab-1" class="ui-tabs-panel" hidden id="panel-1" part="panel" role="tabpanel" tabindex="0">
+      <slot name="panel-discover"></slot>
+    </div>
+    <div aria-labelledby="tab-2" class="ui-tabs-panel" hidden id="panel-2" part="panel" role="tabpanel" tabindex="0">
+      <slot name="panel-likes"></slot>
+    </div>
+  </div>
+</div>

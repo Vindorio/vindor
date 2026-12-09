@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: code_block tabs
+file: ./test/ui_system/code_block_test.gleam
+test_name: code_block_tabs_test
+---
+<div class="ui-code-block ui-code-tabs"><div aria-label="Language" class="ui-code-tabbar" role="radiogroup"><label class="ui-code-tab"><input class="ui-code-tab-input" name="install" type="radio" value="0" checked>Gleam</label><label class="ui-code-tab"><input class="ui-code-tab-input" name="install" type="radio" value="1">Shell</label></div><div class="ui-code-panel"><div class="ui-code-body"><pre class="ui-code-pre" tabindex="0"><code class="ui-code language-gleam"><span class="ui-code-line"><span class="ui-code-text">io.<span class="ui-code-fn">println</span>(<span class="ui-code-str">&quot;hi&quot;</span>)</span></span></code></pre><lustre-ui-copy-button class="ui-code-copy" text="io.println(&quot;hi&quot;)"></lustre-ui-copy-button></div></div><div class="ui-code-panel"><div class="ui-code-body"><pre class="ui-code-pre" tabindex="0"><code class="ui-code"><span class="ui-code-line"><span class="ui-code-text">gleam run</span></span></code></pre><lustre-ui-copy-button class="ui-code-copy" text="gleam run"></lustre-ui-copy-button></div></div></div>

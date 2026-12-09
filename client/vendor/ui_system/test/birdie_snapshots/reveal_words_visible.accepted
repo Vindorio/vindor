@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: reveal words visible
+file: ./test/ui_system/reveal_test.gleam
+test_name: words_view_test
+---
+<span class="ui-reveal ui-reveal-visible " part="text" style="--_duration:500ms;;--_stagger:60ms;;--_easing:linear;"><span class="ui-visually-hidden">What&#39;s  up, Bluesky?</span><span aria-hidden="true"><span class="ui-reveal-piece" style="--_i:0;">What&#39;s</span> <span class="ui-reveal-piece" style="--_i:1;">up,</span> <span class="ui-reveal-piece" style="--_i:2;">Bluesky?</span></span></span>

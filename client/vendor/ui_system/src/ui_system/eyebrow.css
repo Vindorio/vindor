@@ -1,0 +1,17 @@
+/* Eyebrow: TypeSafe's small uppercase label above a heading or a group. */
+
+.ui-eyebrow {
+  margin: 0;
+  font-size: var(--ui-text-xs);
+  font-weight: var(--ui-weight-bold);
+  line-height: var(--ui-leading-snug);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-muted);
+}
+
+/* The decision: the selected or winning group. */
+.ui-eyebrow.ui-eyebrow-accent { color: var(--ui-accent-ink); }
+
+/* Coloured by the nearest role. */
+.ui-eyebrow.ui-eyebrow-role { color: var(--ui-role-ink); }

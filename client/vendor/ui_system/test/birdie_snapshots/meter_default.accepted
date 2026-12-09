@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: meter default
+file: ./test/ui_system/meter_test.gleam
+test_name: meter_default_test
+---
+<div aria-valuemax="1" aria-valuemin="0" aria-valuenow="0.43" aria-valuetext="43%" class="ui-meter" role="meter" style="--ui-meter-value:0.43;"><span aria-hidden="true" class="ui-meter-track"><span class="ui-meter-fill"></span></span><span aria-hidden="true" class="ui-meter-value">43%</span></div>

@@ -1,0 +1,35 @@
+/* Reveal: pieces of text fade and rise into place in turn. The timing comes
+   from the element's attributes as --_duration, --_stagger and --_easing. */
+.ui-reveal {
+  --_rise: 0.4em;
+}
+
+.ui-reveal-word {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.ui-reveal-piece {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(var(--_rise));
+  /* Hide at once, so the next reveal plays from the start. */
+  transition: none;
+}
+
+.ui-reveal-visible .ui-reveal-piece {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--_duration) var(--_easing),
+    transform var(--_duration) var(--_easing);
+  transition-delay: calc(var(--_i) * var(--_stagger));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-reveal .ui-reveal-piece {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: reveal markup
+file: ./test/ui_system/reveal_test.gleam
+test_name: reveal_markup_test
+---
+<lustre-ui-reveal by="character" class="ui-reveal-host" duration="400" easing-function="back-out" once="true" stagger="20" value="Hello there"></lustre-ui-reveal>

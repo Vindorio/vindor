@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: dialog markup
+file: ./test/ui_system/dialog_test.gleam
+test_name: dialog_markup_test
+---
+<lustre-ui-dialog class="ui-dialog-host" open="true"><dialog class="ui-dialog"><div class="ui-dialog-header"><h2 class="ui-dialog-title">Edit profile</h2><button aria-label="Close" class="ui-button ui-dialog-close ui-button-ghost ui-button-icon ui-button-small ui-role-base" data-ui-dialog-close="button" type="button"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" fill="none" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-linecap="round" stroke-width="2"></path></svg></button></div><p class="ui-dialog-description">Changes show on your profile.</p><div class="ui-dialog-body">…</div><div class="ui-dialog-footer"><button class="ui-button ui-button-soft" data-ui-dialog-close="button">Cancel</button><button class="ui-button">Save</button></div></dialog></lustre-ui-dialog>

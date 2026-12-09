@@ -1,0 +1,88 @@
+/* Accordion: full-width header rows split by 1px rules, 15px semibold labels,
+   a chevron that turns, and panels that animate their height with the
+   grid-rows 0fr -> 1fr trick. Internals live in <lustre-ui-accordion>'s shadow root. */
+
+/* lustre_ui's variables, set on the element by the setter functions. */
+lustre-ui-accordion {
+  --padding-x: var(--ui-space-lg);
+  --padding-y: var(--ui-space-md);
+  --border: var(--ui-border);
+  --border-focus: var(--ui-focus);
+  --border-width: 1px;
+  --text: var(--ui-ink);
+  display: block;
+}
+
+.ui-accordion-item + .ui-accordion-item { border-top: var(--border-width) solid var(--border); }
+
+.ui-accordion-heading {
+  margin: 0;
+  font: inherit;
+}
+
+.ui-accordion-trigger {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-md);
+  min-height: var(--ui-control-lg);
+  padding: var(--padding-y) var(--padding-x);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--ui-text-md);
+  font-weight: var(--ui-weight-semibold);
+  line-height: var(--ui-leading-tight);
+  text-align: start;
+  transition: background-color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-accordion-trigger:hover { background: var(--ui-surface-2); }
+
+/* The row spans the full width, so draw the ring inside it. */
+.ui-accordion-trigger:focus-visible {
+  outline-color: var(--border-focus);
+  outline-offset: calc(-1 * var(--ui-focus-width));
+}
+
+/* exactly_one(): the open header cannot close. */
+.ui-accordion-trigger[aria-disabled="true"] { cursor: default; }
+
+.ui-accordion-chevron {
+  flex: none;
+  color: var(--ui-muted);
+  transition: transform var(--ui-dur-fade) var(--ui-ease);
+}
+
+.ui-accordion-trigger[aria-expanded="true"] .ui-accordion-chevron { transform: rotate(180deg); }
+
+.ui-accordion-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--ui-dur-overlay) var(--ui-ease-overlay),
+    visibility 0s linear var(--ui-dur-overlay);
+}
+
+.ui-accordion-panel[data-state="open"] {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows var(--ui-dur-overlay) var(--ui-ease-overlay),
+    visibility 0s;
+}
+
+.ui-accordion-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ui-accordion-content {
+  padding: 0 var(--padding-x) calc(var(--padding-y) + var(--ui-space-xs));
+  color: var(--ui-ink-2);
+  font-size: var(--ui-text-md);
+  line-height: var(--ui-leading-relaxed);
+}

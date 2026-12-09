@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: avatar variants
+file: ./test/ui_system/avatar_test.gleam
+test_name: avatar_variants_test
+---
+<div><span aria-label="Gleam Weekly" class="ui-avatar ui-avatar-square ui-avatar-small ui-role-accent" role="img"><span aria-hidden="true" class="ui-avatar-fallback">GW</span></span><span aria-label="@moderation.bsky.app" class="ui-avatar ui-avatar-square ui-avatar-huge ui-avatar-online" role="img"><span aria-hidden="true" class="ui-avatar-fallback">M</span></span><span aria-label="Bob" class="ui-avatar ui-avatar-tiny " role="img"><span aria-hidden="true" class="ui-avatar-fallback">B</span><img alt class="ui-avatar-image" decoding="async" loading="lazy" src="/b.png"></span></div>

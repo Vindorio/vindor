@@ -1,0 +1,170 @@
+/* Code block (atproto.com): radius lg (0 in square mode), surface-2 panel,
+   1px border, optional tab strip and filename eyebrow, line numbers,
+   highlighted lines, and a copy pill shown on hover or focus. */
+
+.ui-code-block {
+  position: relative;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface-2);
+  color: var(--ui-ink);
+  overflow: hidden;
+  min-width: 0;
+}
+
+/* Tab strip */
+.ui-code-tabbar {
+  display: flex;
+  align-items: stretch;
+  gap: var(--ui-space-xs);
+  height: 36px;
+  padding: 0 var(--ui-space-md);
+  border-bottom: 1px solid var(--ui-border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ui-code-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--ui-space-sm);
+  color: var(--ui-muted);
+  font-size: var(--ui-text-sm);
+  font-weight: var(--ui-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-code-tab:hover { color: var(--ui-ink); }
+
+.ui-code-tab::after {
+  content: "";
+  position: absolute;
+  left: var(--ui-space-sm);
+  right: var(--ui-space-sm);
+  bottom: -1px;
+  height: 2px;
+  background: transparent;
+  transition: background-color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-code-tab:has(:checked) { color: var(--ui-ink); }
+.ui-code-tab:has(:checked)::after { background: var(--ui-role-solid); }
+
+.ui-code-tab:has(:focus-visible) {
+  outline: var(--ui-focus-width) solid var(--ui-focus);
+  outline-offset: calc(-1 * var(--ui-focus-width));
+  border-radius: var(--ui-radius-xs);
+}
+
+/* The radio stays in the accessibility tree and keyboard order. */
+.ui-code-tab-input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* Only the checked tab's panel shows (up to 8 tabs). */
+.ui-code-tabs > .ui-code-panel { display: none; }
+.ui-code-tabs:has(> .ui-code-tabbar > .ui-code-tab:nth-child(1) > :checked) > .ui-code-panel:nth-child(2),
+.ui-code-tabs:has(> .ui-code-tabbar > .ui-code-tab:nth-child(2) > :checked) > .ui-code-panel:nth-child(3),
+.ui-code-tabs:has(> .ui-code-tabbar > .ui-code-tab:nth-child(3) > :checked) > .ui-code-panel:nth-child(4),
+.ui-code-tabs:has(> .ui-code-tabbar > .ui-code-tab:nth-child(4) > :checked) > .ui-code-panel:nth-child(5),
+.ui-code-tabs:has(> .ui-code-tabbar > .ui-code-tab:nth-child(5) > :checked) > .ui-code-panel:nth-child(6),
+.ui-code-tabs:has(> .ui-code-tabbar > .ui-code-tab:nth-child(6) > :checked) > .ui-code-panel:nth-child(7),
+.ui-code-tabs:has(> .ui-code-tabbar > .ui-code-tab:nth-child(7) > :checked) > .ui-code-panel:nth-child(8),
+.ui-code-tabs:has(> .ui-code-tabbar > .ui-code-tab:nth-child(8) > :checked) > .ui-code-panel:nth-child(9) {
+  display: block;
+}
+
+/* Filename eyebrow */
+.ui-code-head {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--ui-space-lg);
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.ui-code-filename {
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-xs);
+  font-weight: var(--ui-weight-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-muted);
+}
+
+/* Body */
+.ui-code-body { position: relative; }
+
+.ui-code-pre {
+  margin: 0;
+  padding: var(--ui-space-md) 0;
+  overflow-x: auto;
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-sm);
+  line-height: var(--ui-leading-relaxed);
+  tab-size: 2;
+}
+
+.ui-code-pre:focus-visible { outline-offset: calc(-1 * var(--ui-focus-width)); }
+
+.ui-code {
+  display: grid;
+  min-width: 100%;
+  width: max-content;
+  font: inherit;
+}
+
+.ui-code-line {
+  display: flex;
+  min-height: 1lh;
+  padding: 0 var(--ui-space-lg);
+}
+
+.ui-code-text { white-space: pre; }
+
+.ui-code-ln {
+  flex: none;
+  min-width: 2ch;
+  margin-right: var(--ui-space-lg);
+  text-align: right;
+  color: var(--ui-faint);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.ui-code-line-hl {
+  background: var(--ui-role-tint);
+  box-shadow: inset 2px 0 0 var(--ui-focus);
+}
+
+/* Copy pill: hidden until the block is hovered or the pill is focused. */
+.ui-code-copy {
+  position: absolute;
+  top: var(--ui-space-sm);
+  right: var(--ui-space-sm);
+  opacity: 0;
+  transition: opacity var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-code-body:hover .ui-code-copy,
+.ui-code-copy:focus-within { opacity: 1; }
+
+@media (hover: none) {
+  .ui-code-copy { opacity: 1; }
+}
+
+/* Gleam syntax: role inks, which flip with the theme. */
+.ui-code-kw { color: var(--ui-accent-ink); }
+.ui-code-fn { color: var(--ui-primary-600); }
+.ui-code-str { color: var(--ui-success-700); }
+.ui-code-com { color: var(--ui-muted); font-style: italic; }
+.ui-code-num { color: var(--ui-warning-800); }
+.ui-code-type { color: var(--ui-primary-800); }
+.ui-code-attr { color: var(--ui-danger-600); }

@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: copy_button copied
+file: ./test/ui_system/copy_button_test.gleam
+test_name: copy_button_click_test
+---
+<!-- lustre:fragment --><button class="ui-copy-button" data-copied="true" part="button" type="button">Copied</button><span class="ui-visually-hidden" role="status">Copied to clipboard</span><!-- /lustre:fragment -->

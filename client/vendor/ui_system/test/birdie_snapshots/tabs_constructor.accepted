@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: tabs constructor
+file: ./test/ui_system/tabs_test.gleam
+test_name: tabs_constructor_test
+---
+<lustre-ui-tabs class="ui-role-accent" default-value="discover" label="Feeds" tabs="[{&quot;value&quot;:&quot;following&quot;,&quot;label&quot;:&quot;Following&quot;,&quot;unread&quot;:false},{&quot;value&quot;:&quot;discover&quot;,&quot;label&quot;:&quot;Discover&quot;,&quot;unread&quot;:true}]"><div slot="panel-following"><p>People you follow.</p></div><div slot="panel-discover"><p>Popular now.</p></div></lustre-ui-tabs>

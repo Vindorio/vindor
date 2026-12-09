@@ -1,0 +1,76 @@
+/* Collapse: a ghost trigger and a panel whose height animates with the
+   grid-rows 0fr -> 1fr trick, so no measuring is needed. The internals live in
+   <lustre-ui-collapse>'s shadow root; this bundle is adopted there. */
+
+/* --duration is lustre_ui's variable for the height animation. */
+lustre-ui-collapse {
+  --duration: var(--ui-dur-overlay);
+  display: block;
+}
+
+.ui-collapse-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-xs);
+  min-height: var(--ui-control-sm);
+  padding: var(--ui-space-xs) var(--ui-space-sm);
+  margin-inline-start: calc(-1 * var(--ui-space-sm));
+  border: 0;
+  border-radius: var(--ui-radius-sm);
+  background: transparent;
+  color: var(--ui-ink);
+  font-size: var(--ui-text-md);
+  font-weight: var(--ui-weight-semibold);
+  line-height: var(--ui-leading-tight);
+  text-align: start;
+  transition: background-color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-collapse-trigger:hover { background: var(--ui-surface-2); }
+
+.ui-collapse-chevron {
+  flex: none;
+  color: var(--ui-muted);
+  transition: transform var(--ui-dur-fade) var(--ui-ease);
+}
+
+.ui-collapse-trigger[aria-expanded="true"] .ui-collapse-chevron { transform: rotate(180deg); }
+
+:host(.ui-collapse-no-chevron) .ui-collapse-chevron { display: none; }
+
+.ui-collapse-panel {
+  --_dur: var(--duration, var(--ui-dur-overlay));
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  /* Stay visible while closing, then hide so the content leaves the tab
+     order and the accessibility tree. */
+  transition:
+    grid-template-rows var(--_dur) var(--ui-ease-overlay),
+    visibility 0s linear var(--_dur);
+}
+
+.ui-collapse-panel[data-state="open"] {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows var(--_dur) var(--ui-ease-overlay),
+    visibility 0s;
+}
+
+.ui-collapse-clip {
+  min-height: 0;
+  overflow: hidden;
+  /* Room for focus rings of content at the edges. */
+  padding-inline: var(--ui-space-xs);
+  margin-inline: calc(-1 * var(--ui-space-xs));
+}
+
+/* Padding sits inside the clip so a closed panel is truly 0px tall. */
+.ui-collapse-content { padding-block: var(--ui-space-sm) var(--ui-space-xs); }
+
+/* The tokens shorten --ui-dur-* under reduced motion; a custom duration
+   would not, so fall back to the (shortened) state duration. */
+@media (prefers-reduced-motion: reduce) {
+  .ui-collapse-panel { --_dur: var(--ui-dur-fast); }
+}

@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: popover lustre_ui markup
+file: ./test/ui_system/popover_test.gleam
+test_name: popover_lustre_ui_markup_test
+---
+<lustre-ui-popover anchor="bottom-left" class="ui-popover" style="--gap:0.5rem;"><span class="ui-popover-trigger" slot="trigger"><button>Open</button></span><div class="ui-popover-content" role="dialog" slot="content">Hi</div></lustre-ui-popover>

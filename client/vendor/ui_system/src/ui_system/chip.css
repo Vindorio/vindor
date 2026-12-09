@@ -1,0 +1,38 @@
+/* Chip: an inverted ink label ("REQUIRED", "Classifier.Confidence"). Ink background,
+   page-coloured text, nearly square corners. */
+
+.ui-chip {
+  --_bg: var(--ui-ink);
+  --_fg: var(--ui-page);
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-xs);
+  padding: 2px 6px;
+  border-radius: var(--ui-radius-2xs);
+  background: var(--_bg);
+  color: var(--_fg);
+  font-size: var(--ui-text-xs);
+  font-weight: var(--ui-weight-bold);
+  line-height: 1.35;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* The decision: the accent's solid colour (ui-role-accent is added too). */
+.ui-chip.ui-chip-accent {
+  --_bg: var(--ui-role-solid);
+  --_fg: var(--ui-role-on-solid);
+}
+
+/* A type or model name: mono, case kept. */
+.ui-chip.ui-chip-mono {
+  font-family: var(--ui-font-mono);
+  font-weight: var(--ui-weight-medium);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.ui-chip .ui-icon { width: 1.1em; height: 1.1em; }

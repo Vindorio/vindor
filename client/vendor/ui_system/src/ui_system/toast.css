@@ -1,0 +1,115 @@
+/* Toasts: Bluesky's notices. A stack fixed 20px from the bottom-left corner,
+   newest at the bottom; each a 12px-radius card with a 1px border and a small
+   shadow (they float), tinted with the role for success, warning and danger. */
+.ui-toaster {
+  position: fixed;
+  left: var(--ui-space-xl);
+  bottom: var(--ui-space-xl);
+  z-index: 1000;
+  display: block;
+  max-width: min(500px, calc(100vw - 2 * var(--ui-space-xl)));
+  pointer-events: none;
+}
+
+.ui-toaster-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ui-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  /* The list only covers the stack, so the gaps between toasts count as
+     hovering it and don't restart the timers. */
+  pointer-events: auto;
+}
+
+.ui-toast {
+  --_bg: var(--ui-surface);
+  --_border: var(--ui-border-strong);
+  --_icon: var(--ui-ink);
+
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-space-md);
+  width: 100%;
+  padding: var(--ui-space-lg);
+  border: 1px solid var(--_border);
+  border-radius: var(--ui-radius-md);
+  background: var(--_bg);
+  color: var(--ui-ink);
+  box-shadow: var(--ui-shadow-sm);
+  font-size: var(--ui-text-md);
+  font-weight: var(--ui-weight-medium);
+  line-height: var(--ui-leading-snug);
+  pointer-events: auto;
+  animation: ui-toast-in var(--ui-dur-overlay) var(--ui-ease-overlay);
+  transition:
+    opacity var(--ui-dur-fade) var(--ui-ease),
+    transform var(--ui-dur-fade) var(--ui-ease);
+}
+
+.ui-toast.ui-toast-success,
+.ui-toast.ui-toast-warning,
+.ui-toast.ui-toast-danger {
+  --_bg: color-mix(in srgb, var(--ui-role-solid) 8%, var(--ui-surface));
+  --_border: var(--ui-role-border);
+  --_icon: var(--ui-role-ink);
+}
+
+.ui-toast[data-leaving="true"] {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+@keyframes ui-toast-in {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
+.ui-toast-icon {
+  display: inline-flex;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--_icon);
+}
+
+.ui-toast-icon svg,
+.ui-toast-dismiss svg { width: 100%; height: 100%; }
+
+.ui-toast-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ui-toast-title { margin: 0; }
+
+.ui-toast-description {
+  margin: var(--ui-space-2xs) 0 0;
+  color: var(--ui-ink-2);
+  font-size: var(--ui-text-sm);
+  font-weight: var(--ui-weight-regular);
+}
+
+.ui-toast-dismiss {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: -2px -4px -2px 0;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--ui-radius-round);
+  background: transparent;
+  color: var(--ui-muted);
+  cursor: pointer;
+  transition: background-color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-toast-dismiss:hover {
+  background: color-mix(in srgb, var(--ui-ink) 8%, transparent);
+  color: var(--ui-ink);
+}

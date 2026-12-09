@@ -23,6 +23,7 @@ import lustre/event
 import remote.{type Remote, Failed, Loaded, Loading, NotAsked}
 import route.{type StatsRoute}
 import rsvp
+import site
 import stats/doc.{
   type Card, type Document, type Figure, type Index, type Review, type Source,
   type Unit, type Value,
@@ -958,13 +959,17 @@ fn match_card(match: doc.Match, saving: String) -> Element(Msg) {
         ])
       None -> element.none()
     },
-    card.footer([class("match-actions")], case match.verdict {
-      "" -> [
-        answer("Same company", "same", True),
-        answer("Different companies", "different", False),
-      ]
-      _ -> [answer("Undo", "none", False)]
-    }),
+    // The read-only copy shows the answer but takes none.
+    case site.readonly(), match.verdict {
+      True, _ -> element.none()
+      False, "" ->
+        card.footer([class("match-actions")], [
+          answer("Same company", "same", True),
+          answer("Different companies", "different", False),
+        ])
+      False, _ ->
+        card.footer([class("match-actions")], [answer("Undo", "none", False)])
+    },
   ])
 }
 

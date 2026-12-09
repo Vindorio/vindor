@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: chip variants
+file: ./test/ui_system/chip_test.gleam
+test_name: chip_test
+---
+<div><span class="ui-chip">Required</span><span class="ui-chip ui-chip-mono">Jev.Confidence</span><strong class="ui-chip ui-chip-accent ui-role-accent">Winner</strong></div>

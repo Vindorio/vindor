@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: stat deltas
+file: ./test/ui_system/stat_test.gleam
+test_name: stat_deltas_test
+---
+<div><span class="ui-stat-delta ui-stat-down ui-stat-inverted"><span aria-hidden="true" class="ui-stat-arrow">▼</span><span class="ui-visually-hidden">down </span>−12.3%</span><span class="ui-stat-delta ui-stat-flat"><span aria-hidden="true" class="ui-stat-arrow">–</span><span class="ui-visually-hidden">unchanged </span>0.0%</span><dl class="ui-stat"><dt class="ui-stat-label">p50</dt><dd class="ui-stat-value">182 ms</dd></dl></div>

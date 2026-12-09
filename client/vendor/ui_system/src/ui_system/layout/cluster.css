@@ -1,0 +1,24 @@
+/* Cluster: a wrapping row. */
+
+.ui-cluster {
+  --gap: var(--ui-space-lg);
+
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--gap);
+}
+
+.ui-cluster.ui-cluster-from-start { justify-content: flex-start; }
+.ui-cluster.ui-cluster-from-end { justify-content: flex-end; }
+
+.ui-cluster.ui-cluster-align-start { align-items: flex-start; }
+.ui-cluster.ui-cluster-align-centre { align-items: center; }
+.ui-cluster.ui-cluster-align-end { align-items: flex-end; }
+.ui-cluster.ui-cluster-stretch { align-items: stretch; }
+
+.ui-cluster.ui-cluster-packed { --gap: 0; }
+.ui-cluster.ui-cluster-tight { --gap: var(--ui-space-sm); }
+.ui-cluster.ui-cluster-relaxed { --gap: var(--ui-space-2xl); }
+.ui-cluster.ui-cluster-loose { --gap: var(--ui-space-4xl); }

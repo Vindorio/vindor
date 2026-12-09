@@ -1,0 +1,92 @@
+/* Breadcrumb: a row of items. Explicit separators are presentation-only list
+   items; where two items sit next to each other with no separator between
+   them, the second draws one itself (a ::before, hidden from screen readers).
+   The automatic chevron is Radix's chevron-right used as a mask, so it takes
+   the text colour. */
+
+.ui-breadcrumb {
+  --_gap: var(--ui-space-sm);
+  --_chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 15'%3E%3Cpath d='M6.15879 11.8651C6.36026 12.0536 6.67706 12.043 6.86582 11.8416L10.6158 7.84162C10.7957 7.64939 10.7957 7.35026 10.6158 7.15803L6.86582 3.15803L6.78868 3.09162C6.59895 2.95743 6.33504 2.96965 6.15879 3.13459C5.98254 3.29983 5.95206 3.56345 6.07383 3.76155L6.13535 3.84162L9.56407 7.49983L6.13535 11.158C5.94681 11.3595 5.95745 11.6763 6.15879 11.8651Z'/%3E%3C/svg%3E");
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-xs) var(--_gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--ui-text-sm);
+  line-height: var(--ui-leading-snug);
+  color: var(--ui-muted);
+}
+
+.ui-breadcrumb-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--_gap);
+  min-width: 0;
+}
+
+/* Links: our own, and plain <a> elements put in an item. */
+.ui-breadcrumb-item > a {
+  color: var(--ui-muted);
+  text-decoration: none;
+  border-radius: var(--ui-radius-2xs);
+  transition: color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-breadcrumb-item > a:hover { color: var(--ui-ink); text-decoration: underline; text-underline-offset: 2px; }
+
+.ui-breadcrumb-current { color: var(--ui-ink); font-weight: var(--ui-weight-medium); }
+
+.ui-breadcrumb-ellipsis {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-xs);
+  background: transparent;
+  color: var(--ui-muted);
+  cursor: pointer;
+  transition: background-color var(--ui-dur-fast) var(--ui-ease), color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-breadcrumb-ellipsis:hover { background: var(--ui-surface-3); color: var(--ui-ink); }
+
+/* Explicit separators */
+.ui-breadcrumb-separator {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ui-faint);
+  user-select: none;
+  pointer-events: none;
+}
+
+.ui-breadcrumb-separator > svg { width: 13px; height: 13px; }
+
+/* Automatic separators */
+.ui-breadcrumb-item + .ui-breadcrumb-item::before {
+  content: "" / "";
+  display: block;
+  flex: none;
+  width: 13px;
+  height: 13px;
+  background: var(--ui-faint);
+  -webkit-mask: var(--_chevron) center / contain no-repeat;
+  mask: var(--_chevron) center / contain no-repeat;
+}
+
+.ui-breadcrumb.ui-breadcrumb-slash > .ui-breadcrumb-item + .ui-breadcrumb-item::before,
+.ui-breadcrumb.ui-breadcrumb-dot > .ui-breadcrumb-item + .ui-breadcrumb-item::before {
+  width: auto;
+  height: auto;
+  background: none;
+  color: var(--ui-faint);
+  -webkit-mask: none;
+  mask: none;
+}
+
+.ui-breadcrumb.ui-breadcrumb-slash > .ui-breadcrumb-item + .ui-breadcrumb-item::before { content: "/" / ""; }
+.ui-breadcrumb.ui-breadcrumb-dot > .ui-breadcrumb-item + .ui-breadcrumb-item::before { content: "·" / ""; font-weight: var(--ui-weight-bold); }

@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: textarea variants
+file: ./test/ui_system/input_test.gleam
+test_name: textarea_test
+---
+<div><textarea class="ui-textarea" rows="4">Hello</textarea><textarea aria-invalid="true" class="ui-textarea ui-textarea-auto ui-input-small" style="--ui-textarea-min-rows:2;;--ui-textarea-max-rows:8;"></textarea></div>

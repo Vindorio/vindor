@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: checkbox css variables
+file: ./test/ui_system/checkbox_test.gleam
+test_name: checkbox_css_variables_test
+---
+<input class="ui-checkbox" style="--background:white;;--background-hover:gray;;--border:black;;--border-hover:blue;;--border-width:2px;;--size:1rem;;--padding:2px;;--check-color:white;" type="checkbox">

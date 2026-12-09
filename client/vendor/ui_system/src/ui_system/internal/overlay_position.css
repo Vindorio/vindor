@@ -1,0 +1,48 @@
+/* Shared by every floating panel (popover, tooltip, combobox listbox, menu).
+   overlay_position sets left/top, data-side and data-placement; the panel is
+   shown in the top layer with the Popover API, or as a fixed element with a
+   high z-index where the browser lacks it. Panels only get a display while
+   open, so the UA's popover hiding still works. */
+
+.ui-overlay {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  transform-origin: var(--_origin-x, center) var(--_origin-y, top);
+}
+
+/* Undo the UA popover look at zero specificity, so each panel's own skin
+   wins whatever the bundle order. */
+:where(.ui-overlay) {
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  color: inherit;
+  background: transparent;
+}
+
+.ui-overlay[data-state="closed"] { display: none; }
+.ui-overlay[data-ui-fallback] { z-index: 1000; }
+
+.ui-overlay[data-state="open"] {
+  animation: ui-overlay-in var(--ui-dur-overlay) var(--ui-ease-overlay);
+}
+
+/* Grow out of the trigger: the origin is the edge facing it. */
+.ui-overlay[data-side="top"] { --_origin-y: bottom; }
+.ui-overlay[data-side="bottom"] { --_origin-y: top; }
+.ui-overlay[data-side="left"] { --_origin-x: right; --_origin-y: center; }
+.ui-overlay[data-side="right"] { --_origin-x: left; --_origin-y: center; }
+.ui-overlay[data-placement="top-start"],
+.ui-overlay[data-placement="bottom-start"] { --_origin-x: left; }
+.ui-overlay[data-placement="top-end"],
+.ui-overlay[data-placement="bottom-end"] { --_origin-x: right; }
+.ui-overlay[data-placement="left-start"],
+.ui-overlay[data-placement="right-start"] { --_origin-y: top; }
+.ui-overlay[data-placement="left-end"],
+.ui-overlay[data-placement="right-end"] { --_origin-y: bottom; }
+
+/* Bluesky's zoom-fade-in. */
+@keyframes ui-overlay-in {
+  from { opacity: 0; transform: scale(0.95); }
+}

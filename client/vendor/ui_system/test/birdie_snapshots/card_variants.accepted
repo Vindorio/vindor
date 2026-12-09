@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: card variants
+file: ./test/ui_system/card_test.gleam
+test_name: card_variants_test
+---
+<div><div class="ui-card ui-card-soft ui-card-round">Soft</div><div class="ui-card ui-card-raised ui-card-square">Raised</div><article class="ui-card"><div class="ui-card-header"><h2 class="ui-card-title">Post</h2></div></article></div>

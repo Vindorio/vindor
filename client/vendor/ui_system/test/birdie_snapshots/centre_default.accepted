@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: centre default
+file: ./test/ui_system/layout/centre_test.gleam
+test_name: centre_default_test
+---
+<div class="ui-centre"><p>Readable column</p></div>

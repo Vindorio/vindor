@@ -1,0 +1,21 @@
+/* Stack: a column with an even gap. */
+
+.ui-stack {
+  --gap: var(--ui-space-lg);
+
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: var(--gap);
+}
+
+.ui-stack.ui-stack-packed { --gap: 0; }
+.ui-stack.ui-stack-tight { --gap: var(--ui-space-sm); }
+.ui-stack.ui-stack-relaxed { --gap: var(--ui-space-2xl); }
+.ui-stack.ui-stack-loose { --gap: var(--ui-space-4xl); }
+
+.ui-stack.ui-stack-align-start { align-items: flex-start; }
+.ui-stack.ui-stack-align-centre { align-items: center; }
+.ui-stack.ui-stack-align-end { align-items: flex-end; }
+.ui-stack.ui-stack-stretch { align-items: stretch; }

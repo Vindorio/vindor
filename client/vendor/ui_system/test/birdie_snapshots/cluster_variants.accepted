@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: cluster variants
+file: ./test/ui_system/layout/cluster_test.gleam
+test_name: cluster_variants_test
+---
+<div><div class="ui-cluster ui-cluster-from-start ui-cluster-align-start"><span>gleam</span><span>lustre</span></div><div class="ui-cluster ui-cluster-from-end ui-cluster-align-centre"><span>gleam</span><span>lustre</span></div><div class="ui-cluster ui-cluster-align-end ui-cluster-packed"><span>gleam</span><span>lustre</span></div><div class="ui-cluster ui-cluster-stretch ui-cluster-tight"><span>gleam</span><span>lustre</span></div><div class="ui-cluster ui-cluster-relaxed"><span>gleam</span><span>lustre</span></div><div class="ui-cluster ui-cluster-loose"><span>gleam</span><span>lustre</span></div><ul class="ui-cluster" style="--gap:1ch;"><li></li></ul></div>

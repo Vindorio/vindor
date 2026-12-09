@@ -34,7 +34,8 @@ pub const slow_ms = 300
 pub const fake_modes = ["healthy", "slow", "flaky", "failing"]
 
 pub const names = [
-  "database", "model", "vectors", "jev", "notices", "alert", "fake feature",
+  "database", "model", "vectors", "jev", "notices", "refresh", "alert",
+  "fake feature",
 ]
 
 /// The ingest and the alert run once a day; this long without one is a miss.
@@ -48,6 +49,7 @@ pub fn run(conn: Connection, model: Model, jev_live: Bool) -> List(Check) {
     timed("vectors", fn() { vector_table(conn) }),
     timed("jev", fn() { jev(conn, jev_live) }),
     timed("notices", fn() { notices(conn, timestamp.system_time()) }),
+    timed("refresh", fn() { refresh(conn, timestamp.system_time()) }),
     timed("alert", fn() { alert(conn, timestamp.system_time()) }),
     timed("fake feature", fn() { fake_feature(conn) }),
   ]
@@ -225,6 +227,19 @@ fn notices(conn: Connection, now: Timestamp) -> #(String, String) {
     db.setting(conn, "ingest_last_summary", ""),
     "no ingest yet; run `make pull ingest`",
     "notices refreshed",
+  )
+}
+
+/// Did the server's own daily refresh (`vgj/refresh`) run, and did every
+/// step of it work? Off where the server doesn't refresh by itself.
+fn refresh(conn: Connection, now: Timestamp) -> #(String, String) {
+  daily(
+    now,
+    db.setting(conn, "refresh_last_run", ""),
+    db.setting(conn, "refresh_last_ok", "1") == "1",
+    db.setting(conn, "refresh_last_summary", ""),
+    "no daily refresh in this server; `make daily` does it by hand",
+    "pull, ingest and stats ran",
   )
 }
 

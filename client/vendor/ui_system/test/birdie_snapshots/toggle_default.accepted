@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: toggle default
+file: ./test/ui_system/toggle_test.gleam
+test_name: toggle_default_test
+---
+<button aria-pressed="false" class="ui-toggle" type="button">Bold</button>
