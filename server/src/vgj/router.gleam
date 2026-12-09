@@ -74,8 +74,10 @@ pub fn handle(req: Request, ctx: Context) -> Response {
   use <- wisp.serve_static(req, under: "/", from: ctx.static)
   case wisp.path_segments(req) {
     ["unsubscribe", token] -> unsubscribe_link(req, token, ctx)
-    ["api", ..] if ctx.readonly && req.method != http.Get ->
+    ["api", ..] if ctx.readonly && req.method != http.Get -> {
+      drain(req)
       error(403, "read-only: this copy of Vindor takes no changes")
+    }
     ["health"] -> health_now(ctx)
     ["alert", "preview"] -> alert_preview(ctx)
     ["api", "stats", ..rest] -> stats_api.handle(req, rest)
@@ -87,12 +89,21 @@ pub fn handle(req: Request, ctx: Context) -> Response {
 fn unsubscribe_link(req: Request, token: String, ctx: Context) -> Response {
   case req.method {
     http.Get | http.Post -> {
+      drain(req)
       let #(status, page) =
         unsubscribe.page(unsubscribe.unsubscribe(ctx.outreach, token))
       wisp.html_response(page, status)
     }
     _ -> wisp.method_not_allowed([http.Get, http.Post])
   }
+}
+
+/// Read and drop a body the handler does not use. Left unread, it stays on
+/// a kept-alive connection and the proxy in front (Railway's) sees the next
+/// request on it fail: a 502.
+fn drain(req: Request) -> Nil {
+  let _ = wisp.read_body_bits(req)
+  Nil
 }
 
 fn api(req: Request, path: List(String), ctx: Context) -> Response {
