@@ -214,9 +214,15 @@ pub fn apply_on(
   }
   let unlisted = list.filter(open, fn(row) { !set.contains(listed, row.0) })
   let #(expired, missing) = list.partition(unlisted, fn(row) { past(row.1.2) })
+  // Seed rows no file has listed (no hash yet) are the sample the app
+  // starts with, not yesterday's download: they close without counting
+  // towards the guard. On an empty volume the first ingest is all this.
+  let #(sample, missing) = list.partition(missing, fn(row) { row.1.0 == "" })
+  let ingested = list.count(open, fn(row) { row.1.0 != "" })
   list.each(expired, fn(row) { db.set_active(conn, row.0, False) })
+  list.each(sample, fn(row) { db.set_active(conn, row.0, False) })
   // More than a fifth gone at once is a bad file, not real withdrawals.
-  let guarded = list.length(missing) * 5 > list.length(open)
+  let guarded = list.length(missing) * 5 > ingested
   case guarded {
     True -> Nil
     False -> list.each(missing, fn(row) { db.set_active(conn, row.0, False) })
@@ -226,7 +232,8 @@ pub fn apply_on(
     added:,
     changed:,
     expired: list.length(expired),
-    withdrawn: case guarded {
+    withdrawn: list.length(sample)
+      + case guarded {
       True -> 0
       False -> list.length(missing)
     },

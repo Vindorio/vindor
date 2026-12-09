@@ -35,6 +35,7 @@ import vgj/stats/suggest
 import vgj/stats/supply
 import vgj/stats/txdot
 import vgj/vectors
+import wisp
 
 pub fn main() -> Nil {
   gleeunit.main()
@@ -399,6 +400,29 @@ pub fn ingest_closes_nothing_when_too_many_go_missing_test() {
   assert report.guarded
   assert report.withdrawn == 0
   assert open_ids(conn) == ["a", "b", "c", "d", "e"]
+}
+
+/// On an empty volume the only open rows are the seed sample. The first
+/// real file lists few of them; that is not a bad download.
+pub fn first_ingest_closes_the_seed_sample_test() {
+  use conn <- memory
+  let assert Ok(priv) = wisp.priv_directory("server")
+  let assert Ok(#(seeded, _)) = db.seed(conn, priv)
+  let assert [kept, ..] = open_ids(conn)
+  let report =
+    ingest.apply(
+      conn,
+      [
+        notice(kept, "2026-12-20", "a seed notice, still open"),
+        notice("new-1", "2026-12-20", "one"),
+        notice("new-2", "2026-12-20", "two"),
+      ],
+      "2026-12-01T06:00:00Z",
+    )
+  assert !report.guarded
+  assert report.added == 2
+  assert report.withdrawn == seeded - 1
+  assert open_ids(conn) == [kept, "new-1", "new-2"] |> list.sort(string.compare)
 }
 
 pub fn blob_scan_agrees_with_the_list_scan_test() {
