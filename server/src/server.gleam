@@ -113,6 +113,7 @@ pub fn main() -> Nil {
   case config.daily_refresh(envoy.get) {
     True -> {
       let now = config.refresh_on_boot(envoy.get) || refresh.first_boot(conn)
+      let scripts = envoy.get("VGJ_SCRIPTS") |> result.unwrap("../scripts")
       io.println(case now {
         True -> "refresh: daily at 06:15 New York time; first run now"
         False -> "refresh: daily at 06:15 New York time"
@@ -121,9 +122,7 @@ pub fn main() -> Nil {
         refresh.Deps(
           db_path:,
           model:,
-          pull_script: envoy.get("VGJ_SCRIPTS")
-          |> result.unwrap("../scripts")
-            <> "/pull-notices.sh",
+          pull_script: scripts <> "/pull-notices.sh",
           notices: ingest.notices_path(),
         ),
         now,

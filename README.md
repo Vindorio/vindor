@@ -19,8 +19,9 @@ watch the first three:
 
 The server is Gleam on Erlang (wisp, mist, SQLite). The page is a
 [Lustre](https://hexdocs.pm/lustre/) app compiled to JavaScript, built from ui_system, the
-Gleam + Lustre component library at `/home/gudetimes/github/_gleam/ui_system` (a path
-dependency in `client/gleam.toml`): square corners, light or dark following the system.
+Gleam + Lustre component library at `/home/gudetimes/github/_gleam/ui_system`, copied into
+`client/vendor/ui_system` (a path dependency in `client/gleam.toml`, so the repo builds on its
+own): square corners, light or dark following the system.
 
 ## Run it
 
@@ -38,6 +39,7 @@ make        # http://127.0.0.1:3000
 | `make test` | Server tests and client tests |
 | `make client` | Rebuild the page into `server/priv/static` |
 | `make ui-css` | Copy ui_system's stylesheet to `server/priv/assets/ui_system.css` (committed); run it after updating ui_system |
+| `make vendor-ui` | Copy ui_system's source to `client/vendor/ui_system` (committed); run it after updating ui_system |
 | `make key` | Save the Jev key on the clipboard to `.env`, after checking it works |
 | `make eval` | Score the rules, and Jev, against the golden set |
 | `make data` | Rebuild the contract list from SAM.gov's public file, then reset |
@@ -61,7 +63,8 @@ make        # http://127.0.0.1:3000
 `make run` and `make eval` read `.env`. An exported `TYPESAFE_API_KEY` works too, and so does
 a hand-written `.env` that spells the name in lower case.
 
-Settings: `VGJ_PORT` (3000), `VGJ_DB` (`vindor-gleam-jev.db` in `server/`). `VGJ_JEV_ENDPOINT` sends Jev's
+Settings: `VGJ_PORT` (3000), `VGJ_DB` (`vindor-gleam-jev.db` in `server/`). For hosting, see
+[The public site](#the-public-site). `VGJ_JEV_ENDPOINT` sends Jev's
 questions to another server that speaks the same API, such as a local
 [uzu](https://github.com/trymirai/uzu) model; its answers are cached apart from Jev's.
 
@@ -408,6 +411,25 @@ read at the source) is listed on `/stats/review` with how it ended up:
 - `server/priv/seed/partners.jsonl`: 12 made-up businesses from vindor-atproto's seed data.
   The first one, Ridgeline IT Solutions, is your profile until you edit it.
 
+## The public site
+
+vindor.io runs this app on Railway from the `Dockerfile`, read-only. The image sets most of
+it; the service adds a volume at `/data` and the outreach database.
+
+| Setting | What it does |
+|---|---|
+| `PORT` | Set by the host. With it the server listens on `0.0.0.0` (`VGJ_HOST` overrides) |
+| `VGJ_READONLY=1` | Every `/api` request other than GET answers 403, the page hides every button that writes or asks Jev, and Jev is never asked, whatever key is set |
+| `VGJ_DAILY_REFRESH=1` | At 06:15 New York time the server runs `scripts/pull-notices.sh`, the ingest and the Stats pull, each in its own process. A failure shows on the `refresh` health check and in the feed; it never stops the server. On an empty volume the first run starts at boot. `VGJ_REFRESH_ON_BOOT=1` runs it at every boot |
+| `VGJ_OUTREACH_DATABASE_URL` | The outreach sender's Postgres. `/unsubscribe/<token>` (GET, or POST for one-click) looks the token up as the old portal did and adds the address to `email_suppressions`. Without it the page says to try again later |
+| `VGJ_DB`, `VGJ_STATS_DB`, `VGJ_NOTICES`, `VGJ_SCRIPTS` | Where the data and scripts are; the image points them at `/data` and `/app/scripts` |
+| `VGJ_PUBLIC_URL` | Where the app lives, for links in email |
+
+```sh
+docker build -t vindor-site .
+docker run -p 8080:8080 -e PORT=8080 -e VGJ_READONLY=1 -v vindor-data:/data vindor-site
+```
+
 ## What leaves this computer
 
 Calls to `api.typesafe.ai`: your profile, one notice and four partner profiles per call.
@@ -417,7 +439,7 @@ only when `RESEND_API_KEY` and `VGJ_ALERT_TO` are both set, the alert email to
 `api.resend.com`. `make pull` downloads from `sam.gov` and sends nothing. `make stats-data`
 downloads from `data.texas.gov`, `api.usaspending.gov` and `files.usaspending.gov` and sends only the queries. The Stats pages themselves make no
 outside calls, and the fonts are served from this computer. The server listens on 127.0.0.1
-only.
+only, unless the host sets `PORT` (see [The public site](#the-public-site)).
 
 ## Layout
 
@@ -434,6 +456,9 @@ server/src/vgj/mailer.gleam    one email through Resend, or a file on a dry run
 server/src/vgj/clock.gleam     now in UTC, today's date here, days to a deadline
 server/src/vgj/db.gleam        SQLite: schema, seed, reads, Jev cache, events, health results
 server/src/vgj/router.gleam    /api/status, /api/profile, /api/matches, /api/search, /api/monitor, /health
+server/src/vgj/config.gleam    port, interface, read-only and refresh settings from the environment
+server/src/vgj/refresh.gleam   the daily refresh inside the server, and its 06:15 New York schedule
+server/src/vgj/unsubscribe.gleam /unsubscribe/<token>: the old portal's email links, into email_suppressions
 server/src/vgj/monitor.gleam   the Monitor tab's numbers, from the event log
 server/src/vgj/health.gleam    the health checks, their loop, and the fake feature
 server/src/vgj/eval.gleam      make eval: rules and Jev against the golden set
@@ -456,6 +481,8 @@ scripts/refresh-contracts.py   make data (a sample), and --all for make pull
 scripts/pull-notices.sh        make pull
 docs/prd/daily-alert.md        the plan for the alert: four milestones
 docs/prd/stats.md              the plan for Stats: six pages, the sources, what is deferred
+Dockerfile                     the public site's image: build stage, then slim Erlang
+client/vendor/ui_system/       a copy of ui_system (make vendor-ui)
 ```
 
 ## Not done

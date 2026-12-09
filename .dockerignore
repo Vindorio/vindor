@@ -1,0 +1,14 @@
+.git
+.env
+.claude
+**/build
+**/node_modules
+**/.lustre
+*.db
+*.db-shm
+*.db-wal
+data
+server/priv/static
+server/priv/model
+Dockerfile
+.dockerignore
