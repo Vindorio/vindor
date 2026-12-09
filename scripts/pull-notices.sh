@@ -26,3 +26,9 @@ rm -f "$tmp"
 echo "downloaded $size bytes"
 
 python3 scripts/refresh-contracts.py --all data/opportunities.utf8.csv
+
+# On the hosted site the 200 MB file is not needed once the notices are out,
+# and while it sits on the volume its pages count against the memory limit.
+if [ -n "${VGJ_DROP_CSV:-}" ]; then
+  rm -f data/opportunities.utf8.csv
+fi

@@ -238,7 +238,7 @@ fn refresh(conn: Connection, now: Timestamp) -> #(String, String) {
     db.setting(conn, "refresh_last_run", ""),
     db.setting(conn, "refresh_last_ok", "1") == "1",
     db.setting(conn, "refresh_last_summary", ""),
-    "no daily refresh in this server; `make daily` does it by hand",
+    "no refresh has finished here yet; VGJ_DAILY_REFRESH=1 runs one daily, `make daily` by hand",
     "pull, ingest and stats ran",
   )
 }

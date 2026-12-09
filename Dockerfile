@@ -61,6 +61,7 @@ ENV VGJ_HOST=0.0.0.0 \
     VGJ_SCRIPTS=/app/scripts \
     VGJ_NOTICES=/app/data/notices.jsonl \
     VGJ_DAILY_REFRESH=1 \
+    VGJ_DROP_CSV=1 \
     TZ=America/New_York
 
 EXPOSE 8080
