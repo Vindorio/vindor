@@ -1,0 +1,102 @@
+/* Probability list and the yes/no/unknown (noul) stacked bar. Neutral bars;
+   the most likely option is the accent. */
+
+.ui-probability {
+  display: grid;
+  grid-template-columns: minmax(4rem, max-content) minmax(6rem, 1fr) 4ch;
+  gap: var(--ui-space-sm) var(--ui-space-md);
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--ui-text-sm);
+}
+
+.ui-probability-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.ui-probability-label { color: var(--ui-ink-2); overflow-wrap: anywhere; }
+
+.ui-probability-track {
+  height: 4px;
+  border-radius: var(--ui-radius-full);
+  background: var(--ui-border);
+  overflow: hidden;
+}
+
+.ui-probability-fill {
+  display: block;
+  height: 100%;
+  width: calc(var(--_p) * 100%);
+  border-radius: inherit;
+  background: var(--ui-faint);
+  transition: width var(--ui-dur-fade) var(--ui-ease);
+}
+
+.ui-probability-pct {
+  text-align: right;
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-muted);
+}
+
+.ui-probability-winner .ui-probability-label { color: var(--ui-ink); font-weight: var(--ui-weight-semibold); }
+.ui-probability-winner .ui-probability-fill { background: var(--ui-accent); }
+.ui-probability-winner .ui-probability-pct { color: var(--ui-accent-ink); font-weight: var(--ui-weight-semibold); }
+
+/* NOUL: yes / no / unknown */
+.ui-noul { display: grid; gap: var(--ui-space-sm); min-width: 12rem; }
+
+.ui-noul-bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  border-radius: var(--ui-radius-2xs);
+  overflow: hidden;
+}
+
+.ui-noul-part {
+  flex: var(--_p) 1 0;
+  min-width: 0;
+  background: var(--_swatch);
+  transition: flex-grow var(--ui-dur-fade) var(--ui-ease);
+}
+
+.ui-noul-yes { --_swatch: var(--ui-ink-2); }
+.ui-noul-no { --_swatch: var(--ui-faint); }
+.ui-noul-unknown { --_swatch: var(--ui-border-strong); }
+.ui-noul .ui-probability-winner { --_swatch: var(--ui-accent); }
+
+.ui-noul-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2xs) var(--ui-space-lg);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--ui-text-sm);
+}
+
+.ui-noul-key { display: inline-flex; align-items: center; gap: var(--ui-space-xs); color: var(--ui-ink-2); }
+
+.ui-noul-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--ui-radius-2xs);
+  background: var(--_swatch);
+}
+
+.ui-noul-pct {
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-muted);
+}
+
+.ui-noul-key.ui-probability-winner { color: var(--ui-ink); font-weight: var(--ui-weight-semibold); }
+.ui-noul-key.ui-probability-winner .ui-noul-pct { color: var(--ui-accent-ink); }

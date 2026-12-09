@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: accordion css variables
+file: ./test/ui_system/accordion_test.gleam
+test_name: accordion_css_variables_test
+---
+<lustre-ui-accordion items="[{&quot;value&quot;:&quot;a&quot;,&quot;label&quot;:&quot;A&quot;}]" style="--padding-x:1rem;--padding-y:4px;;--border:red;;--border-focus:blue;;--border-width:2px;;--text:green;"><div slot="panel-a">a</div></lustre-ui-accordion>

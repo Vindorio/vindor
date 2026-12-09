@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: radio group labelled by
+file: ./test/ui_system/checkbox_test.gleam
+test_name: radio_group_unnamed_test
+---
+<div aria-labelledby="heading" class="ui-radio-group " role="radiogroup"></div>

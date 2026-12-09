@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: eyebrow variants
+file: ./test/ui_system/eyebrow_test.gleam
+test_name: eyebrow_test
+---
+<div><p class="ui-eyebrow">Decision model</p><h3 class="ui-eyebrow ui-eyebrow-accent">Winner</h3><p class="ui-eyebrow ui-eyebrow-role ui-role-danger">Errors</p></div>

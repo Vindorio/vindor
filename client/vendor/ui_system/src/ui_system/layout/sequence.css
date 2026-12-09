@@ -1,0 +1,45 @@
+/* Sequence (Every Layout's Switcher). Each child's flex-basis is hugely
+   negative while the container is wider than --break, so they share the
+   row, and hugely positive once it is narrower, so each takes a full line. */
+
+.ui-sequence {
+  --gap: var(--ui-space-lg);
+  --break: 30rem;
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+}
+
+.ui-sequence > * {
+  flex-grow: 1;
+  flex-basis: calc((var(--break) - 100%) * 999);
+  min-inline-size: 0;
+}
+
+.ui-sequence.ui-sequence-packed { --gap: 0; }
+.ui-sequence.ui-sequence-tight { --gap: var(--ui-space-sm); }
+.ui-sequence.ui-sequence-relaxed { --gap: var(--ui-space-2xl); }
+.ui-sequence.ui-sequence-loose { --gap: var(--ui-space-4xl); }
+
+/* split(n): n or more children means one per line (a quantity query). */
+.ui-sequence[data-split-at="3"] > :nth-last-child(n+3),
+.ui-sequence[data-split-at="3"] > :nth-last-child(n+3) ~ * { flex-basis: 100%; }
+.ui-sequence[data-split-at="4"] > :nth-last-child(n+4),
+.ui-sequence[data-split-at="4"] > :nth-last-child(n+4) ~ * { flex-basis: 100%; }
+.ui-sequence[data-split-at="5"] > :nth-last-child(n+5),
+.ui-sequence[data-split-at="5"] > :nth-last-child(n+5) ~ * { flex-basis: 100%; }
+.ui-sequence[data-split-at="6"] > :nth-last-child(n+6),
+.ui-sequence[data-split-at="6"] > :nth-last-child(n+6) ~ * { flex-basis: 100%; }
+.ui-sequence[data-split-at="7"] > :nth-last-child(n+7),
+.ui-sequence[data-split-at="7"] > :nth-last-child(n+7) ~ * { flex-basis: 100%; }
+.ui-sequence[data-split-at="8"] > :nth-last-child(n+8),
+.ui-sequence[data-split-at="8"] > :nth-last-child(n+8) ~ * { flex-basis: 100%; }
+.ui-sequence[data-split-at="9"] > :nth-last-child(n+9),
+.ui-sequence[data-split-at="9"] > :nth-last-child(n+9) ~ * { flex-basis: 100%; }
+.ui-sequence[data-split-at="10"] > :nth-last-child(n+10),
+.ui-sequence[data-split-at="10"] > :nth-last-child(n+10) ~ * { flex-basis: 100%; }
+.ui-sequence[data-split-at="11"] > :nth-last-child(n+11),
+.ui-sequence[data-split-at="11"] > :nth-last-child(n+11) ~ * { flex-basis: 100%; }
+.ui-sequence[data-split-at="12"] > :nth-last-child(n+12),
+.ui-sequence[data-split-at="12"] > :nth-last-child(n+12) ~ * { flex-basis: 100%; }

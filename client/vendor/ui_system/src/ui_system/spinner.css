@@ -1,0 +1,84 @@
+/* Spinner: Bluesky's loader, an open ring turning once every 500ms.
+   Progress: a thin track in the role's tint with a solid fill. */
+.ui-spinner {
+  --_size: 20px;
+
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: var(--_size);
+  height: var(--_size);
+  color: var(--ui-role-solid);
+  vertical-align: middle;
+}
+
+.ui-spinner svg {
+  width: 100%;
+  height: 100%;
+  animation: ui-spinner-turn 500ms linear infinite;
+}
+
+.ui-spinner.ui-spinner-tiny { --_size: 12px; }
+.ui-spinner.ui-spinner-small { --_size: 16px; }
+.ui-spinner.ui-spinner-medium { --_size: 20px; }
+.ui-spinner.ui-spinner-large { --_size: 28px; }
+.ui-spinner.ui-spinner-xlarge { --_size: 40px; }
+.ui-spinner.ui-spinner-inherit { color: inherit; }
+
+@keyframes ui-spinner-turn { to { transform: rotate(360deg); } }
+
+/* A loader still has to show that something is happening: turn slowly. */
+@media (prefers-reduced-motion: reduce) {
+  .ui-spinner svg { animation-duration: 1.5s; }
+}
+
+.ui-progress {
+  --_height: 4px;
+
+  position: relative;
+  width: 100%;
+  height: var(--_height);
+  overflow: hidden;
+  border-radius: var(--ui-radius-full);
+  background: var(--ui-role-tint);
+}
+
+.ui-progress.ui-progress-thin { --_height: 2px; }
+.ui-progress.ui-progress-thick { --_height: 8px; }
+
+.ui-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ui-role-solid);
+  transform: scaleX(var(--_value, 0));
+  transform-origin: left;
+  transition: transform var(--ui-dur-overlay) var(--ui-ease);
+}
+
+.ui-progress-fill:dir(rtl) { transform-origin: right; }
+
+.ui-progress-indeterminate .ui-progress-fill {
+  width: 45%;
+  transform: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--ui-role-solid) 35%,
+    var(--ui-role-solid) 65%,
+    transparent
+  );
+  animation: ui-progress-sweep 1.4s var(--ui-ease-overlay) infinite;
+}
+
+@keyframes ui-progress-sweep {
+  from { translate: -100% 0; }
+  to { translate: 225% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-progress-indeterminate .ui-progress-fill {
+    width: 100%;
+    animation: none;
+    background: var(--ui-role-tint-strong);
+  }
+}

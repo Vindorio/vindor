@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: accordion constructor
+file: ./test/ui_system/accordion_test.gleam
+test_name: accordion_constructor_test
+---
+<lustre-ui-accordion default-value="[&quot;b&quot;]" items="[{&quot;value&quot;:&quot;a&quot;,&quot;label&quot;:&quot;Shipping&quot;},{&quot;value&quot;:&quot;b&quot;,&quot;label&quot;:&quot;Returns&quot;}]" level="2" mode="multi"><div slot="panel-a"><p>Two days.</p></div><div slot="panel-b"><p>Thirty days.</p></div></lustre-ui-accordion>

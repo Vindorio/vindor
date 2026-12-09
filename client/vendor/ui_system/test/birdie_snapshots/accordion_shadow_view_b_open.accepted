@@ -1,0 +1,65 @@
+---
+version: 2.0.3
+title: accordion shadow view b open
+file: ./test/ui_system/accordion_test.gleam
+test_name: accordion_shadow_view_test
+---
+<div class="ui-accordion-root">
+  <div class="ui-accordion-item" data-state="closed" part="item">
+    <h3 class="ui-accordion-heading">
+      <button aria-controls="panel-0" aria-expanded="false" class="ui-accordion-trigger " id="header-0" part="trigger" type="button">
+        <span class="ui-accordion-label">
+          Alpha
+        </span>
+        <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="ui-accordion-chevron" fill="none" focusable="false" height="15" part="chevron" viewBox="0 0 15 15" width="15">
+          <path clip-rule="evenodd" d="M3.135 6.158a.5.5 0 0 1 .707-.023L7.5 9.565l3.658-3.43a.5.5 0 0 1 .684.73l-4 3.75a.5.5 0 0 1-.684 0l-4-3.75a.5.5 0 0 1-.023-.707Z" fill="currentColor" fill-rule="evenodd"></path>
+        </svg>
+      </button>
+    </h3>
+    <div aria-labelledby="header-0" class="ui-accordion-panel" data-state="closed" id="panel-0" part="panel" role="region">
+      <div class="ui-accordion-clip">
+        <div class="ui-accordion-content" part="content">
+          <slot name="panel-a"></slot>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="ui-accordion-item" data-state="open" part="item">
+    <h3 class="ui-accordion-heading">
+      <button aria-controls="panel-1" aria-expanded="true" class="ui-accordion-trigger " id="header-1" part="trigger" type="button">
+        <span class="ui-accordion-label">
+          Beta
+        </span>
+        <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="ui-accordion-chevron" fill="none" focusable="false" height="15" part="chevron" viewBox="0 0 15 15" width="15">
+          <path clip-rule="evenodd" d="M3.135 6.158a.5.5 0 0 1 .707-.023L7.5 9.565l3.658-3.43a.5.5 0 0 1 .684.73l-4 3.75a.5.5 0 0 1-.684 0l-4-3.75a.5.5 0 0 1-.023-.707Z" fill="currentColor" fill-rule="evenodd"></path>
+        </svg>
+      </button>
+    </h3>
+    <div aria-labelledby="header-1" class="ui-accordion-panel" data-state="open" id="panel-1" part="panel" role="region">
+      <div class="ui-accordion-clip">
+        <div class="ui-accordion-content" part="content">
+          <slot name="panel-b"></slot>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="ui-accordion-item" data-state="closed" part="item">
+    <h3 class="ui-accordion-heading">
+      <button aria-controls="panel-2" aria-expanded="false" class="ui-accordion-trigger " id="header-2" part="trigger" type="button">
+        <span class="ui-accordion-label">
+          Gamma
+        </span>
+        <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="ui-accordion-chevron" fill="none" focusable="false" height="15" part="chevron" viewBox="0 0 15 15" width="15">
+          <path clip-rule="evenodd" d="M3.135 6.158a.5.5 0 0 1 .707-.023L7.5 9.565l3.658-3.43a.5.5 0 0 1 .684.73l-4 3.75a.5.5 0 0 1-.684 0l-4-3.75a.5.5 0 0 1-.023-.707Z" fill="currentColor" fill-rule="evenodd"></path>
+        </svg>
+      </button>
+    </h3>
+    <div aria-labelledby="header-2" class="ui-accordion-panel" data-state="closed" id="panel-2" part="panel" role="region">
+      <div class="ui-accordion-clip">
+        <div class="ui-accordion-content" part="content">
+          <slot name="panel-c"></slot>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

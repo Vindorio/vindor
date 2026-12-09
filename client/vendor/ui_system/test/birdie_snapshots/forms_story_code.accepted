@@ -1,0 +1,116 @@
+---
+version: 2.0.3
+title: forms story code
+file: ./test/ui_system/forms_stories_test.gleam
+test_name: forms_story_code_test
+---
+// input
+input.input([
+    attribute.placeholder("Search posts"),
+    attribute.value(model.query),
+    event.on_input(UserTyped),
+  ])
+
+// textarea
+textarea.textarea([
+    textarea.auto_grow(),
+    textarea.min_rows(3),
+    textarea.rows(3),
+    attribute.placeholder("What's up?"),
+    event.on_input(UserTypedPost),
+  ], model.post)
+
+// field
+field.wired(
+  [field.required()],
+  id: "handle",
+  label: [html.text("Handle")],
+  help: [html.text("Your handle is your address on the network.")],
+  error: [],
+  control: fn(wiring) {
+    input.input([attribute.value(model.value), event.on_input(UserTyped), ..wiring])
+  },
+)
+
+// checkbox
+checkbox.with_label([
+    attribute.checked(model.show_replies),
+    event.on_check(UserToggledReplies),
+  ], [
+  html.text("Show replies from people I follow"),
+])
+
+// radio
+radio.group("Who can reply", [], {
+  use #(value, label, description) <- list.map(reply_options)
+  let attrs = [
+    attribute.name("reply"),
+    attribute.value(value),
+    attribute.checked(value == model.reply),
+    event.on_change(UserPickedReply),
+  ]
+  radio.with_label(attrs, [html.text(label)])
+})
+
+// switch
+switch.with_label([
+    attribute.checked(model.autoplay),
+    event.on_check(UserToggledAutoplay),
+  ], [
+  html.text("Autoplay videos and GIFs"),
+])
+
+// slider
+slider.with_ticks([
+    slider.min(0),
+    slider.max(100),
+    slider.value(model.threshold),
+    slider.fill(model.threshold, min: 0, max: 100),
+    attribute.aria_label("Confidence threshold"),
+    event.on_input(UserMovedThreshold),
+  ], ["0", "25", "50", "75", "100"])
+
+// select
+select.select([event.on_change(UserPickedLanguage)], [
+  select.placeholder("Primary language"),
+  select.option("en", "English", selected: model.language == "en"),
+  select.option("ja", "日本語", selected: model.language == "ja"),
+  select.option("pt", "Português", selected: model.language == "pt"),
+  select.option("de", "Deutsch", selected: model.language == "de"),
+])
+
+// fieldset
+fieldset.fieldset([fieldset.bordered()], [html.text("Notify me about")], [
+  checkbox.with_label([..], [html.text("Likes")]),
+  checkbox.with_label([..], [html.text("Reposts")]),
+  // …
+])
+
+// sign-up-form
+html.form([event.on_submit(UserSubmittedSignUp)], [
+  field.wired([field.required()],
+    id: "email",
+    label: [html.text("Email")],
+    help: [],
+    error: email_error(model.email),
+    control: fn(wiring) {
+      input.input([
+        input.large(),
+        attribute.type_("email"),
+        attribute.name("email"),
+        ..wiring
+      ])
+    },
+  ),
+  // hosting provider, password and handle fields alike
+  checkbox.with_label(
+    [attribute.name("terms"), attribute.required(True)],
+    [html.text("I accept the terms of service")],
+  ),
+  switch.with_label([attribute.name("news")], [
+    html.text("Product news by email"),
+  ]),
+  button.submit([button.large(), button.full_width()], [
+    html.text("Create account"),
+  ]),
+])

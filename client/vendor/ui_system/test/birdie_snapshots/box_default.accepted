@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: box default
+file: ./test/ui_system/layout/box_test.gleam
+test_name: box_default_test
+---
+<div class="ui-box">Content</div>

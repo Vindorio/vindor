@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: toggle group constructor
+file: ./test/ui_system/toggle_group_test.gleam
+test_name: toggle_group_constructor_test
+---
+<lustre-ui-toggle-group class="ui-toggle-group-small" default-value="[&quot;left&quot;,&quot;right&quot;]" items="[{&quot;value&quot;:&quot;left&quot;,&quot;label&quot;:&quot;Left&quot;},{&quot;value&quot;:&quot;right&quot;,&quot;label&quot;:&quot;Right&quot;}]" label="Alignment" loop="false" orientation="vertical" type="multiple"></lustre-ui-toggle-group>

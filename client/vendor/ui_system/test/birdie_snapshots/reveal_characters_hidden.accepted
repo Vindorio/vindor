@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: reveal characters hidden
+file: ./test/ui_system/reveal_test.gleam
+test_name: characters_view_test
+---
+<span class="ui-reveal " part="text" style="--_duration:500ms;;--_stagger:60ms;;--_easing:linear;"><span class="ui-visually-hidden">Hi you</span><span aria-hidden="true"><span class="ui-reveal-word"><span class="ui-reveal-piece" style="--_i:0;">H</span><span class="ui-reveal-piece" style="--_i:1;">i</span></span> <span class="ui-reveal-word"><span class="ui-reveal-piece" style="--_i:2;">y</span><span class="ui-reveal-piece" style="--_i:3;">o</span><span class="ui-reveal-piece" style="--_i:4;">u</span></span></span></span>

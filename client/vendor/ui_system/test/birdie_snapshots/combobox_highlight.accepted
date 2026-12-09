@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: combobox highlight
+file: ./test/ui_system/combobox_test.gleam
+test_name: highlight_test
+---
+<span>Lisp Flavoured <mark class="ui-combobox-match">Erl</mark>ang</span>

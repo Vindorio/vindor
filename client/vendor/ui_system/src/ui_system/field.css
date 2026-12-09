@@ -1,0 +1,113 @@
+/* Field: label 8px above the control, then help and error text (`wired`),
+   or lustre_ui's single message (`field`). */
+
+.ui-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ui-space-sm);
+  min-width: 0;
+}
+
+.ui-field-label {
+  display: block;
+  color: var(--ui-ink-2);
+  font-size: var(--ui-text-sm);
+  font-weight: var(--ui-weight-medium);
+  line-height: var(--ui-leading-snug);
+}
+
+.ui-field-control {
+  min-width: 0;
+}
+
+.ui-field-help,
+.ui-field-error {
+  margin: 0;
+  font-size: var(--ui-text-sm);
+  line-height: var(--ui-leading-snug);
+}
+
+.ui-field-help {
+  color: var(--ui-muted);
+}
+
+.ui-field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-space-xs);
+  color: var(--ui-danger-600);
+  font-weight: var(--ui-weight-medium);
+}
+
+.ui-field-error::before {
+  content: "";
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  margin-top: 0.05em;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Zm-.75 3.5h1.5v5h-1.5v-5ZM8 12.25a.9.9 0 1 1 0-1.8.9.9 0 0 1 0 1.8Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* lustre_ui's message, coloured by the role when one is set on the field. */
+.ui-field-message {
+  display: block;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-sm);
+  line-height: var(--ui-leading-snug);
+}
+
+.ui-field[class*="ui-role-"] > .ui-field-message { color: var(--ui-role-ink); }
+
+.ui-field:has(> :disabled, > * :disabled) > :is(.ui-field-label, .ui-field-message) { opacity: 0.5; }
+
+/* Alignment */
+.ui-field.ui-field-label-start > .ui-field-label { text-align: start; }
+.ui-field.ui-field-label-centre > .ui-field-label { text-align: center; }
+.ui-field.ui-field-label-end > .ui-field-label { text-align: end; }
+.ui-field.ui-field-message-start > .ui-field-message { text-align: start; }
+.ui-field.ui-field-message-centre > .ui-field-message { text-align: center; }
+.ui-field.ui-field-message-end > .ui-field-message { text-align: end; }
+
+/* Required marker: decoration only, the control carries `required`. */
+.ui-field.ui-field-required > .ui-field-label::after {
+  content: " *";
+  content: " *" / "";
+  color: var(--ui-danger-500);
+}
+
+/* Eyebrow label (TypeSafe) */
+.ui-field.ui-field-eyebrow > .ui-field-label {
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+  font-weight: var(--ui-weight-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Horizontal: label in the left column, centred on the control's first
+   line; help and error under the control. */
+.ui-field.ui-field-horizontal {
+  grid-template-columns: minmax(7rem, 1fr) minmax(0, 2fr);
+  column-gap: var(--ui-space-lg);
+  row-gap: var(--ui-space-xs);
+  align-items: start;
+}
+
+.ui-field.ui-field-horizontal > .ui-field-label {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  min-height: var(--ui-control-md);
+}
+
+.ui-field.ui-field-horizontal > :not(.ui-field-label) {
+  grid-column: 2;
+}
+
+@media (max-width: 480px) {
+  .ui-field.ui-field-horizontal { grid-template-columns: minmax(0, 1fr); }
+  .ui-field.ui-field-horizontal > .ui-field-label { grid-row: auto; min-height: 0; }
+  .ui-field.ui-field-horizontal > :not(.ui-field-label) { grid-column: 1; }
+}

@@ -1,0 +1,193 @@
+/* Radio: a native radio with `appearance: none`, a 22px circle with a 10px
+   dot in the role's on-solid colour on the role's solid fill. Stays round in
+   square mode. */
+
+.ui-radio {
+  --_size: 22px;
+  --_dot: 10px;
+  --_bg: var(--ui-surface);
+  --_border: var(--ui-control);
+
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-content: center;
+  flex: none;
+  width: var(--_size);
+  height: var(--_size);
+  margin: 0;
+  border: 1px solid var(--_border);
+  border-radius: var(--ui-radius-round);
+  background: var(--_bg);
+  cursor: pointer;
+  vertical-align: middle;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--ui-dur-fast) var(--ui-ease),
+    border-color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-radio::before {
+  content: "";
+  width: var(--_dot);
+  height: var(--_dot);
+  border-radius: var(--ui-radius-round);
+  background: var(--ui-role-on-solid);
+  transform: scale(0);
+  transition: transform var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-radio.ui-radio-small { --_size: 18px; --_dot: 8px; }
+.ui-radio.ui-radio-medium { --_size: 22px; --_dot: 10px; }
+
+.ui-radio:hover:not(:disabled, :checked) {
+  --_bg: var(--ui-role-tint);
+  --_border: var(--ui-role-border);
+}
+
+.ui-radio:checked {
+  --_bg: var(--ui-role-solid);
+  --_border: var(--ui-role-solid);
+}
+
+.ui-radio:checked:hover:not(:disabled) {
+  --_bg: var(--ui-role-solid-hover);
+  --_border: var(--ui-role-solid-hover);
+}
+
+.ui-radio:checked::before { transform: scale(1); }
+
+.ui-radio[aria-invalid="true"]:not(:checked) {
+  --_bg: var(--ui-danger-25);
+  --_border: var(--ui-danger-500);
+}
+
+.ui-radio:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ui-radio:disabled:not(:checked) {
+  --_bg: var(--ui-surface-2);
+  --_border: var(--ui-border-strong);
+}
+
+/* Group */
+.ui-radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-sm);
+}
+
+.ui-radio-group.ui-radio-group-horizontal {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--ui-space-sm) var(--ui-space-xl);
+}
+
+.ui-radio-group:has(.ui-radio-row, .ui-radio-card) { gap: var(--ui-space-xs); }
+
+/* With a label */
+.ui-radio-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-sm);
+  color: var(--ui-ink);
+  font-size: var(--ui-text-md);
+  line-height: var(--ui-leading-snug);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ui-radio-label:hover .ui-radio:not(:disabled, :checked) {
+  --_bg: var(--ui-role-tint);
+  --_border: var(--ui-role-border);
+}
+
+:is(.ui-radio-label, .ui-radio-row, .ui-radio-card):has(.ui-radio:disabled) {
+  color: var(--ui-muted);
+  cursor: not-allowed;
+}
+
+/* Clickable row (Bluesky settings lists) */
+.ui-radio-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-md);
+  width: 100%;
+  box-sizing: border-box;
+  min-height: var(--ui-control-lg);
+  padding: var(--ui-space-sm) var(--ui-space-sm) var(--ui-space-sm) var(--ui-space-lg);
+  border-radius: var(--ui-radius-full);
+  color: var(--ui-ink);
+  font-size: var(--ui-text-md);
+  font-weight: var(--ui-weight-medium);
+  line-height: var(--ui-leading-snug);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-radio-row:hover:not(:has(.ui-radio:disabled)) { background: var(--ui-surface-2); }
+
+.ui-radio-row:has(.ui-radio:checked) {
+  background: var(--ui-role-soft);
+  color: var(--ui-role-soft-ink);
+}
+
+.ui-radio-row:has(.ui-radio:checked):hover { background: var(--ui-role-soft-hover); }
+
+/* Card */
+.ui-radio-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-space-md);
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--ui-space-md) var(--ui-space-lg);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--ui-dur-fast) var(--ui-ease),
+    border-color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-radio-card:hover:not(:has(.ui-radio:disabled)) {
+  background: var(--ui-surface-2);
+  border-color: var(--ui-border-strong);
+}
+
+.ui-radio-card:has(.ui-radio:checked) {
+  background: var(--ui-role-soft);
+  border-color: var(--ui-role-border);
+}
+
+.ui-radio-card > .ui-radio { margin-top: 1px; }
+
+.ui-radio-card-body { display: grid; gap: var(--ui-space-2xs); min-width: 0; }
+
+.ui-radio-card-title {
+  font-size: var(--ui-text-md);
+  font-weight: var(--ui-weight-semibold);
+  line-height: var(--ui-leading-snug);
+}
+
+.ui-radio-card-description {
+  color: var(--ui-muted);
+  font-size: var(--ui-text-sm);
+  line-height: var(--ui-leading-snug);
+}
+
+/* The radio inside a row or card keeps its own ring; the box shows it too. */
+:is(.ui-radio-row, .ui-radio-card):has(.ui-radio:focus-visible) {
+  outline: var(--ui-focus-width) solid var(--ui-focus);
+  outline-offset: var(--ui-focus-offset);
+}
+
+:is(.ui-radio-row, .ui-radio-card) .ui-radio:focus-visible { outline: none; }

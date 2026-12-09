@@ -1,0 +1,68 @@
+---
+version: 2.0.3
+title: layout story code
+file: ./test/playground/layout_stories_test.gleam
+test_name: layout_story_code_test
+---
+// stack
+stack.stack([], [
+  item_1,
+  item_2,
+  item_3,
+])
+
+// cluster
+cluster.cluster([], [
+  item_1,
+  item_2,
+  item_3,
+  item_4,
+  item_5,
+  item_6,
+  item_7,
+])
+
+// sequence
+sequence.sequence([], [
+  item_1,
+  item_2,
+  item_3,
+])
+
+// aside
+aside.aside(
+  [aside.side_width("10rem")],
+  sidebar,
+  content,
+)
+
+// centre
+centre.centre([centre.max_width("24rem"), centre.gutters("1rem")], login_form)
+
+// box
+box.box([box.bordered()], [content])
+
+// group
+group.group([attribute.aria_label("Text alignment")], [
+  button.button([button.outline()], [html.text("Left")]),
+  button.button([button.outline()], [html.text("Centre")]),
+  button.button([button.outline()], [html.text("Right")]),
+])
+
+// divider
+divider.divider([], [html.text("or")])
+
+// prose
+prose.prose([], [
+  html.h2([], [html.text("Layout primitives")]),
+  html.p([], [html.text("…")]),
+])
+
+// card
+card.card([], [
+  card.header([], [
+    card.eyebrow([], [html.text("Guide")]),
+    card.title_link([attribute.href("/guides/layout")], [html.text("Layout primitives")]),
+  ]),
+  card.content([], [html.text("Stacks, clusters, sidebars and switchers that respond to their own width.")]),
+])

@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: meter variants
+file: ./test/ui_system/meter_test.gleam
+test_name: meter_variants_test
+---
+<div><div aria-label="Confidence" aria-valuemax="100" aria-valuemin="0" aria-valuenow="72" aria-valuetext="72%" class="ui-meter ui-meter-accent" role="meter" style="--ui-meter-value:0.72;;--ui-meter-segments:10;"><span aria-hidden="true" class="ui-meter-label">Confidence</span><span aria-hidden="true" class="ui-meter-track"><span class="ui-meter-fill"></span></span><span aria-hidden="true" class="ui-meter-value">72%</span></div><div aria-valuemax="4" aria-valuemin="0" aria-valuenow="3" aria-valuetext="75%" class="ui-meter ui-meter-smooth ui-meter-solid" role="meter" style="--ui-meter-value:0.75;"><span aria-hidden="true" class="ui-meter-track"><span class="ui-meter-fill"></span></span><span aria-hidden="true" class="ui-meter-value">75%</span></div><div aria-valuemax="10" aria-valuemin="0" aria-valuenow="10" aria-valuetext="100%" class="ui-meter" role="meter" style="--ui-meter-value:1;"><span aria-hidden="true" class="ui-meter-track"><span class="ui-meter-fill"></span></span><span aria-hidden="true" class="ui-meter-value">100%</span></div></div>

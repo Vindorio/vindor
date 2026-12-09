@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: toggle group markup
+file: ./test/ui_system/toggle_test.gleam
+test_name: toggle_group_markup_test
+---
+<lustre-ui-toggle-group items="[{&quot;value&quot;:&quot;left&quot;,&quot;label&quot;:&quot;&quot;},{&quot;value&quot;:&quot;right&quot;,&quot;label&quot;:&quot;&quot;}]" loop="false" value="[&quot;left&quot;]"><span slot="item-left"><strong>L</strong></span><span slot="item-right">R</span></lustre-ui-toggle-group>

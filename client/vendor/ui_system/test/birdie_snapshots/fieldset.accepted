@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: fieldset
+file: ./test/ui_system/field_test.gleam
+test_name: fieldset_test
+---
+<fieldset class="ui-fieldset ui-fieldset-bordered ui-fieldset-horizontal"><legend class="ui-fieldset-legend">Notify me about</legend>children</fieldset>

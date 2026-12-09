@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: app bar default
+file: ./test/ui_system/app_bar_test.gleam
+test_name: app_bar_default_test
+---
+<header class="ui-app-bar"><div class="ui-app-bar-inner"><div class="ui-app-bar-brand"><a href="/">Vindor</a></div><nav aria-label="Main" class="ui-app-bar-nav"><ul class="ui-app-bar-links"><li class="ui-app-bar-item"><a aria-current="page" class="ui-app-bar-link" href="/">Pursuits</a></li><li class="ui-app-bar-item"><a class="ui-app-bar-link" href="/search">Search</a></li><li class="ui-app-bar-item"><a class="ui-app-bar-link" href="/settings">Settings</a></li></ul></nav><div class="ui-app-bar-trailing"><span class="ui-badge ui-badge-soft ui-role-success">Synced</span><span class="ui-badge ui-badge-count ui-role-danger">3</span></div></div></header>

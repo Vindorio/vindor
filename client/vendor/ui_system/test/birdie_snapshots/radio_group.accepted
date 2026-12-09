@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: radio group
+file: ./test/ui_system/checkbox_test.gleam
+test_name: radio_test
+---
+<div aria-label="Who can reply" class="ui-radio-group ui-radio-group-horizontal" role="radiogroup"><label class="ui-radio-label"><input class="ui-radio" name="r" type="radio" value="a"><span class="ui-radio-text">Everyone</span></label><label class="ui-radio-row"><span class="ui-radio-text">Following</span><input class="ui-radio ui-radio-small" name="r" type="radio" value="b"></label><label class="ui-radio-card"><input aria-invalid="true" class="ui-radio" name="r" type="radio" value="c"><span class="ui-radio-card-body"><span class="ui-radio-card-title">Nobody</span><span class="ui-radio-card-description">Replies are off.</span></span></label><label class="ui-radio-card"><input class="ui-radio" name="r" type="radio"><span class="ui-radio-card-body"><span class="ui-radio-card-title">No description</span></span></label></div>

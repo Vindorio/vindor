@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: button submit and of
+file: ./test/ui_system/button_test.gleam
+test_name: button_submit_test
+---
+<div><button class="ui-button" type="submit">Send</button><div class="ui-button" role="button" tabindex="0">Div</div></div>

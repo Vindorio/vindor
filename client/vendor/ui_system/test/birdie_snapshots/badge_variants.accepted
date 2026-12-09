@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: badge variants
+file: ./test/ui_system/badge_test.gleam
+test_name: badge_variants_test
+---
+<div><span class="ui-badge ui-badge-soft ui-role-success">Published</span><span class="ui-badge ui-badge-outline ui-badge-square"><span aria-hidden="true" class="ui-badge-indicator ui-badge-indicator-live"></span>Live</span><span class="ui-badge ui-badge-round ui-role-danger"><span aria-hidden="true" class="ui-badge-indicator"></span></span><a class="ui-badge ui-badge-soft">Link</a></div>

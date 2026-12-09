@@ -25,7 +25,7 @@ DB = server/vindor-gleam-jev.db
 
 UI_SYSTEM = /home/gudetimes/github/_gleam/ui_system
 
-.PHONY: run model client ui-css test eval key data reset pull ingest alert daily leads leads-go stats-data stats-suggest
+.PHONY: run model client ui-css vendor-ui test eval key data reset pull ingest alert daily leads leads-go stats-data stats-suggest
 
 run: $(MODEL) $(BUNDLE)
 	cd server && $(GLEAM) run
@@ -42,6 +42,16 @@ $(BUNDLE): $(CLIENT_SRC)
 # The copy is committed; run this again after updating ui_system.
 ui-css:
 	cp $(UI_SYSTEM)/priv/static/ui_system.css server/priv/assets/ui_system.css
+
+# Copy ui_system's source into client/vendor/ui_system, the path the client's
+# gleam.toml depends on, so the repo builds without ~/github/_gleam (in Docker,
+# on Railway). The copy is committed; run this again after updating ui_system.
+vendor-ui:
+	rm -rf client/vendor/ui_system
+	mkdir -p client/vendor/ui_system
+	tar -C $(UI_SYSTEM) --exclude=./build --exclude=./.git --exclude=./.github \
+		--exclude=./.lustre --exclude=./node_modules -cf - . \
+		| tar -C client/vendor/ui_system -xf -
 
 test: $(MODEL)
 	cd server && $(GLEAM) test

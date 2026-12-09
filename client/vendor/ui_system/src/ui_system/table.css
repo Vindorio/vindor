@@ -1,0 +1,83 @@
+/* Data table (TypeSafe): 1px row rules only, eyebrow headers, tabular
+   numbers, an accent rule on the selected row. */
+
+.ui-table {
+  --_py: 10px;
+  --_px: var(--ui-space-md);
+
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--ui-text-sm);
+  color: var(--ui-ink);
+}
+
+.ui-table th,
+.ui-table td {
+  padding: var(--_py) var(--_px);
+  border-bottom: 1px solid var(--ui-border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.ui-table thead th {
+  padding-top: calc(var(--_py) - 2px);
+  padding-bottom: calc(var(--_py) - 2px);
+  border-bottom-color: var(--ui-border-strong);
+  background: var(--ui-surface);
+  font-size: var(--ui-text-xs);
+  font-weight: var(--ui-weight-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-muted);
+  white-space: nowrap;
+}
+
+.ui-table tbody tr:last-child > * { border-bottom: 0; }
+
+.ui-table .ui-table-row-header { font-weight: var(--ui-weight-semibold); }
+
+.ui-table .ui-table-numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-table td.ui-table-numeric { font-family: var(--ui-font-mono); font-size: var(--ui-text-xs); }
+
+.ui-table-caption {
+  caption-side: top;
+  padding: 0 var(--_px) var(--ui-space-sm);
+  text-align: left;
+  font-size: var(--ui-text-sm);
+  color: var(--ui-muted);
+}
+
+/* Density */
+.ui-table.ui-table-compact { --_py: 6px; --_px: var(--ui-space-sm); }
+.ui-table.ui-table-comfortable { --_py: 14px; --_px: var(--ui-space-lg); }
+
+/* Striped */
+.ui-table-striped tbody tr:nth-child(even) > * { background: var(--ui-surface-2); }
+
+/* Selected row */
+.ui-table tbody tr[aria-current="true"] > * {
+  background: color-mix(in srgb, var(--ui-accent) 7%, transparent);
+}
+.ui-table tbody tr[aria-current="true"] > :first-child {
+  box-shadow: inset 2px 0 0 var(--ui-accent);
+}
+
+/* Scroll container and sticky header */
+.ui-table-scroll {
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface);
+}
+
+.ui-table-sticky thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}

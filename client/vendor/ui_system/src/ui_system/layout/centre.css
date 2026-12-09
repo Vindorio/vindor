@@ -1,0 +1,20 @@
+/* Centre: one child centred on both axes (lustre_ui's centre), optionally
+   capped at a maximum width with gutters either side. */
+
+.ui-centre {
+  --_max: 100%;
+  --_gutters: 0px;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding-inline: var(--_gutters);
+}
+
+.ui-centre > * {
+  box-sizing: border-box;
+  max-inline-size: var(--_max);
+  min-inline-size: 0;
+}
+
+.ui-centre.ui-centre-inline { display: inline-flex; }

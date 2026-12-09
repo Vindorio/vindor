@@ -1,0 +1,19 @@
+/* Icons: 15×15 Radix glyphs in currentColor, 1em square so they track the
+   font size around them. `icon.sized(css)` sets width and height inline;
+   `xs` to `xl` (lustre_ui's sizes) follow the text scale. */
+
+.ui-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  flex: none;
+  vertical-align: -0.125em;
+}
+
+.ui-icon.ui-icon-xs { width: var(--ui-text-xs); height: var(--ui-text-xs); }
+.ui-icon.ui-icon-sm { width: var(--ui-text-sm); height: var(--ui-text-sm); }
+.ui-icon.ui-icon-md { width: var(--ui-text-md); height: var(--ui-text-md); }
+.ui-icon.ui-icon-lg { width: var(--ui-text-lg); height: var(--ui-text-lg); }
+.ui-icon.ui-icon-xl { width: var(--ui-text-xl); height: var(--ui-text-xl); }
+
+.ui-icon-labelled { display: inline-flex; line-height: 0; }

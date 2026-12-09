@@ -1,0 +1,54 @@
+/* Tooltip: an inverted ink chip (ink background, page-coloured text) with a
+   small arrow pointing at the trigger. 12px text, 4×10 padding, radius 10
+   (0 in square mode, through the radius token). */
+
+lustre-ui-tooltip { display: inline-block; }
+
+.ui-tooltip-trigger { display: contents; }
+
+.ui-tooltip-panel {
+  --_bg: var(--ui-ink);
+
+  box-sizing: border-box;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 4px 10px;
+  border-radius: min(10px, var(--ui-radius-md));
+  background: var(--_bg);
+  color: var(--ui-page);
+  font-size: 0.75rem;
+  font-weight: var(--ui-weight-medium);
+  line-height: var(--ui-leading-snug);
+  text-align: center;
+  overflow-wrap: break-word;
+}
+
+.ui-tooltip-panel[data-state="open"] { animation-duration: var(--ui-dur-fade); }
+
+.ui-tooltip-arrow {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background: var(--_bg);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+/* The arrow sits on the edge facing the trigger, centred on it. */
+.ui-tooltip-panel[data-side="top"] .ui-tooltip-arrow {
+  top: calc(100% - 4px);
+  left: calc(var(--ui-arrow-offset, 50%) - 4px);
+}
+.ui-tooltip-panel[data-side="bottom"] .ui-tooltip-arrow {
+  bottom: calc(100% - 4px);
+  left: calc(var(--ui-arrow-offset, 50%) - 4px);
+}
+.ui-tooltip-panel[data-side="left"] .ui-tooltip-arrow {
+  left: calc(100% - 4px);
+  top: calc(var(--ui-arrow-offset, 50%) - 4px);
+}
+.ui-tooltip-panel[data-side="right"] .ui-tooltip-arrow {
+  right: calc(100% - 4px);
+  top: calc(var(--ui-arrow-offset, 50%) - 4px);
+}
+
+.ui-tooltip-content { display: inline; }

@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: button css variables
+file: ./test/ui_system/button_test.gleam
+test_name: button_css_variables_test
+---
+<button class="ui-button ui-button-ghost" style="--background:red;;--background-hover:blue;;--border:green;;--border-hover:lime;;--border-width:2px;;--height:3rem;;--min-height:2rem;;--padding-x:1rem;;--radius:0;;--text:white;">Custom</button>

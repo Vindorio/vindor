@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: stack variants
+file: ./test/ui_system/layout/stack_test.gleam
+test_name: stack_variants_test
+---
+<div><div class="ui-stack ui-stack-packed"><p>One</p><p>Two</p></div><div class="ui-stack ui-stack-tight ui-stack-align-start"><p>One</p><p>Two</p></div><div class="ui-stack ui-stack-relaxed ui-stack-align-centre"><p>One</p><p>Two</p></div><div class="ui-stack ui-stack-loose ui-stack-align-end"><p>One</p><p>Two</p></div><div class="ui-stack ui-stack-stretch" style="--gap:2.5rem;"><p>One</p><p>Two</p></div><ul class="ui-stack ui-stack-tight"><li>Item</li></ul></div>

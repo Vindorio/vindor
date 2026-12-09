@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: prose default
+file: ./test/ui_system/prose_test.gleam
+test_name: prose_default_test
+---
+<div class="ui-prose"><h2>Title</h2><p>Use <code>gleam add</code></p></div>

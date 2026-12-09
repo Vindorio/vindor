@@ -1,0 +1,154 @@
+/* Stepper: an ordered list of stages, each a dot and a label, with a 1px line
+   drawn into every step but the first (an ::before on the step, so its colour
+   and dash follow the state of the step it leads to). The wrapper is a size
+   container: below 520px the list stacks vertically and the line turns down.
+   Only the current step takes the role's colour. Size containment gives the
+   wrapper no width of its own, so it asks for its container's full width
+   (otherwise it would shrink to nothing inside a flex row). */
+
+.ui-stepper {
+  container: ui-stepper / inline-size;
+  width: 100%;
+  min-width: 0;
+}
+
+.ui-stepper-list {
+  --_dot: 20px;
+  --_check: 12px;
+  --_pip: 6px;
+  --_gap: var(--ui-space-sm);
+  --_stack-gap: var(--ui-space-md);
+  --_line-min: var(--ui-space-lg);
+
+  display: flex;
+  align-items: center;
+  gap: var(--_gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--ui-text-sm);
+  line-height: var(--ui-leading-snug);
+}
+
+.ui-stepper-list.ui-stepper-compact {
+  --_dot: 14px;
+  --_check: 10px;
+  --_pip: 4px;
+  --_gap: var(--ui-space-xs);
+  --_stack-gap: var(--ui-space-sm);
+  --_line-min: var(--ui-space-md);
+
+  font-size: var(--ui-text-xs);
+}
+
+.ui-stepper-step {
+  --_dot-bg: var(--ui-surface);
+  --_dot-border: var(--ui-control);
+  --_dot-style: solid;
+  --_line: var(--ui-border-strong);
+  --_line-style: solid;
+  --_ink: var(--ui-muted);
+
+  display: flex;
+  align-items: center;
+  gap: var(--_gap);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ui-stepper-step:first-child { flex: 0 1 auto; }
+
+/* The line from the previous step into this one. */
+.ui-stepper-step::before {
+  content: "";
+  flex: 1 1 1.5rem;
+  min-width: var(--_line-min);
+  border-top: 1px var(--_line-style) var(--_line);
+}
+
+.ui-stepper-step:first-child::before { display: none; }
+
+.ui-stepper-dot {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--_dot);
+  height: var(--_dot);
+  border: 1px var(--_dot-style) var(--_dot-border);
+  border-radius: var(--ui-radius-full);
+  background: var(--_dot-bg);
+  color: var(--ui-ink-2);
+  transition:
+    background-color var(--ui-dur-fast) var(--ui-ease),
+    border-color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-stepper-dot .ui-icon { width: var(--_check); height: var(--_check); }
+
+.ui-stepper-label {
+  min-width: 0;
+  color: var(--_ink);
+  transition: color var(--ui-dur-fast) var(--ui-ease);
+}
+
+/* States */
+.ui-stepper-done {
+  --_dot-bg: var(--ui-surface-3);
+  --_dot-border: var(--ui-border-strong);
+  --_line: var(--ui-muted);
+  --_ink: var(--ui-ink-2);
+}
+
+.ui-stepper-current {
+  --_dot-bg: var(--ui-role-solid);
+  --_dot-border: var(--ui-role-solid);
+  --_line: var(--ui-role-solid);
+  --_ink: var(--ui-role-ink);
+}
+
+.ui-stepper-current .ui-stepper-label { font-weight: var(--ui-weight-semibold); }
+
+.ui-stepper-current .ui-stepper-dot::after {
+  content: "";
+  width: var(--_pip);
+  height: var(--_pip);
+  border-radius: var(--ui-radius-full);
+  background: var(--ui-role-on-solid);
+}
+
+.ui-stepper-skipped {
+  --_dot-bg: transparent;
+  --_dot-style: dashed;
+  --_line-style: dashed;
+}
+
+.ui-stepper-skipped .ui-stepper-label { text-decoration: line-through; }
+
+/* Narrow containers: one step per row, the line running down between dots.
+   The label's top padding centres its first line on the dot. */
+@container ui-stepper (max-width: 519.98px) {
+  .ui-stepper-list {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--_stack-gap);
+  }
+
+  .ui-stepper-step,
+  .ui-stepper-step:first-child {
+    position: relative;
+    flex: none;
+    align-items: flex-start;
+  }
+
+  .ui-stepper-step::before {
+    position: absolute;
+    top: calc(-1 * var(--_stack-gap));
+    left: calc(var(--_dot) / 2 - 0.5px);
+    height: var(--_stack-gap);
+    min-width: 0;
+    border-top: 0;
+    border-left: 1px var(--_line-style) var(--_line);
+  }
+
+  .ui-stepper-label { padding-top: max(0px, (var(--_dot) - 1lh) / 2); }
+}

@@ -1,0 +1,103 @@
+/* Alert: Bluesky's admonition by default: a 1px border and the icon take the
+   role's colour, the text stays ink. soft and solid fill it.
+
+   lustre_ui's public variables (--background, --border, --indicator-size,
+   --padding-x/-y, --radius, --text, --title-margin, --title-weight) are
+   declared here from the private --_x ones, so the setter functions win. */
+
+.ui-alert {
+  --_bg: transparent;
+  --_fg: var(--ui-ink);
+  --_fg-2: var(--ui-ink-2);
+  --_border: var(--ui-role-border);
+  --_icon: var(--ui-role-solid);
+  --_radius: var(--ui-radius-md);
+
+  --background: var(--_bg);
+  --border: var(--_border);
+  --indicator-size: 16px;
+  --padding-x: var(--ui-space-md);
+  --padding-y: var(--ui-space-md);
+  --radius: var(--_radius);
+  --text: var(--_fg);
+  --title-margin: var(--ui-space-2xs);
+  --title-weight: var(--ui-weight-semibold);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--ui-space-sm);
+  row-gap: var(--title-margin);
+  padding: var(--padding-y) var(--padding-x);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--text);
+  font-size: var(--ui-text-sm);
+  line-height: var(--ui-leading-relaxed);
+}
+
+/* Shapes */
+.ui-alert.ui-alert-round { --_radius: var(--ui-radius-md); }
+.ui-alert.ui-alert-square { --_radius: 0; }
+.ui-alert.ui-alert-pill { --_radius: var(--ui-radius-full); }
+
+.ui-alert:has(> .ui-alert-indicator) { grid-template-columns: auto minmax(0, 1fr); }
+
+/* Variants */
+.ui-alert.ui-alert-outline {
+  --_bg: transparent;
+  --_fg: var(--ui-ink);
+  --_fg-2: var(--ui-ink-2);
+  --_border: var(--ui-role-border);
+  --_icon: var(--ui-role-solid);
+}
+
+.ui-alert.ui-alert-soft {
+  --_bg: var(--ui-role-soft);
+  --_fg: var(--ui-ink);
+  --_fg-2: var(--ui-ink-2);
+  --_border: transparent;
+  --_icon: var(--ui-role-solid);
+}
+
+.ui-alert.ui-alert-solid {
+  --_bg: var(--ui-role-solid);
+  --_fg: var(--ui-role-on-solid);
+  --_fg-2: var(--ui-role-on-solid);
+  --_border: transparent;
+  --_icon: var(--ui-role-on-solid);
+}
+
+/* Parts */
+.ui-alert-indicator {
+  grid-row: 1 / span 2;
+  display: inline-flex;
+  align-items: center;
+  /* One line of title text tall, so the icon sits centred on the first line. */
+  height: calc(var(--ui-text-sm) * var(--ui-leading-relaxed));
+  color: var(--_icon);
+}
+
+.ui-alert-indicator .ui-icon,
+.ui-alert-indicator svg { width: var(--indicator-size); height: var(--indicator-size); }
+
+.ui-alert-title {
+  grid-column: -2;
+  margin: 0;
+  font-weight: var(--title-weight);
+  color: inherit;
+}
+
+.ui-alert-content {
+  grid-column: -2;
+  color: var(--_fg-2);
+}
+
+/* text(…) colours the whole alert, the content included. */
+.ui-alert[style*="--text"] > .ui-alert-content { color: inherit; }
+
+.ui-alert-content > :first-child { margin-top: 0; }
+.ui-alert-content > :last-child { margin-bottom: 0; }
+
+.ui-alert-content a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }

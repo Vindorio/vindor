@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: alert variants
+file: ./test/ui_system/alert_test.gleam
+test_name: alert_variants_test
+---
+<div><div class="ui-alert ui-alert-soft ui-role-warning" role="alert"><header class="ui-alert-title">Soft</header></div><div class="ui-alert ui-alert-solid ui-role-danger" role="status"><section class="ui-alert-content">Solid, polite</section></div><section class="ui-alert ui-alert-outline" role="alert"><section class="ui-alert-content">A section</section></section></div>

@@ -1,0 +1,114 @@
+/* Badge: role colour × variant × shape, like button but small. lustre_ui's
+   public variables (--background, --border, --padding-x/-y, --radius,
+   --text, …) are declared from the private --_x ones, so setters win. */
+
+.ui-badge {
+  --_bg: var(--ui-role-solid);
+  --_bg-hover: var(--ui-role-solid-hover);
+  --_fg: var(--ui-role-on-solid);
+  --_border: transparent;
+  --_dot: currentColor;
+  --_radius: var(--ui-radius-full);
+
+  --background: var(--_bg);
+  --background-hover: var(--_bg-hover);
+  --border: var(--_border);
+  --border-hover: var(--border);
+  --border-width: 1px;
+  --padding-x: 7px;
+  --padding-y: 0px;
+  --radius: var(--_radius);
+  --text: var(--_fg);
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-xs);
+  min-height: 20px;
+  padding: var(--padding-y) var(--padding-x);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--text);
+  font-size: var(--ui-text-xs);
+  font-weight: var(--ui-weight-semibold);
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  vertical-align: middle;
+}
+
+/* Badges that are links or buttons */
+:is(a, button).ui-badge { cursor: pointer; transition: background-color var(--ui-dur-fast) var(--ui-ease), border-color var(--ui-dur-fast) var(--ui-ease); }
+:is(a, button).ui-badge:hover { background: var(--background-hover); border-color: var(--border-hover); }
+
+/* Variants */
+.ui-badge.ui-badge-solid {
+  --_bg: var(--ui-role-solid);
+  --_bg-hover: var(--ui-role-solid-hover);
+  --_fg: var(--ui-role-on-solid);
+  --_border: transparent;
+  --_dot: currentColor;
+}
+
+.ui-badge.ui-badge-soft {
+  --_bg: var(--ui-role-soft);
+  --_bg-hover: var(--ui-role-soft-hover);
+  --_fg: var(--ui-role-soft-ink);
+  --_border: transparent;
+  --_dot: var(--ui-role-solid);
+}
+
+.ui-badge.ui-badge-outline {
+  --_bg: transparent;
+  --_bg-hover: var(--ui-role-tint);
+  --_fg: var(--ui-role-ink);
+  --_border: var(--ui-role-border);
+  --_dot: var(--ui-role-solid);
+}
+
+/* Shapes */
+.ui-badge.ui-badge-pill { --_radius: var(--ui-radius-full); }
+.ui-badge.ui-badge-round { --_radius: var(--ui-radius-xs); }
+.ui-badge.ui-badge-square { --_radius: 0; }
+
+/* Counts: a circle for one digit, a pill after that. */
+.ui-badge.ui-badge-count {
+  --padding-x: 5px;
+  min-width: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-badge .ui-icon { width: 1.1em; height: 1.1em; }
+
+/* Indicator dot */
+.ui-badge-indicator {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--ui-radius-round);
+  background: var(--_dot, var(--ui-role-solid));
+  vertical-align: middle;
+}
+
+.ui-badge-indicator.ui-badge-indicator-live::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  animation: ui-badge-pulse 1.6s var(--ui-ease) infinite;
+}
+
+@keyframes ui-badge-pulse {
+  from { transform: scale(1); opacity: 0.7; }
+  to { transform: scale(2.6); opacity: 0; }
+}
+
+/* The duration tokens shrink to 1ms under reduced motion, which would make an
+   endless animation flicker, so the pulse is switched off outright. */
+@media (prefers-reduced-motion: reduce) {
+  .ui-badge-indicator.ui-badge-indicator-live::after { animation: none; }
+}

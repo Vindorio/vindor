@@ -1,0 +1,25 @@
+---
+version: 2.0.3
+title: elements story lustre_ui code
+file: ./test/ui_system/elements_stories_test.gleam
+test_name: elements_story_code_test
+---
+// tabs (lustre_ui)
+tabs.view(
+  attributes: [tabs.label("Feeds"), tabs.default_value("following")],
+  list: tabs.list([], [
+    tabs.trigger(name: "following", attributes: [], children: [html.text("Following")]),
+    tabs.trigger(name: "discover", attributes: [], children: [html.text("Discover")]),
+    tabs.trigger(name: "likes", attributes: [], children: [html.text("Likes")]),
+  ]),
+  content: tabs.content([], [
+    tabs.panel(name: "following", attributes: [], children: following()),
+    tabs.panel(name: "discover", attributes: [], children: discover()),
+    tabs.panel(name: "likes", attributes: [], children: likes()),
+  ]),
+)
+
+// toggle (lustre_ui)
+toggle.view([toggle.default_pressed(True)], [
+  html.text("Bold"),
+])

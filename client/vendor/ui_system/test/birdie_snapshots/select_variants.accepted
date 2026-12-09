@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: select variants
+file: ./test/ui_system/slider_test.gleam
+test_name: select_test
+---
+<div><span class="ui-select-wrapper"><select aria-label="Language" class="ui-select"><option class="ui-select-placeholder" disabled selected value>Pick one</option><option value="en">English</option><option selected value="ja">日本語</option></select></span><span class="ui-select-wrapper"><select aria-invalid="true" class="ui-select ui-input-small"></select></span></div>

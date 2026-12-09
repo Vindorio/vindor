@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: input container
+file: ./test/ui_system/input_test.gleam
+test_name: input_container_test
+---
+<div class="ui-input-container ui-input-large"><span class="ui-input-leading">https://</span><input aria-label="Website" class="ui-input"><span class="ui-input-trailing"><button>Go</button></span></div>

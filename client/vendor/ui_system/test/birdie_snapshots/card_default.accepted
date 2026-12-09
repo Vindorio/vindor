@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: card default
+file: ./test/ui_system/card_test.gleam
+test_name: card_default_test
+---
+<div class="ui-card"><div class="ui-card-header"><p class="ui-card-eyebrow">Guide</p><h3 class="ui-card-title">Layout</h3></div><div class="ui-card-content">Stacks and clusters.</div><div class="ui-card-footer"><button class="ui-button ui-button-small">Read</button></div></div>

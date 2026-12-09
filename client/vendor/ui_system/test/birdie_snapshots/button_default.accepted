@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: button default
+file: ./test/ui_system/button_test.gleam
+test_name: button_default_test
+---
+<button class="ui-button">Follow</button>

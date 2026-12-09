@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: breadcrumb single item
+file: ./test/ui_system/breadcrumb_test.gleam
+test_name: breadcrumb_single_item_test
+---
+<nav aria-label="Breadcrumb"><ol class="ui-breadcrumb ui-breadcrumb-dot"><li class="ui-breadcrumb-item"><span aria-current="page" class="ui-breadcrumb-current">Home</span></li></ol></nav>

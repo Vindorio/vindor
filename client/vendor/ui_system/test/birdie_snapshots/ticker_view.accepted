@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: ticker view
+file: ./test/ui_system/ticker_test.gleam
+test_name: first_value_shows_at_once_test
+---
+<span class="ui-ticker-inner" part="value"><span aria-hidden="true">120</span><span class="ui-visually-hidden">120</span></span>

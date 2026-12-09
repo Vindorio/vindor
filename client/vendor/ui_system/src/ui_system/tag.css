@@ -1,0 +1,83 @@
+/* Tag: mono text on the role's tint, with a 1px inset ring (TypeSafe). The
+   ring is an inset box-shadow so it adds no size, like a border would. */
+
+.ui-tag {
+  --_bg: var(--ui-role-tint);
+  --_fg: var(--ui-role-ink);
+  --_ring: color-mix(in srgb, var(--ui-role-solid) 28%, transparent);
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-xs);
+  min-height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--ui-radius-xs);
+  box-shadow: inset 0 0 0 1px var(--_ring);
+  background: var(--_bg);
+  color: var(--_fg);
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-xs);
+  font-weight: var(--ui-weight-medium);
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  vertical-align: middle;
+  transition:
+    background-color var(--ui-dur-fast) var(--ui-ease),
+    box-shadow var(--ui-dur-fast) var(--ui-ease),
+    color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-tag.ui-tag-large { min-height: 24px; padding: 0 8px; font-size: 0.75rem; }
+
+/* Variants */
+.ui-tag.ui-tag-soft { --_ring: transparent; }
+.ui-tag.ui-tag-outline { --_bg: transparent; }
+
+.ui-tag.ui-tag-solid {
+  --_bg: var(--ui-role-solid);
+  --_fg: var(--ui-role-on-solid);
+  --_ring: transparent;
+}
+
+button.ui-tag.ui-tag-outline:hover, a.ui-tag.ui-tag-outline:hover { --_bg: var(--ui-role-tint); }
+button.ui-tag.ui-tag-solid:hover, a.ui-tag.ui-tag-solid:hover { --_bg: var(--ui-role-solid-hover); }
+
+/* Tags that are buttons or links */
+button.ui-tag, a.ui-tag { cursor: pointer; }
+button.ui-tag:hover, a.ui-tag:hover { --_bg: var(--ui-role-tint-strong); }
+
+/* The decision */
+.ui-tag.ui-tag-selected {
+  --_bg: color-mix(in srgb, var(--ui-accent) 14%, transparent);
+  --_fg: var(--ui-accent-ink);
+  --_ring: var(--ui-accent);
+}
+
+button.ui-tag.ui-tag-selected:hover,
+a.ui-tag.ui-tag-selected:hover { --_bg: color-mix(in srgb, var(--ui-accent) 22%, transparent); }
+
+/* Remove button */
+.ui-tag.ui-tag-removable { padding-right: 2px; }
+
+.ui-tag-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-2xs);
+  background: transparent;
+  color: inherit;
+  opacity: 0.7;
+  cursor: pointer;
+  transition:
+    background-color var(--ui-dur-fast) var(--ui-ease),
+    opacity var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-tag-remove:hover { opacity: 1; background: var(--ui-role-tint-strong); }
+.ui-tag .ui-icon { width: 1.1em; height: 1.1em; }
+.ui-tag .ui-tag-remove .ui-icon { width: 12px; height: 12px; }

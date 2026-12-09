@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: cluster default
+file: ./test/ui_system/layout/cluster_test.gleam
+test_name: cluster_default_test
+---
+<div class="ui-cluster"><span>gleam</span><span>lustre</span></div>

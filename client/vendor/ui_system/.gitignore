@@ -1,0 +1,6 @@
+/build
+/.lustre
+/assets/ui_system.css
+*.beam
+*.ez
+erl_crash.dump

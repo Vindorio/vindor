@@ -1,0 +1,157 @@
+/* Confidence widget (TypeSafe): eyebrow + question on the left, the winning
+   confidence top-right, and a 180px bar chart with gridlines at 0/50/100%.
+   Only the winning bar gets the accent. */
+
+.ui-confidence {
+  --_plot: 180px;
+  --_axis: 2.75rem;
+  --_headroom: 1.25rem;
+
+  display: grid;
+  gap: var(--ui-space-xl);
+  margin: 0;
+  padding: var(--ui-space-xl);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  min-width: 18rem;
+}
+
+.ui-confidence-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ui-space-lg);
+}
+
+.ui-confidence-caption { display: grid; gap: var(--ui-space-xs); }
+
+.ui-confidence-eyebrow {
+  font-size: var(--ui-text-xs);
+  font-weight: var(--ui-weight-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-muted);
+}
+
+.ui-confidence-question {
+  font-size: var(--ui-text-md);
+  font-weight: var(--ui-weight-semibold);
+  line-height: var(--ui-leading-snug);
+}
+
+.ui-confidence-score { display: grid; justify-items: end; flex: none; }
+
+.ui-confidence-value {
+  font-size: 30px;
+  font-weight: var(--ui-weight-semibold);
+  line-height: 1;
+  color: var(--ui-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-confidence-score-label {
+  font-size: var(--ui-text-2xs);
+  font-weight: var(--ui-weight-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-muted);
+}
+
+/* Chart */
+.ui-confidence-chart {
+  position: relative;
+  padding-top: var(--_headroom);
+  padding-left: var(--_axis);
+}
+
+.ui-confidence-grid {
+  position: absolute;
+  top: var(--_headroom);
+  left: 0;
+  right: 0;
+  height: var(--_plot);
+  pointer-events: none;
+}
+
+.ui-confidence-gridline {
+  position: absolute;
+  left: var(--_axis);
+  right: 0;
+  bottom: var(--_at);
+  height: 0;
+  border-top: 1px solid var(--ui-border);
+}
+
+/* Each line's label sits in the axis gutter, centred on its line. */
+.ui-confidence-tick {
+  position: absolute;
+  right: calc(100% + var(--ui-space-sm));
+  top: 0;
+  transform: translateY(-50%);
+  font-family: var(--ui-font-mono);
+  font-size: 10px;
+  line-height: 1;
+  color: var(--ui-muted);
+  white-space: nowrap;
+}
+
+.ui-confidence-bars {
+  position: relative;
+  display: flex;
+  justify-content: space-around;
+  gap: var(--ui-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-confidence-bar {
+  display: grid;
+  grid-template-rows: var(--_plot) auto;
+  grid-template-areas: "plot" "label";
+  width: 21%;
+  min-width: 2.5rem;
+}
+
+.ui-confidence-plot {
+  grid-area: plot;
+  display: flex;
+  align-items: flex-end;
+}
+
+.ui-confidence-fill {
+  position: relative;
+  width: 100%;
+  height: calc(var(--_p) * 100%);
+  min-height: 1px;
+  background: var(--ui-border-strong);
+  transition: height var(--ui-dur-overlay) var(--ui-ease-overlay);
+}
+
+.ui-confidence-pct {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  padding-bottom: var(--ui-space-2xs);
+  text-align: center;
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-muted);
+}
+
+.ui-confidence-label {
+  grid-area: label;
+  padding-top: var(--ui-space-sm);
+  text-align: center;
+  font-size: var(--ui-text-sm);
+  color: var(--ui-ink-2);
+  overflow-wrap: anywhere;
+}
+
+.ui-confidence-winner .ui-confidence-fill { background: var(--ui-accent); }
+.ui-confidence-winner .ui-confidence-pct { color: var(--ui-accent-ink); font-weight: var(--ui-weight-semibold); }
+.ui-confidence-winner .ui-confidence-label { color: var(--ui-ink); font-weight: var(--ui-weight-semibold); }

@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: toggle variants
+file: ./test/ui_system/toggle_test.gleam
+test_name: toggle_variants_test
+---
+<div><button aria-pressed="true" class="ui-toggle ui-toggle-soft ui-toggle-small" type="button">Soft</button><button aria-pressed="false" class="ui-toggle ui-toggle-outline ui-toggle-large" type="button">Outline</button><button aria-pressed="true" class="ui-toggle ui-toggle-icon" disabled type="button">B</button></div>

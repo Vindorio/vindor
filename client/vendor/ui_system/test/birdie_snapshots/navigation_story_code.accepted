@@ -1,0 +1,32 @@
+---
+version: 2.0.3
+title: navigation story code
+file: ./test/playground/navigation_stories_test.gleam
+test_name: navigation_story_code_test
+---
+// stepper
+stepper.stepper([attribute.aria_label("Pursuit stage")], [
+  stepper.Step("Tracking", stepper.Done),
+  stepper.Step("Pursuing", stepper.Done),
+  stepper.Step("Bid ready", stepper.Current),
+  stepper.Step("Submitted", stepper.Upcoming),
+  stepper.Step("Won", stepper.Upcoming),
+])
+
+// app-bar
+app_bar.app_bar(
+  [],
+  brand: html.a([attribute.href("/")], [html.text("Vindor")]),
+  links: [
+    app_bar.link("/pursuits", "Pursuits", current: True),
+    app_bar.link("/search", "Search", current: False),
+    app_bar.link("/settings", "Settings", current: False),
+  ],
+  trailing: [
+    badge.badge([badge.soft(), role.success()], [
+      badge.indicator([]),
+      html.text("Synced"),
+    ]),
+    badge.count([role.danger()], 3),
+  ],
+)

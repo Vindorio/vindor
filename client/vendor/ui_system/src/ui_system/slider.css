@@ -1,0 +1,128 @@
+/* Slider: a native range input with an 8px track and a 20px round thumb.
+   The part left of the thumb is filled up to `--fill` (set from the value,
+   see slider.gleam); Firefox draws it with `::-moz-range-progress`. */
+
+.ui-slider {
+  --_track: 8px;
+  --_thumb: 20px;
+  --_fill-color: var(--ui-role-solid);
+  --_rest: var(--ui-border-strong);
+  --_thumb-bg: var(--ui-surface);
+  --_thumb-border: var(--ui-role-solid);
+
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 8rem;
+  height: var(--_thumb);
+  margin: 0;
+  padding: 0;
+  border-radius: var(--ui-radius-full);
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Track (WebKit/Blink): the fill is a hard-stop gradient at --fill. */
+.ui-slider::-webkit-slider-runnable-track {
+  height: var(--_track);
+  border-radius: var(--ui-radius-full);
+  background: linear-gradient(
+    to right,
+    var(--_fill-color) var(--fill, 0%),
+    var(--_rest) var(--fill, 0%)
+  );
+}
+
+.ui-slider:dir(rtl)::-webkit-slider-runnable-track {
+  background: linear-gradient(
+    to left,
+    var(--_fill-color) var(--fill, 0%),
+    var(--_rest) var(--fill, 0%)
+  );
+}
+
+.ui-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  width: var(--_thumb);
+  height: var(--_thumb);
+  margin-top: calc((var(--_track) - var(--_thumb)) / 2);
+  border: 2px solid var(--_thumb-border);
+  border-radius: var(--ui-radius-round);
+  background: var(--_thumb-bg);
+  transition:
+    background-color var(--ui-dur-fast) var(--ui-ease),
+    border-color var(--ui-dur-fast) var(--ui-ease),
+    transform var(--ui-dur-fast) var(--ui-ease);
+}
+
+/* Track and thumb (Firefox) */
+.ui-slider::-moz-range-track {
+  height: var(--_track);
+  border-radius: var(--ui-radius-full);
+  background: var(--_rest);
+}
+
+.ui-slider::-moz-range-progress {
+  height: var(--_track);
+  border-radius: var(--ui-radius-full);
+  background: var(--_fill-color);
+}
+
+.ui-slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--_thumb);
+  height: var(--_thumb);
+  border: 2px solid var(--_thumb-border);
+  border-radius: var(--ui-radius-round);
+  background: var(--_thumb-bg);
+  transition:
+    background-color var(--ui-dur-fast) var(--ui-ease),
+    border-color var(--ui-dur-fast) var(--ui-ease),
+    transform var(--ui-dur-fast) var(--ui-ease);
+}
+
+/* Hover and drag */
+.ui-slider:hover:not(:disabled) {
+  --_fill-color: var(--ui-role-solid-hover);
+  --_thumb-border: var(--ui-role-solid-hover);
+}
+
+.ui-slider:active:not(:disabled) { --_thumb-bg: var(--ui-role-soft); }
+.ui-slider:active:not(:disabled)::-webkit-slider-thumb { transform: scale(1.1); }
+.ui-slider:active:not(:disabled)::-moz-range-thumb { transform: scale(1.1); }
+
+.ui-slider:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Tick labels: zero-width spans spread between the thumb's two end
+   positions, so each label centres under the value it marks. */
+.ui-slider-field {
+  display: grid;
+  gap: var(--ui-space-xs);
+  min-width: 8rem;
+}
+
+.ui-slider-ticks {
+  display: flex;
+  justify-content: space-between;
+  padding-inline: 10px;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--ui-leading-tight);
+  user-select: none;
+}
+
+.ui-slider-tick {
+  display: flex;
+  justify-content: center;
+  width: 0;
+  white-space: nowrap;
+}

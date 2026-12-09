@@ -1,0 +1,71 @@
+/* Divider: a 1px rule, or a label between two rules. Vertical dividers are
+   keyed on aria-orientation so the <hr> tells assistive tech too.
+
+   lustre_ui's public variables (--colour, --gap, --margin, --size-x,
+   --size-y) are declared here, so the setter functions win. */
+
+.ui-divider {
+  --_color: var(--ui-border);
+  --_style: solid;
+
+  --colour: var(--_color);
+  --gap: var(--ui-space-md);
+  --margin: 0px;
+  --size-x: 1px;
+  --size-y: 1px;
+
+  flex: none;
+  align-self: stretch;
+  block-size: 0;
+  margin: var(--margin) 0;
+  border: 0;
+  border-block-start: var(--size-x) var(--_style) var(--colour);
+  color: var(--ui-muted);
+}
+
+.ui-divider.ui-divider-strong { --_color: var(--ui-border-strong); }
+.ui-divider.ui-divider-dashed { --_style: dashed; }
+
+.ui-divider[aria-orientation="vertical"] {
+  block-size: auto;
+  min-block-size: 1em;
+  inline-size: 0;
+  margin: 0 var(--margin);
+  border-block-start: 0;
+  border-inline-start: var(--size-y) var(--_style) var(--colour);
+}
+
+/* Labelled */
+.ui-divider.ui-divider-labelled {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  block-size: auto;
+  border: 0;
+  font-size: var(--ui-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ui-divider.ui-divider-labelled::before,
+.ui-divider.ui-divider-labelled::after {
+  content: "";
+  flex: 1 1 0;
+  border-block-start: var(--size-x) var(--_style) var(--colour);
+}
+
+.ui-divider.ui-divider-labelled[aria-orientation="vertical"] {
+  flex-direction: column;
+  inline-size: auto;
+  min-block-size: 4em;
+  border: 0;
+}
+
+.ui-divider.ui-divider-labelled[aria-orientation="vertical"]::before,
+.ui-divider.ui-divider-labelled[aria-orientation="vertical"]::after {
+  border-block-start: 0;
+  border-inline-start: var(--size-y) var(--_style) var(--colour);
+}

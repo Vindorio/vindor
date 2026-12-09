@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: prose widths
+file: ./test/ui_system/prose_test.gleam
+test_name: prose_widths_test
+---
+<div><div class="ui-prose ui-prose-narrow"><h2>Title</h2><p>Use <code>gleam add</code></p></div><div class="ui-prose ui-prose-wide"><h2>Title</h2><p>Use <code>gleam add</code></p></div><div class="ui-prose ui-prose-full"><h2>Title</h2><p>Use <code>gleam add</code></p></div><article class="ui-prose"><h2>Title</h2><p>Use <code>gleam add</code></p></article></div>

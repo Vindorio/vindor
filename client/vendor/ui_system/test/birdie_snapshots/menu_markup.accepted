@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: menu markup
+file: ./test/ui_system/menu_test.gleam
+test_name: menu_markup_test
+---
+<lustre-ui-menu class="ui-menu"><span class="ui-menu-trigger" slot="trigger"><button class="ui-button">Options</button></span><div class="ui-menu-list" role="menu" slot="menu"><div class="ui-menu-group-label" role="presentation">Post</div><div class="ui-menu-item" data-value="copy" role="menuitem" tabindex="-1">Copy link</div><div aria-disabled="true" class="ui-menu-item" data-value="pin" role="menuitem" tabindex="-1"><span aria-hidden="true" class="ui-menu-icon">📌</span>Pin<span aria-hidden="true" class="ui-menu-shortcut">⌘P</span></div><div class="ui-menu-separator" role="separator"></div><div class="ui-menu-item ui-menu-item-destructive ui-role-danger" data-value="delete" role="menuitem" tabindex="-1">Delete</div></div></lustre-ui-menu>

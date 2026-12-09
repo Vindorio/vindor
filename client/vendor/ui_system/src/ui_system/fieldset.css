@@ -1,0 +1,40 @@
+/* Fieldset: no browser border, an eyebrow legend, children in a grid. The
+   floated legend is not the "rendered legend", so it lays out like any
+   other child instead of sitting in the border. */
+
+.ui-fieldset {
+  display: grid;
+  gap: var(--ui-space-md);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ui-fieldset-legend {
+  float: left;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+  font-weight: var(--ui-weight-bold);
+  letter-spacing: 0.08em;
+  line-height: var(--ui-leading-tight);
+  text-transform: uppercase;
+}
+
+.ui-fieldset.ui-fieldset-bordered {
+  padding: var(--ui-space-lg);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+}
+
+.ui-fieldset.ui-fieldset-horizontal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-md) var(--ui-space-xl);
+}
+
+.ui-fieldset:disabled .ui-fieldset-legend { opacity: 0.6; }

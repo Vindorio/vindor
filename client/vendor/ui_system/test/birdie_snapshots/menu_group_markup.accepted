@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: menu group markup
+file: ./test/ui_system/menu_test.gleam
+test_name: menu_group_markup_test
+---
+<div aria-label="Share" class="ui-menu-group" role="group"><div aria-hidden="true" class="ui-menu-group-label">Share</div><div class="ui-menu-item" data-value="copy" role="menuitem" tabindex="-1">Copy</div></div>

@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: tabs view constructor
+file: ./test/ui_system/tabs_test.gleam
+test_name: tabs_view_constructor_test
+---
+<lustre-ui-tabs activation="manual" default-value="b" loop="false" orientation="vertical" tabs="[{&quot;value&quot;:&quot;a&quot;,&quot;label&quot;:&quot;&quot;,&quot;unread&quot;:false},{&quot;value&quot;:&quot;b&quot;,&quot;label&quot;:&quot;&quot;,&quot;unread&quot;:false}]"><span slot="tab-a"><strong>A</strong></span><span slot="tab-b">B</span><div slot="panel-a">Panel A</div><div slot="panel-b">Panel B</div></lustre-ui-tabs>

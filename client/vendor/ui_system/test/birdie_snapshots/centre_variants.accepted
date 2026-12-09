@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: centre variants
+file: ./test/ui_system/layout/centre_test.gleam
+test_name: centre_variants_test
+---
+<div><div class="ui-centre ui-centre-inline" style="--_max:40rem;;--_gutters:1rem;"><p>Centred</p></div><main class="ui-centre">Page</main></div>

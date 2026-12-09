@@ -1,0 +1,183 @@
+/* Text fields: Bluesky's TextField look. A filled box with a transparent
+   border; hover shows the border, focus tints the fill and colours the border
+   (the shared focus ring still shows). `.ui-textarea` and `.ui-select` share
+   this look, so their own files only add what differs. */
+
+.ui-input,
+.ui-textarea,
+.ui-select,
+.ui-input-container {
+  --_height: var(--ui-control-md);
+  --_px: 12px;
+  --_font: var(--ui-text-md);
+  --_radius: var(--ui-radius-sm);
+  --_bg: var(--ui-surface-3);
+  --_border: transparent;
+
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--_height);
+  margin: 0;
+  padding: 0 var(--_px);
+  border: 1px solid var(--_border);
+  border-radius: var(--_radius);
+  background: var(--_bg);
+  color: var(--ui-ink);
+  font-family: inherit;
+  font-size: var(--_font);
+  line-height: var(--ui-leading-snug);
+  transition:
+    background-color var(--ui-dur-fast) var(--ui-ease),
+    border-color var(--ui-dur-fast) var(--ui-ease);
+}
+
+/* Sizes */
+:is(.ui-input, .ui-textarea, .ui-select, .ui-input-container).ui-input-small {
+  --_height: var(--ui-control-sm);
+  --_px: 10px;
+  --_font: var(--ui-text-sm);
+}
+
+:is(.ui-input, .ui-textarea, .ui-select, .ui-input-container).ui-input-medium {
+  --_height: var(--ui-control-md);
+  --_px: 12px;
+  --_font: var(--ui-text-md);
+}
+
+:is(.ui-input, .ui-textarea, .ui-select, .ui-input-container).ui-input-large {
+  --_height: var(--ui-control-lg);
+  --_px: 14px;
+  --_font: var(--ui-text-md);
+  --_radius: var(--ui-radius-md);
+}
+
+.ui-input::placeholder,
+.ui-textarea::placeholder {
+  color: var(--ui-muted);
+  opacity: 1;
+}
+
+/* Hover, focus */
+:is(.ui-input, .ui-textarea, .ui-select, .ui-input-container):hover {
+  --_border: var(--ui-border-strong);
+}
+
+:is(.ui-input, .ui-textarea, .ui-select):focus,
+.ui-input-container:focus-within {
+  --_bg: var(--ui-primary-25);
+  --_border: var(--ui-focus);
+}
+
+/* Invalid: danger tint and border, stronger on focus */
+:is(.ui-input, .ui-textarea, .ui-select)[aria-invalid="true"],
+.ui-input-container:has(.ui-input[aria-invalid="true"]) {
+  --_bg: var(--ui-danger-25);
+  --_border: var(--ui-danger-300);
+}
+
+:is(.ui-input, .ui-textarea, .ui-select)[aria-invalid="true"]:focus,
+.ui-input-container:has(.ui-input[aria-invalid="true"]):focus-within {
+  --_border: var(--ui-danger-500);
+}
+
+:is(.ui-input, .ui-textarea, .ui-select)[aria-invalid="true"]:focus-visible,
+.ui-input-container:has(.ui-input[aria-invalid="true"]:focus-visible) {
+  outline-color: var(--ui-danger-500);
+}
+
+/* Disabled and read-only */
+:is(.ui-input, .ui-textarea, .ui-select):disabled,
+.ui-input-container:has(.ui-input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+  --_border: transparent;
+}
+
+:is(.ui-input, .ui-textarea):read-only:not(:disabled) {
+  --_bg: var(--ui-surface-2);
+  --_border: var(--ui-border);
+}
+
+/* Container: the box draws the field and the input inside goes bare. The
+   ring moves to the box when the input inside has visible focus. */
+.ui-input-container {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-sm);
+  cursor: text;
+}
+
+.ui-input-container:has(.ui-input:focus-visible) {
+  outline: var(--ui-focus-width) solid var(--ui-focus);
+  outline-offset: var(--ui-focus-offset);
+}
+
+.ui-input-container > .ui-input {
+  --_height: inherit;
+  --_px: inherit;
+  --_font: inherit;
+
+  flex: 1;
+  align-self: stretch;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  outline: none;
+}
+
+/* The box already fades a disabled input; don't fade it twice. */
+.ui-input-container > .ui-input:disabled {
+  opacity: 1;
+}
+
+.ui-input-leading,
+.ui-input-trailing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ui-space-xs);
+  color: var(--ui-muted);
+  white-space: nowrap;
+  transition: color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-input-leading svg,
+.ui-input-trailing svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+
+/* Icons placed straight in the container, lustre_ui style, look like the
+   slots' icons. */
+.ui-input-container > svg {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  color: var(--ui-muted);
+  transition: color var(--ui-dur-fast) var(--ui-ease);
+}
+
+/* The leading icon follows the focus colour, as in Bluesky. */
+.ui-input-container:focus-within .ui-input-leading,
+.ui-input-container:focus-within > svg:first-child {
+  color: var(--ui-focus);
+}
+
+.ui-input-container:has(.ui-input[aria-invalid="true"]) .ui-input-leading {
+  color: var(--ui-danger-500);
+}
+
+/* A button in a slot hugs the edge of the box. */
+.ui-input-trailing:has(.ui-button) {
+  margin-inline-end: calc(var(--_px) / -2);
+  cursor: default;
+}
+
+.ui-input-leading:has(.ui-button) {
+  margin-inline-start: calc(var(--_px) / -2);
+  cursor: default;
+}

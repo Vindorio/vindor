@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: schema fields
+file: ./test/ui_system/schema_test.gleam
+test_name: schema_fields_test
+---
+<div class="ui-schema"><div class="ui-schema-field"><div class="ui-schema-head"><code class="ui-schema-type">String</code><code class="ui-schema-name">text</code><span class="ui-schema-required">Required</span></div><p class="ui-schema-description">The post&#39;s text.</p></div><div class="ui-schema-field"><div class="ui-schema-head"><code class="ui-schema-type">Option(ReplyRef)</code><code class="ui-schema-name">reply</code></div><div class="ui-schema-children"><div class="ui-schema-field"><div class="ui-schema-head"><code class="ui-schema-type">StrongRef</code><code class="ui-schema-name">root</code><span class="ui-schema-required">Required</span></div><p class="ui-schema-description">Top of the thread.</p></div></div></div></div>

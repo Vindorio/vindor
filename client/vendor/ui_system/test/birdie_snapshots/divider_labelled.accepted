@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: divider labelled
+file: ./test/ui_system/divider_test.gleam
+test_name: divider_labelled_test
+---
+<div class="ui-divider ui-divider-labelled ui-divider-dashed"><span class="ui-divider-label">or</span></div>

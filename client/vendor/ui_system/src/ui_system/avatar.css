@@ -1,0 +1,82 @@
+/* Avatar: a circle for people, a rounded square for feeds and bots (8px, or
+   3px at 32px and under). Initials sit under the picture, so they show while
+   it loads or if it fails. */
+
+.ui-avatar {
+  --_size: 42px;
+  --_font: 0.9375rem;
+  --_radius: var(--ui-radius-round);
+
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--_size);
+  height: var(--_size);
+  border-radius: var(--_radius);
+  background: var(--ui-role-soft);
+  color: var(--ui-role-soft-ink);
+  font-size: var(--_font);
+  font-weight: var(--ui-weight-semibold);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  vertical-align: middle;
+  user-select: none;
+}
+
+.ui-avatar-fallback,
+.ui-avatar-image {
+  grid-area: 1 / 1;
+  border-radius: inherit;
+}
+
+.ui-avatar-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Hide alt text and the broken-image glyph if the picture fails. */
+  color: transparent;
+  font-size: 0;
+}
+
+/* Sizes */
+.ui-avatar.ui-avatar-tiny { --_size: 24px; --_font: 0.625rem; }
+.ui-avatar.ui-avatar-small { --_size: 32px; --_font: 0.75rem; }
+.ui-avatar.ui-avatar-medium { --_size: 42px; --_font: 0.9375rem; }
+.ui-avatar.ui-avatar-large { --_size: 56px; --_font: 1.1875rem; }
+.ui-avatar.ui-avatar-huge { --_size: 80px; --_font: 1.75rem; }
+
+/* Shapes. min() keeps the 3px corner at zero in square radius mode. */
+.ui-avatar.ui-avatar-person { --_radius: var(--ui-radius-round); }
+.ui-avatar.ui-avatar-square { --_radius: var(--ui-radius-sm); }
+.ui-avatar.ui-avatar-square:is(.ui-avatar-tiny, .ui-avatar-small) { --_radius: min(3px, var(--ui-radius-sm)); }
+
+/* Status dot: a quarter of the avatar, ringed in the page colour. */
+.ui-avatar.ui-avatar-online::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: max(8px, calc(var(--_size) * 0.24));
+  height: max(8px, calc(var(--_size) * 0.24));
+  border-radius: var(--ui-radius-round);
+  background: var(--ui-success-500);
+  box-shadow: 0 0 0 2px var(--ui-page);
+}
+
+.ui-avatar.ui-avatar-square.ui-avatar-online::after { right: -2px; bottom: -2px; }
+
+/* Stack: later avatars overlap earlier ones by about a third. */
+.ui-avatar-stack {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+}
+
+.ui-avatar-stack > .ui-avatar {
+  box-shadow: 0 0 0 2px var(--ui-page);
+}
+
+.ui-avatar-stack > .ui-avatar + .ui-avatar {
+  margin-inline-start: calc(var(--_size) * -0.3);
+}

@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: kbd variants
+file: ./test/ui_system/kbd_test.gleam
+test_name: kbd_test
+---
+<div><kbd class="ui-kbd">Esc</kbd><kbd class="ui-kbd-shortcut ui-kbd-small"><kbd class="ui-kbd">⌘</kbd><kbd class="ui-kbd">K</kbd></kbd><kbd class="ui-kbd-shortcut ui-kbd-large"><kbd class="ui-kbd">Ctrl</kbd><span aria-hidden="true" class="ui-kbd-plus">+</span><kbd class="ui-kbd">Shift</kbd><span aria-hidden="true" class="ui-kbd-plus">+</span><kbd class="ui-kbd">P</kbd></kbd></div>

@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: schema signature
+file: ./test/ui_system/schema_test.gleam
+test_name: schema_signature_test
+---
+<code class="ui-schema-type">fn(a) -&gt; b</code>

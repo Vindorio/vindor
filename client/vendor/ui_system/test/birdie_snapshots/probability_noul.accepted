@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: probability noul
+file: ./test/ui_system/probability_test.gleam
+test_name: probability_noul_test
+---
+<div class="ui-noul"><div aria-hidden="true" class="ui-noul-bar"><span class="ui-noul-part ui-noul-yes" style="--_p:0.3;"></span><span class="ui-noul-part ui-noul-no ui-probability-winner" style="--_p:0.62;"></span><span class="ui-noul-part ui-noul-unknown" style="--_p:0.08;"></span></div><ul class="ui-noul-legend"><li class="ui-noul-key ui-noul-yes"><span class="ui-noul-swatch"></span><span class="ui-noul-name">Yes</span><span class="ui-noul-pct">30%</span></li><li class="ui-noul-key ui-noul-no ui-probability-winner"><span class="ui-noul-swatch"></span><span class="ui-noul-name">No</span><span class="ui-noul-pct">62%</span><span class="ui-visually-hidden">, most likely</span></li><li class="ui-noul-key ui-noul-unknown"><span class="ui-noul-swatch"></span><span class="ui-noul-name">Unknown</span><span class="ui-noul-pct">8%</span></li></ul></div>

@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: popover markup
+file: ./test/ui_system/popover_test.gleam
+test_name: popover_markup_test
+---
+<lustre-ui-popover aria-expanded="true" class="ui-popover" equal-width placement="right-start" style="--gap:12px;"><span class="ui-popover-trigger" slot="trigger"><button class="ui-button">Filters</button></span><div class="ui-popover-content" role="dialog" slot="content"><p>Only replies</p></div></lustre-ui-popover>

@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: spinner default
+file: ./test/ui_system/spinner_test.gleam
+test_name: spinner_default_test
+---
+<span class="ui-spinner" role="status"><span class="ui-visually-hidden">Loading</span><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" fill="none" focusable="false" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10" stroke="currentColor" stroke-linecap="round" stroke-width="2.5"></path></svg></span>

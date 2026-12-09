@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: badge counts
+file: ./test/ui_system/badge_test.gleam
+test_name: badge_count_test
+---
+<div><span class="ui-badge ui-badge-count">7</span><span class="ui-badge ui-badge-count ui-role-danger">99</span><span class="ui-badge ui-badge-count ui-role-danger">99+</span></div>

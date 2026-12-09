@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: app bar bare
+file: ./test/ui_system/app_bar_test.gleam
+test_name: app_bar_bare_test
+---
+<header class="ui-app-bar ui-role-base"><div class="ui-app-bar-inner"><div class="ui-app-bar-brand">Vindor</div></div></header>

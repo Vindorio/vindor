@@ -1,0 +1,173 @@
+/* Button: colour × variant × size × shape. Hover and press darken the role's
+   solid colour one step (color-mix), so there is no per-colour CSS.
+
+   Variants, sizes and shapes set private --_x variables. The public ones
+   (--background, --border, --height, --padding-x, --radius, --text, …) are
+   lustre_ui's: they are declared here from the private ones, so a value set
+   inline by a setter function (or by your own CSS) wins, and a value set on
+   an ancestor does not leak in. */
+
+.ui-button {
+  --_bg: var(--ui-role-solid);
+  --_bg-hover: var(--ui-role-solid-hover);
+  --_bg-active: var(--ui-role-solid-active);
+  --_fg: var(--ui-role-on-solid);
+  --_border: transparent;
+  --_height: var(--ui-control-md);
+  --_px: 18px;
+  --_gap: 6px;
+  --_font: var(--ui-text-sm);
+  --_radius: var(--ui-radius-full);
+
+  --background: var(--_bg);
+  --background-hover: var(--_bg-hover);
+  --border: var(--_border);
+  --border-hover: var(--border);
+  --border-width: 1px;
+  --height: var(--_height);
+  --min-height: var(--height);
+  --padding-x: var(--_px);
+  --radius: var(--_radius);
+  --text: var(--_fg);
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--_gap);
+  min-height: var(--min-height);
+  padding: 0 var(--padding-x);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--_font);
+  font-weight: var(--ui-weight-semibold);
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--ui-dur-fast) var(--ui-ease),
+    border-color var(--ui-dur-fast) var(--ui-ease),
+    color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-button:hover { background: var(--background-hover); border-color: var(--border-hover); }
+.ui-button:active { background: var(--_bg-active); }
+
+/* Variants */
+.ui-button.ui-button-solid {
+  --_bg: var(--ui-role-solid);
+  --_bg-hover: var(--ui-role-solid-hover);
+  --_bg-active: var(--ui-role-solid-active);
+  --_fg: var(--ui-role-on-solid);
+  --_border: transparent;
+}
+
+.ui-button.ui-button-soft {
+  --_bg: var(--ui-role-soft);
+  --_bg-hover: var(--ui-role-soft-hover);
+  --_bg-active: var(--ui-role-tint-strong);
+  --_fg: var(--ui-role-soft-ink);
+  --_border: transparent;
+}
+
+.ui-button.ui-button-outline {
+  --_bg: transparent;
+  --_bg-hover: var(--ui-role-tint);
+  --_bg-active: var(--ui-role-tint-strong);
+  --_fg: var(--ui-role-ink);
+  --_border: var(--ui-role-border);
+}
+
+.ui-button.ui-button-ghost {
+  --_bg: transparent;
+  --_bg-hover: var(--ui-role-tint);
+  --_bg-active: var(--ui-role-tint-strong);
+  --_fg: var(--ui-role-ink);
+  --_border: transparent;
+}
+
+/* Sizes */
+.ui-button.ui-button-tiny { --_height: 24px; --_px: 10px; --_gap: 3px; --_font: var(--ui-text-xs); }
+.ui-button.ui-button-small { --_height: var(--ui-control-sm); --_px: 14px; --_gap: 5px; --_font: var(--ui-text-sm); }
+.ui-button.ui-button-medium { --_height: var(--ui-control-md); --_px: 18px; --_font: var(--ui-text-sm); }
+.ui-button.ui-button-large { --_height: var(--ui-control-lg); --_px: 24px; --_font: var(--ui-text-md); }
+.ui-button.ui-button-icon { --_px: 0; width: var(--height); flex: none; }
+.ui-button.ui-button-full { display: flex; width: 100%; }
+
+/* Shapes */
+.ui-button.ui-button-pill { --_radius: var(--ui-radius-full); }
+.ui-button.ui-button-round { --_radius: var(--ui-radius-sm); }
+.ui-button.ui-button-square { --_radius: 0; }
+.ui-button.ui-button-icon.ui-button-pill,
+.ui-button.ui-button-icon:not(.ui-button-round, .ui-button-square) { --_radius: var(--ui-radius-round); }
+[data-ui-radius="square"] .ui-button.ui-button-icon:not(.ui-button-round) { --_radius: 0; }
+
+.ui-button svg { width: 1.15em; height: 1.15em; flex: none; }
+
+/* States */
+.ui-button:disabled,
+.ui-button[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.ui-button[aria-busy="true"] {
+  position: relative;
+  color: transparent;
+  pointer-events: none;
+}
+
+.ui-button[aria-busy="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  border: 2px solid var(--text);
+  border-right-color: transparent;
+  animation: ui-spin 500ms linear infinite;
+}
+
+@keyframes ui-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-button[aria-busy="true"]::after { animation-duration: 1.5s; }
+}
+
+/* Badges inside buttons */
+.ui-button-count,
+.ui-button-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.6em;
+  height: 1.6em;
+  padding: 0 0.45em;
+  border-radius: var(--ui-radius-full);
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-button-shortcut { display: inline-flex; align-items: center; gap: 2px; margin-left: 2px; }
+
+/* lustre_ui's --separator: a character drawn between the keys. */
+.ui-button-shortcut > kbd + kbd::before { content: var(--separator, none); margin-inline-end: 2px; }
+
+.ui-button-shortcut kbd {
+  font-family: var(--ui-font-mono);
+  font-size: 0.8em;
+  font-weight: 500;
+  min-width: 1.6em;
+  padding: 1px 4px;
+  border-radius: var(--ui-radius-xs);
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  opacity: 0.85;
+}

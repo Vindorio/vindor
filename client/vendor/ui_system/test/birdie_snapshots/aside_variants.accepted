@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: aside variants
+file: ./test/ui_system/layout/aside_test.gleam
+test_name: aside_variants_test
+---
+<div><div class="ui-aside ui-aside-content-first" style="--min:60%;;--_side:14rem;"><nav>Links</nav><div>Content</div></div><div class="ui-aside ui-aside-content-last ui-aside-align-start"><nav>Links</nav><div>Content</div></div><div class="ui-aside ui-aside-align-centre ui-aside-packed"><nav>Links</nav><div>Content</div></div><div class="ui-aside ui-aside-align-end ui-aside-tight"><nav>Links</nav><div>Content</div></div><div class="ui-aside ui-aside-stretch ui-aside-relaxed"><nav>Links</nav><div>Content</div></div><div class="ui-aside ui-aside-loose" style="--gap:1rem;"><nav>Links</nav><div>Content</div></div><section class="ui-aside"><nav>Links</nav><div>Content</div></section><div class="ui-aside" style="--min:10%;"><nav>Links</nav><div>Content</div></div><div class="ui-aside" style="--min:20rem;"><nav>Links</nav><div>Content</div></div></div>

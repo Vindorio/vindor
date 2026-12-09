@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: stat tile
+file: ./test/ui_system/stat_test.gleam
+test_name: stat_tile_test
+---
+<dl class="ui-stat"><dt class="ui-stat-label">Evals run</dt><dd class="ui-stat-value">12,480</dd><dd class="ui-stat-foot"><span class="ui-stat-delta ui-stat-up"><span aria-hidden="true" class="ui-stat-arrow">▲</span><span class="ui-visually-hidden">up </span>+4.2%</span><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="ui-stat-sparkline" focusable="false" preserveAspectRatio="none" viewBox="0 0 100 32"><polyline class="ui-stat-sparkline-line" points="0,30 33.33,16 66.67,23 100,2" vector-effect="non-scaling-stroke"></polyline></svg></dd></dl>

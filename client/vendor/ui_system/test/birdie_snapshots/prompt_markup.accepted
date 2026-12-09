@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: prompt markup
+file: ./test/ui_system/dialog_test.gleam
+test_name: prompt_markup_test
+---
+<lustre-ui-dialog class="ui-dialog-host ui-prompt" open="false"><dialog class="ui-dialog"><h2 class="ui-dialog-title ui-prompt-title">Delete post?</h2><p class="ui-dialog-description ui-prompt-description">This can&#39;t be undone.</p><div class="ui-prompt-actions"><button class="ui-button ui-prompt-confirm ui-button-large ui-button-full ui-role-danger" type="button">Delete</button><button class="ui-button ui-prompt-cancel ui-button-soft ui-button-large ui-button-full ui-role-base" data-ui-dialog-close="cancel" type="button">Cancel</button></div></dialog></lustre-ui-dialog>

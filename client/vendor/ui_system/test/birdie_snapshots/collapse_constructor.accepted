@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: collapse constructor
+file: ./test/ui_system/collapse_test.gleam
+test_name: collapse_constructor_test
+---
+<lustre-ui-collapse class="ui-collapse-no-chevron" default-expanded="true" style="--duration:200ms;"><span slot="trigger">Show details</span><p>Hidden until expanded.</p></lustre-ui-collapse>

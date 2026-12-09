@@ -1,0 +1,31 @@
+/* Copy pill (atproto.com code blocks). The host is styled from the light DOM;
+   the button lives in the shadow root and is styled by the adopted bundle. */
+
+lustre-ui-copy-button { display: inline-block; }
+
+.ui-copy-button {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-full);
+  background: var(--ui-surface);
+  color: var(--ui-ink-2);
+  font-family: var(--ui-font-sans);
+  font-size: var(--ui-text-xs);
+  font-weight: var(--ui-weight-semibold);
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--ui-dur-fast) var(--ui-ease),
+    color var(--ui-dur-fast) var(--ui-ease),
+    border-color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-copy-button:hover { background: var(--ui-surface-3); color: var(--ui-ink); }
+
+.ui-copy-button[data-copied="true"] {
+  border-color: var(--ui-success-500);
+  color: var(--ui-success-700);
+}

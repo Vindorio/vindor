@@ -1,0 +1,21 @@
+/* Page defaults and the one focus ring every interactive element shares. */
+:root {
+  font-family: var(--ui-font-sans);
+  font-size: 100%;
+  font-feature-settings: "cv11", "ss01";
+  font-variant-ligatures: no-contextual;
+  background: var(--ui-page);
+  color: var(--ui-ink);
+  accent-color: var(--ui-role-solid);
+}
+
+body { font-size: var(--ui-text-md); line-height: var(--ui-leading-snug); }
+
+:focus-visible {
+  outline: var(--ui-focus-width) solid var(--ui-focus);
+  outline-offset: var(--ui-focus-offset);
+}
+
+::selection { background: color-mix(in srgb, var(--ui-accent) 30%, transparent); }
+
+code, kbd, samp, pre { font-family: var(--ui-font-mono); }

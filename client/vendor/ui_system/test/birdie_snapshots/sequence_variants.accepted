@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: sequence variants
+file: ./test/ui_system/layout/sequence_test.gleam
+test_name: sequence_variants_test
+---
+<div><div class="ui-sequence" data-split-at="3" style="--break:40rem;"><div>A</div><div>B</div></div><div class="ui-sequence  ui-sequence-packed"><div>A</div><div>B</div></div><div class="ui-sequence ui-sequence-tight" data-split-at="20"><div>A</div><div>B</div></div><div class="ui-sequence ui-sequence-relaxed"><div>A</div><div>B</div></div><div class="ui-sequence ui-sequence-loose" style="--gap:3px;"><div>A</div><div>B</div></div><section class="ui-sequence"><div>A</div><div>B</div></section></div>

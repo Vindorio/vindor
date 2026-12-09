@@ -1,0 +1,7 @@
+---
+version: 2.0.3
+title: tooltip view markup
+file: ./test/ui_system/tooltip_test.gleam
+test_name: tooltip_view_markup_test
+---
+<lustre-ui-tooltip align="end" class="ui-tooltip" delay="100" offset="10.0" side="right"><span class="ui-tooltip-trigger" slot="trigger"><button>S</button></span><span class="ui-tooltip-content" role="tooltip" slot="content">Save</span></lustre-ui-tooltip>

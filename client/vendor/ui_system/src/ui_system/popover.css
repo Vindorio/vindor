@@ -1,0 +1,29 @@
+/* Popover: a surface panel with a 1px border, medium radius and the one
+   shadow floating things get. Motion and placement come from .ui-overlay. */
+
+/* --gap is lustre_ui's variable for the trigger-to-panel distance; the panel
+   resolves it as its column-gap, which the positioning code reads. */
+lustre-ui-popover {
+  --gap: 8px;
+  display: inline-block;
+}
+
+.ui-popover-trigger { display: contents; }
+
+.ui-popover-panel {
+  column-gap: var(--gap, 8px);
+  box-sizing: border-box;
+  max-width: min(360px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  padding: var(--ui-space-lg);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  box-shadow: var(--ui-shadow-md);
+  font-size: var(--ui-text-sm);
+  line-height: var(--ui-leading-relaxed);
+}
+
+.ui-popover-content { display: block; }

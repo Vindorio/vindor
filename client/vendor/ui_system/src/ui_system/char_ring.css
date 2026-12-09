@@ -1,0 +1,50 @@
+/* Character ring: Bluesky's composer counter. A 1px track with a 3px arc in
+   the role's solid colour; warning in the last 10%; a danger pie past the
+   limit with the overflow count beside it. */
+
+.ui-char-ring {
+  --_size: 30px;
+  --_arc: var(--ui-role-solid);
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-xs);
+  vertical-align: middle;
+  font-size: var(--ui-text-sm);
+  font-weight: var(--ui-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.ui-char-ring-svg {
+  width: var(--_size);
+  height: var(--_size);
+  flex: none;
+  overflow: visible;
+}
+
+.ui-char-ring-track {
+  fill: none;
+  stroke: var(--ui-border);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.ui-char-ring-fill {
+  fill: none;
+  stroke: var(--_arc);
+  stroke-width: 3;
+  transition:
+    stroke-dasharray var(--ui-dur-fast) var(--ui-ease),
+    stroke var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ui-char-ring-warning { --_arc: var(--ui-warning-500); }
+
+.ui-char-ring-pie { fill: var(--ui-danger-500); }
+
+.ui-char-ring-count { color: var(--ui-danger-600); }
+
+/* Sizes */
+.ui-char-ring.ui-char-ring-small { --_size: 20px; font-size: var(--ui-text-xs); }
+.ui-char-ring.ui-char-ring-medium { --_size: 30px; }
