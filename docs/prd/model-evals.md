@@ -1,0 +1,79 @@
+# Model tiers, chosen by eval
+
+Status: planned. Written 2026-12-08.
+
+## Why
+The router sends a task to Jev or to "something else". Nothing yet says what the something
+else is, or shows that 0.80 is the right confidence to escalate at. This extends `make eval`
+so each choice is measured on labelled data before it goes into the app.
+
+## What each part decides
+| Part | Who decides | Why |
+|---|---|---|
+| Router | Rules in code | Deterministic, unit-tested, no eval |
+| Engine gate and `apply` | Code | Must be pure for replay |
+| Tier 1: typed yes/no, score and choice questions | Jev | Cheapest, returns a calibrated probability |
+| Tier 2: items where tier 1 is unsettled | A small model on this computer | Free per call |
+| Tier 3: items tier 2 can't settle, and the written reason for the review queue | A hosted LLM | The only tier that writes prose; costs the most |
+
+Tasks a model decides today: same-entity name match (Stats), route for a profile and a
+contract (prime, team, pass), and the lead board's yes/no notice questions.
+
+## The evals
+| # | Eval | Data | Measures | Status |
+|---|---|---|---|---|
+| E1 | Name match: are two names the same entity? | `server/priv/eval/names.jsonl`, 200 pairs | Accuracy, calibration (Brier score, reliability table), unsettled rate, cost, latency | New |
+| E2 | Route: prime, team or pass | `golden.jsonl`, grown from 14 to about 50 | Routes right, agreement with rules, rank order | Exists for Jev and rules |
+| E3 | Notice questions | `notices.jsonl`, grown from 17 to about 50 | Right, wrong, unsettled | Exists for Jev |
+| E4 | Escalation threshold | E1's saved answers | For each threshold from 0.60 to 0.95: share escalated, final accuracy, cost per item | New, no model calls |
+
+E1 labels come from the public data. The same UEI under different spellings is a positive
+pair, and it is the same entity by definition. Different UEIs with similar names are hard
+negatives, and those labels can be wrong: one company can hold two registrations. Jev picks
+the ones a person checks: every two-UEI pair it reads as the same at 50% or more (3 of 100
+on 2026-12-08). `scripts/check-names.py` shows each with both addresses and parents. The
+cost: a wrong label that Jev agrees with is never looked at, and Jev is scored as right on
+it. A first design had a person check a random 30; it showed same-UEI pairs first, where
+there is nothing to decide.
+
+## Contenders
+| Contender | Kind | Cost per run of E1 (estimate) |
+|---|---|---|
+| Normalise and compare (lowercase, strip LLC and Inc, token overlap) | Baseline, no model | Free |
+| Embedding cosine with blink-8M (`vgj/model2vec`, `vgj/vectors`) | Baseline, no LLM | Free |
+| Jev, pinned to `jev-1.14.0` | Tier 1 | About $0.003 for 200 pairs |
+| Gemma 4 E2B, 4-bit | Tier 2, local | Free, about 2.4 GB VRAM |
+| Qwen3.5 4B | Tier 2, local | Free, about 3.1 GB VRAM |
+| Claude Haiku 5.5 | Tier 3, hosted | Needs a key; estimated and approved before any run |
+
+The two local models are the ones `llmfit` 1.1.22 ranked highest for this machine (GTX 1650,
+4 GB VRAM, 30 GB RAM) on 2026-12-08.
+
+## How a tier gets its model
+- A contender clears the bar at 95% accuracy on E1, with stated confidence within 10 points
+  of observed accuracy in every bin of the reliability table. Both numbers are proposals.
+- The cheapest contender that clears it takes tier 1. If a baseline clears it, tier 1 has no
+  model.
+- E4 picks the threshold: the lowest one where final accuracy is 95% or more and 20% or
+  fewer items escalate.
+- If nothing clears the bar, the report says so and nothing changes in the app.
+
+## Rules
+- Tests never call Jev or any billed model.
+- Every model answer is cached by the hash of its request, so a rerun is free.
+- A billed run of a new kind gets a token and dollar estimate first.
+
+## Steps
+1. Build `names.jsonl` candidates from the USAspending rows in `server/stats.db`; check the
+   labels Jev disputes.
+2. One answerer interface in `vgj/eval`: a contender is a function from a pair to an answer
+   and a probability.
+3. Run the two baselines and Jev on E1; save answers under `server/priv/eval/results/`.
+4. Install a local model server, pull the two local models, run E1.
+5. E4 sweep and the report: `make eval` writes `docs/eval-report.md`.
+6. Grow E2 and E3 to about 50 rows each and run every contender on them.
+7. Optional: tier 3 with a hosted LLM, after an estimate.
+
+## Done when
+`docs/eval-report.md` names one contender per tier and one threshold, or says that none
+cleared the bar, and `make test` passes with no key set.

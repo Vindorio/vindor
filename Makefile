@@ -25,7 +25,7 @@ DB = server/vindor-gleam-jev.db
 
 UI_SYSTEM = /home/gudetimes/github/_gleam/ui_system
 
-.PHONY: run model client ui-css vendor-ui test eval key data reset pull ingest alert daily leads leads-go stats-data stats-suggest
+.PHONY: run model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest
 
 run: $(MODEL) $(BUNDLE)
 	cd server && $(GLEAM) run
@@ -60,6 +60,12 @@ test: $(MODEL)
 # Score the rules, and Jev when there is a key, against priv/eval/golden.jsonl.
 eval: $(MODEL)
 	cd server && $(GLEAM) run -m vgj/eval
+
+# The name-match eval: every contender it can reach reads priv/eval/names.jsonl,
+# and the scores go to docs/eval-report.md. Jev is asked when there is a key; a
+# model on this computer when VGJ_LOCAL_ENDPOINT and VGJ_LOCAL_MODELS are set.
+eval-names: $(MODEL)
+	cd server && $(GLEAM) run -m vgj/eval/names
 
 # Save the Jev key that is on the clipboard to .env, then check it works.
 key:
