@@ -7,6 +7,10 @@
 //// Hosted: PORT (listen on 0.0.0.0), VGJ_READONLY=1 (no writes, no Jev),
 //// VGJ_DAILY_REFRESH=1 (see `vgj/refresh`), VGJ_OUTREACH_DATABASE_URL (for
 //// unsubscribe links). See `vgj/config`.
+//// atproto: VGJ_SECRET_KEY (seals sign-ins and signs the session cookie;
+//// without it sign-ins last until restart), VGJ_OAUTH_URL (this server's
+//// public URL for OAuth; without it the localhost dev client is used),
+//// VGJ_JETSTREAM=1 (run the Jetstream reader). See `vgj/atproto/account`.
 
 import envoy
 import gleam/erlang/process
@@ -19,6 +23,8 @@ import gleam/string
 import gleam/time/duration
 import gleam/time/timestamp
 import mist
+import vgj/atproto/account as atproto
+import vgj/atproto/jetstream_live
 import vgj/config
 import vgj/db
 import vgj/health
@@ -145,6 +151,35 @@ pub fn main() -> Nil {
     Error(Nil) -> option.None
   }
 
+  // One secret signs the session cookie and seals stored tokens, so both
+  // survive a restart when it is set.
+  let secret = case envoy.get("VGJ_SECRET_KEY") {
+    Ok(key) if key != "" -> key
+    _ -> {
+      io.println(
+        "atproto: VGJ_SECRET_KEY not set; sign-ins last until the server restarts",
+      )
+      wisp.random_string(64)
+    }
+  }
+  // Sign-in writes sessions, so the read-only site has none.
+  let atproto_auth = case readonly {
+    True -> option.None
+    False ->
+      option.Some(atproto.auth(
+        option.from_result(envoy.get("VGJ_OAUTH_URL")),
+        port,
+        secret,
+      ))
+  }
+  case config.jetstream(envoy.get) {
+    True -> {
+      io.println("atproto: Jetstream reader on")
+      jetstream_live.start(db_path)
+    }
+    False -> Nil
+  }
+
   let ctx =
     router.Context(
       db_path:,
@@ -154,9 +189,10 @@ pub fn main() -> Nil {
       jev_key:,
       readonly:,
       outreach:,
+      atproto: atproto_auth,
     )
   let assert Ok(_) =
-    wisp_mist.handler(router.handle(_, ctx), wisp.random_string(64))
+    wisp_mist.handler(router.handle(_, ctx), secret)
     |> mist.new
     |> mist.bind(host)
     |> mist.port(port)

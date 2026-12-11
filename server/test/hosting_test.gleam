@@ -70,6 +70,7 @@ fn context(readonly: Bool) -> router.Context {
     jev_key: fn() { option.None },
     readonly:,
     outreach: option.None,
+    atproto: option.None,
   )
 }
 

@@ -18,6 +18,8 @@
 //// GET  /api/stats/…                     the Stats screens: see `vgj/stats/api`
 //// POST /api/stats/verdict/<id>/<answer> an answer about names that match
 //// GET or POST /unsubscribe/<token>      an email's unsubscribe link: see `vgj/unsubscribe`
+//// /oauth/…, GET /api/me, POST /api/me/profile, GET /api/records
+////                                       atproto sign-in and records: see `vgj/atproto/account`
 ////
 //// With `readonly` (VGJ_READONLY=1, the public site) every `/api` request
 //// other than GET is refused with 403, before it reaches its handler, and
@@ -38,6 +40,7 @@ import pog
 import simplifile
 import sqlight
 import vgj/alert
+import vgj/atproto/account as atproto
 import vgj/clock
 import vgj/db
 import vgj/health
@@ -63,6 +66,8 @@ pub type Context {
     readonly: Bool,
     /// The outreach sender's Postgres, for unsubscribe links.
     outreach: Option(pog.Connection),
+    /// atproto sign-in. None on the read-only site.
+    atproto: Option(atproto.Auth),
   )
 }
 
@@ -74,6 +79,14 @@ pub fn handle(req: Request, ctx: Context) -> Response {
   use <- wisp.serve_static(req, under: "/", from: ctx.static)
   case wisp.path_segments(req) {
     ["unsubscribe", token] -> unsubscribe_link(req, token, ctx)
+    ["oauth", ..rest] ->
+      case ctx.atproto {
+        option.Some(auth) -> {
+          use conn <- sqlight.with_connection(ctx.db_path)
+          atproto.oauth_routes(req, rest, conn, auth)
+        }
+        option.None -> wisp.not_found()
+      }
     ["api", ..] if ctx.readonly && req.method != http.Get -> {
       drain(req)
       error(403, "read-only: this copy of Vindor takes no changes")
@@ -117,6 +130,13 @@ fn api(req: Request, path: List(String), ctx: Context) -> Response {
     http.Get, ["monitor"] -> monitor(req, conn, ctx)
     http.Post, ["jev", "ping"] -> ping(conn, ctx)
     http.Post, ["alert", "send"] -> send_alert(conn, ctx)
+    http.Get, ["me"] -> atproto.me(req, conn, ctx.atproto)
+    http.Post, ["me", "profile"] ->
+      case ctx.atproto {
+        option.Some(auth) -> atproto.publish_profile(req, conn, auth)
+        option.None -> error(404, "sign-in is off on this copy")
+      }
+    http.Get, ["records"] -> atproto.records(req, conn)
     http.Get, ["pursuits"] -> pursuits(conn)
     http.Get, ["pursuits", id] -> pursuit_detail(conn, id)
     http.Post, ["pursuits", id] -> track(conn, id, ctx)

@@ -50,6 +50,13 @@ pub fn refresh_on_boot(env: Env) -> Bool {
   flag(env, "VGJ_REFRESH_ON_BOOT")
 }
 
+/// Whether the server reads the AT Protocol Jetstream into the event log
+/// (`vgj/atproto/jetstream_live`). Off unless asked for, so tests and the
+/// public site open no socket.
+pub fn jetstream(env: Env) -> Bool {
+  flag(env, "VGJ_JETSTREAM")
+}
+
 fn flag(env: Env, name: String) -> Bool {
   case env(name) |> result.map(string.trim) |> result.map(string.lowercase) {
     Ok("1") | Ok("true") | Ok("yes") | Ok("on") -> True

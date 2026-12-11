@@ -11,6 +11,8 @@ import gleam/result
 import gleam/string
 import simplifile
 import sqlight.{type Connection}
+import vgj/atproto/log as atproto_log
+import vgj/atproto/sessions as atproto_sessions
 import vgj/model2vec.{type Model}
 import vgj/vectors
 
@@ -147,6 +149,9 @@ commit;
 
 pub fn migrate(conn: Connection) -> Result(Nil, sqlight.Error) {
   use _ <- result.try(sqlight.exec(schema, conn))
+  // The atproto event log, the records folded from it, and sign-ins.
+  use _ <- result.try(sqlight.exec(atproto_log.schema, conn))
+  use _ <- result.try(sqlight.exec(atproto_sessions.schema, conn))
   use _ <- result.try(
     case
       scalar(
