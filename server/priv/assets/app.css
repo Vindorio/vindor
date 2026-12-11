@@ -45,3 +45,8 @@
   --btn: var(--ui-base-900);
   --btn-ink: var(--ui-base-0);
 }
+
+/* atproto sign-in in the top bar (vgj/atproto/account) */
+.signin { display: flex; gap: 0.5rem; align-items: center; }
+.signin .ui-input { width: 12rem; }
+.account-note { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

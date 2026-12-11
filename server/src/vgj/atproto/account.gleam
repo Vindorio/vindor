@@ -183,7 +183,7 @@ fn logout(req: Request, conn: Connection, auth: Auth) -> Response {
     }
     None -> Nil
   }
-  wisp.json_response(json.to_string(me_json(None)), 200)
+  wisp.redirect("/")
   |> wisp.set_cookie(req, cookie, "", wisp.Signed, 0)
 }
 

@@ -21,6 +21,7 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
+import gleam/uri as gleam_uri
 import lustre
 import lustre/attribute.{class}
 import lustre/effect.{type Effect}
@@ -73,6 +74,11 @@ pub fn main() -> Nil {
 
 pub type Status {
   Status(jev: String, recipe: String, contracts: Int, partners: Int)
+}
+
+/// Who is signed in with an atproto account (`/api/me`).
+pub type Me {
+  Me(did: String, handle: String)
 }
 
 pub type Profile {
@@ -268,6 +274,10 @@ pub type Model {
     pursuit: pursuit.Model,
     /// The Stats screens keep their own state.
     stats: stats.Model,
+    /// The signed-in atproto account, if any.
+    me: Option(Me),
+    /// What the last sign-in or publish did.
+    account_note: String,
   )
 }
 
@@ -302,12 +312,15 @@ fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       pending: [],
       pursuit: pursuit.init(),
       stats: stats.init(),
+      me: None,
+      account_note: signin_error(),
     ))
   #(
     model,
     effect.batch([
       modem.init(fn(uri) { UserNavigatedTo(route.parse(uri)) }),
       get_status(),
+      get_me(),
       entered,
     ]),
   )
@@ -394,10 +407,27 @@ pub type Msg {
   UserClickedTrack(String)
   ApiTracked(String, Result(String, rsvp.Error(String)))
   UserClickedSendAlert
+  ApiReturnedMe(Result(Option(Me), rsvp.Error(String)))
+  UserClickedPublishProfile
+  ApiPublishedProfile(Result(String, rsvp.Error(String)))
 }
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
   case msg {
+    ApiReturnedMe(Ok(me)) -> #(Model(..model, me:), effect.none())
+    ApiReturnedMe(Error(_)) -> #(model, effect.none())
+    UserClickedPublishProfile -> #(
+      Model(..model, account_note: "Publishing your profile…"),
+      publish_profile(),
+    )
+    ApiPublishedProfile(Ok(uri)) -> #(
+      Model(..model, account_note: "Published " <> uri),
+      effect.none(),
+    )
+    ApiPublishedProfile(Error(e)) -> #(
+      Model(..model, account_note: describe(e)),
+      effect.none(),
+    )
     UserNavigatedTo(to) -> enter(Model(..model, route: to))
     StatsMsg(inner) -> {
       let #(page, then) = stats.update(model.stats, inner)
@@ -635,6 +665,46 @@ fn split(v: String) -> List(String) {
 
 fn get_status() -> Effect(Msg) {
   rsvp.get("/api/status", rsvp.expect_json(status_decoder(), ApiReturnedStatus))
+}
+
+fn get_me() -> Effect(Msg) {
+  let decoder = {
+    use signed_in <- decode.field("signed_in", decode.bool)
+    case signed_in {
+      False -> decode.success(None)
+      True -> {
+        use did <- decode.field("did", decode.string)
+        use handle <- decode.field("handle", decode.string)
+        decode.success(Some(Me(did:, handle:)))
+      }
+    }
+  }
+  rsvp.get("/api/me", rsvp.expect_json(decoder, ApiReturnedMe))
+}
+
+/// Write your profile to your own atproto repo.
+fn publish_profile() -> Effect(Msg) {
+  rsvp.post(
+    "/api/me/profile",
+    json.object([]),
+    rsvp.expect_json(decode.at(["uri"], decode.string), ApiPublishedProfile),
+  )
+}
+
+/// `?signin_error=…`: the server sends a failed sign-in back with its reason.
+fn signin_error() -> String {
+  case modem.initial_uri() {
+    Ok(uri) ->
+      option.unwrap(uri.query, "")
+      |> uri_query
+      |> list.key_find("signin_error")
+      |> result.unwrap("")
+    Error(Nil) -> ""
+  }
+}
+
+fn uri_query(query: String) -> List(#(String, String)) {
+  gleam_uri.parse_query(query) |> result.unwrap([])
 }
 
 fn get_profile() -> Effect(Msg) {
@@ -940,7 +1010,7 @@ fn header(model: Model) -> Element(Msg) {
       link(route.Monitor, "Monitor", model.route == route.Monitor),
       link(route.Stats(route.Overview), "Stats", in_stats),
     ],
-    trailing: case model.status {
+    trailing: list.append(account(model), case model.status {
       Some(s) -> [
         case s.jev {
           "live" ->
@@ -963,8 +1033,67 @@ fn header(model: Model) -> Element(Msg) {
         ]),
       ]
       None -> []
-    },
+    }),
   )
+}
+
+/// Sign in with an atproto account (Bluesky or any PDS), publish your
+/// profile to it, sign out. The read-only site has no sign-in.
+fn account(model: Model) -> List(Element(Msg)) {
+  use <- bool.guard(site.readonly(), [])
+  let note = case model.account_note {
+    "" -> element.none()
+    text ->
+      html.span([class("muted account-note"), attribute.role("status")], [
+        html.text(text),
+      ])
+  }
+  case model.me {
+    Some(me) -> [
+      badge.badge([badge.outline(), role.success()], [
+        html.text("@" <> me.handle),
+      ]),
+      button.button(
+        [
+          button.outline(),
+          button.small(),
+          event.on_click(UserClickedPublishProfile),
+        ],
+        [html.text("Publish profile")],
+      ),
+      html.form([attribute.method("post"), attribute.action("/oauth/logout")], [
+        button.submit([button.ghost(), button.small()], [html.text("Sign out")]),
+      ]),
+      note,
+    ]
+    None -> [
+      html.form(
+        [
+          class("signin"),
+          attribute.method("get"),
+          attribute.action("/oauth/login"),
+        ],
+        [
+          input.input([
+            input.small(),
+            attribute.name("handle"),
+            attribute.placeholder("you.bsky.social"),
+            attribute.aria_label("Your Bluesky handle"),
+            attribute.required(True),
+          ]),
+          html.input([
+            attribute.type_("hidden"),
+            attribute.name("return_to"),
+            attribute.value(route.to_path(model.route)),
+          ]),
+          button.submit([button.outline(), button.small()], [
+            html.text("Sign in with Bluesky"),
+          ]),
+        ],
+      ),
+      note,
+    ]
+  }
 }
 
 fn not_found(path: String) -> Element(Msg) {
