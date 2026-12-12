@@ -1,6 +1,8 @@
 # Members sign in on Vindor and find each other
 
-Status: planned (written 2026-12-11) · Epic: `T371`, after `T370` · Roadmap: `docs/roadmap.md`
+Status: in progress since 2026-12-11. Step 1 is built and tested here; turning it on for the
+public site (two variables and a deploy) waits for the owner · Epic: `T371` · Roadmap:
+`docs/roadmap.md`
 
 This is stage B of the move from vindor-atproto. About a week.
 
@@ -39,6 +41,10 @@ The old repo had all of this working on Postgres. This stage brings it over on S
    visitor who is not signed in gets the sample profile and cannot save. "Read-only" changes its
    meaning on the public copy: a write needs a signed-in member and touches only that member's
    rows. The host sets `VINDOR_SECRET_KEY` and `VINDOR_OAUTH_URL`.
+   *Built 2026-12-11:* table `member_profiles`, `router.Viewer` (owner, member, visitor),
+   `config.signin`, `server/test/members_test.gleam`. A member's only writes are saving and
+   publishing their own profile, and only from this site's own pages. Pursuits stay the
+   owner's: a member cannot track a notice yet.
 2. **Read the records.** Fold `records` into typed tables: members, looking-for posts,
    interests, teams, memberships. Each collection goes through its check from `teaming.gleam`;
    a record that fails stays in `records` and out of the tables. Account events hide a member;

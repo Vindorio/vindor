@@ -57,6 +57,8 @@ create table if not exists contracts (
   deadline text not null, link text not null, description text not null);
 create table if not exists partners (did text primary key, json text not null);
 create table if not exists profile (id integer primary key check (id = 1), json text not null);
+create table if not exists member_profiles (
+  did text primary key, json text not null, updated_at text not null);
 create table if not exists vectors (
   kind text not null, id text not null, recipe text not null, vec blob not null,
   primary key (kind, id));
@@ -352,6 +354,48 @@ pub fn save_profile(
   |> result.replace(Nil)
 }
 
+/// The `did` on the profile once the owner of this copy has edited it. Until
+/// then the profile is the first seed business, and still carries its DID.
+pub const local_did = "did:local:you"
+
+/// A member's own profile, by the DID they signed in with. On a copy that
+/// people sign in to, each member has a row; `profile` stays the sample
+/// everyone else sees.
+pub fn member_profile(conn: Connection, did: String) -> Result(Profile, Nil) {
+  sqlight.query(
+    "select json from member_profiles where did = ?",
+    on: conn,
+    with: [sqlight.text(did)],
+    expecting: decode.at([0], decode.string),
+  )
+  |> result.replace_error(Nil)
+  |> result.try(list.first)
+  |> result.try(fn(text) {
+    json.parse(text, partner_decoder()) |> result.replace_error(Nil)
+  })
+}
+
+pub fn save_member_profile(
+  conn: Connection,
+  did: String,
+  p: Profile,
+  now: String,
+) -> Result(Nil, sqlight.Error) {
+  sqlight.query(
+    "insert into member_profiles (did, json, updated_at) values (?, ?, ?)
+     on conflict (did) do update set
+       json = excluded.json, updated_at = excluded.updated_at",
+    on: conn,
+    with: [
+      sqlight.text(did),
+      sqlight.text(partner_to_json(Partner(..p, did:)) |> json.to_string),
+      sqlight.text(now),
+    ],
+    expecting: decode.success(Nil),
+  )
+  |> result.replace(Nil)
+}
+
 // --- vectors ----------------------------------------------------------------
 
 /// Embed every contract and partner that has no vector for this recipe yet.
@@ -551,7 +595,12 @@ pub fn partner_decoder() -> decode.Decoder(Partner) {
 }
 
 pub fn partner_to_json(p: Partner) -> Json {
-  json.object([
+  json.object(partner_fields(p))
+}
+
+/// The fields of a partner, for a caller that adds its own beside them.
+pub fn partner_fields(p: Partner) -> List(#(String, Json)) {
+  [
     #("did", json.string(p.did)),
     #("name", json.string(p.name)),
     #("capabilities", json.string(p.capabilities)),
@@ -559,7 +608,7 @@ pub fn partner_to_json(p: Partner) -> Json {
     #("certifications", json.array(p.certifications, json.string)),
     #("states", json.array(p.states, json.string)),
     #("first_contract", json.bool(p.first_contract)),
-  ])
+  ]
 }
 
 /// A contract for the browser: everything but the full description.

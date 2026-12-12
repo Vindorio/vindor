@@ -187,29 +187,47 @@ fn logout(req: Request, conn: Connection, auth: Auth) -> Response {
   |> wisp.set_cookie(req, cookie, "", wisp.Signed, 0)
 }
 
-/// GET /api/me
-pub fn me(req: Request, conn: Connection, auth: Option(Auth)) -> Response {
+/// GET /api/me: who is signed in, whether this copy has sign-in at all
+/// (`signin`), and whether the asker may save a profile here (`can_edit`).
+pub fn me(
+  req: Request,
+  conn: Connection,
+  auth: Option(Auth),
+  can_edit: Bool,
+) -> Response {
   let session = option.then(auth, current(req, conn, _))
-  wisp.json_response(json.to_string(me_json(session)), 200)
+  let about = [
+    #("signin", json.bool(option.is_some(auth))),
+    #("can_edit", json.bool(can_edit)),
+  ]
+  wisp.json_response(
+    json.to_string(json.object(list.append(me_fields(session), about))),
+    200,
+  )
 }
 
-pub fn me_json(session: Option(Session)) -> json.Json {
+fn me_fields(session: Option(Session)) -> List(#(String, json.Json)) {
   case session {
-    Some(s) ->
-      json.object([
-        #("signed_in", json.bool(True)),
-        #("did", json.string(s.did)),
-        #("handle", json.string(s.handle)),
-      ])
-    None -> json.object([#("signed_in", json.bool(False))])
+    Some(s) -> [
+      #("signed_in", json.bool(True)),
+      #("did", json.string(s.did)),
+      #("handle", json.string(s.handle)),
+    ]
+    None -> [#("signed_in", json.bool(False))]
   }
 }
 
-/// POST /api/me/profile: write your profile to your own repo.
-pub fn publish_profile(req: Request, conn: Connection, auth: Auth) -> Response {
-  case current(req, conn, auth), db.profile(conn) {
+/// POST /api/me/profile: write your profile to your own repo. `profile` is
+/// the one to publish, or why there is none: the router knows whose it is.
+pub fn publish_profile(
+  req: Request,
+  conn: Connection,
+  auth: Auth,
+  profile: Result(db.Profile, String),
+) -> Response {
+  case current(req, conn, auth), profile {
     None, _ -> error(401, "Sign in first.")
-    _, Error(Nil) -> error(400, "Save your profile first.")
+    _, Error(why) -> error(400, why)
     Some(session), Ok(p) -> {
       let now =
         timestamp.to_rfc3339(timestamp.system_time(), calendar.utc_offset)

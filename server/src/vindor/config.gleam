@@ -38,6 +38,16 @@ pub fn lookup(env: Env, name: String) -> Result(String, Nil) {
   }
 }
 
+/// Whether people can sign in on this copy. Always on your own computer.
+/// On the public copy only once `VINDOR_OAUTH_URL` says where the internet
+/// reaches it (a sign-in has to come back to that address), or when it only
+/// listens on this computer, where the localhost client works.
+pub fn signin(env: Env) -> Bool {
+  !readonly(env)
+  || result.is_ok(lookup(env, "VINDOR_OAUTH_URL"))
+  || host(env) == "127.0.0.1"
+}
+
 pub fn port(env: Env) -> Int {
   env("PORT")
   |> result.lazy_or(fn() { lookup(env, "VINDOR_PORT") })

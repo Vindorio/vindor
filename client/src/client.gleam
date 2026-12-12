@@ -81,6 +81,13 @@ pub type Me {
   Me(did: String, handle: String)
 }
 
+/// What `/api/me` says about this visit: who is signed in, whether this
+/// copy has sign-in at all, and whether the visitor may save a profile. On
+/// the public copy only a signed-in member may, and it is their own.
+pub type Account {
+  Account(me: Option(Me), signin: Bool, can_edit: Bool)
+}
+
 pub type Profile {
   Profile(
     name: String,
@@ -89,6 +96,8 @@ pub type Profile {
     certifications: List(String),
     states: List(String),
     first_contract: Bool,
+    /// False while this is still the sample business, not one you saved.
+    own: Bool,
   )
 }
 
@@ -124,6 +133,7 @@ fn from_draft(d: Draft) -> Profile {
     certifications: split(d.certifications),
     states: split(d.states),
     first_contract: d.first_contract,
+    own: True,
   )
 }
 
@@ -276,6 +286,9 @@ pub type Model {
     stats: stats.Model,
     /// The signed-in atproto account, if any.
     me: Option(Me),
+    /// Whether this copy has sign-in, and whether you may save a profile.
+    signin: Bool,
+    can_edit: Bool,
     /// What the last sign-in or publish did.
     account_note: String,
   )
@@ -313,6 +326,8 @@ fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       pursuit: pursuit.init(),
       stats: stats.init(),
       me: None,
+      signin: !site.readonly(),
+      can_edit: !site.readonly(),
       account_note: signin_error(),
     ))
   #(
@@ -407,14 +422,22 @@ pub type Msg {
   UserClickedTrack(String)
   ApiTracked(String, Result(String, rsvp.Error(String)))
   UserClickedSendAlert
-  ApiReturnedMe(Result(Option(Me), rsvp.Error(String)))
+  ApiReturnedMe(Result(Account, rsvp.Error(String)))
   UserClickedPublishProfile
   ApiPublishedProfile(Result(String, rsvp.Error(String)))
 }
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
   case msg {
-    ApiReturnedMe(Ok(me)) -> #(Model(..model, me:), effect.none())
+    ApiReturnedMe(Ok(account)) -> #(
+      Model(
+        ..model,
+        me: account.me,
+        signin: account.signin,
+        can_edit: account.can_edit,
+      ),
+      effect.none(),
+    )
     ApiReturnedMe(Error(_)) -> #(model, effect.none())
     UserClickedPublishProfile -> #(
       Model(..model, account_note: "Publishing your profile…"),
@@ -670,12 +693,18 @@ fn get_status() -> Effect(Msg) {
 fn get_me() -> Effect(Msg) {
   let decoder = {
     use signed_in <- decode.field("signed_in", decode.bool)
+    use signin <- decode.optional_field("signin", !site.readonly(), decode.bool)
+    use can_edit <- decode.optional_field(
+      "can_edit",
+      !site.readonly(),
+      decode.bool,
+    )
     case signed_in {
-      False -> decode.success(None)
+      False -> decode.success(Account(me: None, signin:, can_edit:))
       True -> {
         use did <- decode.field("did", decode.string)
         use handle <- decode.field("handle", decode.string)
-        decode.success(Some(Me(did:, handle:)))
+        decode.success(Account(me: Some(Me(did:, handle:)), signin:, can_edit:))
       }
     }
   }
@@ -775,6 +804,7 @@ fn profile_decoder() -> decode.Decoder(Profile) {
     False,
     decode.bool,
   )
+  use own <- decode.optional_field("own", True, decode.bool)
   decode.success(Profile(
     name:,
     capabilities:,
@@ -782,6 +812,7 @@ fn profile_decoder() -> decode.Decoder(Profile) {
     certifications:,
     states:,
     first_contract:,
+    own:,
   ))
 }
 
@@ -1038,9 +1069,9 @@ fn header(model: Model) -> Element(Msg) {
 }
 
 /// Sign in with an atproto account (Bluesky or any PDS), publish your
-/// profile to it, sign out. The read-only site has no sign-in.
+/// profile to it, sign out. Left out on a copy that has sign-in off.
 fn account(model: Model) -> List(Element(Msg)) {
-  use <- bool.guard(site.readonly(), [])
+  use <- bool.guard(!model.signin, [])
   let note = case model.account_note {
     "" -> element.none()
     text ->
@@ -1218,12 +1249,20 @@ fn profile_view(model: Model) -> Element(Msg) {
       card.of(html.section, [class("profile-card")], [
         html.div([class("profile-head")], [
           card.header([], [
-            card.eyebrow([], [html.text("Matching for")]),
+            card.eyebrow([], [
+              html.text(case p.own, model.can_edit, model.signin {
+                True, _, _ -> "Matching for"
+                False, True, _ -> "Sample business. Edit it to make it yours"
+                False, False, True ->
+                  "Sample business. Sign in to match for your own"
+                False, False, False -> "Sample business"
+              }),
+            ]),
             card.title_of(html.h2, [], [html.text(p.name)]),
           ]),
-          case site.readonly() {
-            True -> element.none()
-            False ->
+          case model.can_edit {
+            False -> element.none()
+            True ->
               button.button(
                 [
                   button.outline(),

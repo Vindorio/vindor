@@ -21,13 +21,17 @@
 //// /oauth/…, GET /api/me, POST /api/me/profile, GET /api/records
 ////                                       atproto sign-in and records: see `vindor/atproto/account`
 ////
-//// With `readonly` (VINDOR_READONLY=1, the public site) every `/api` request
-//// other than GET is refused with 403, before it reaches its handler, and
-//// the page tells the client to hide the buttons that would send one.
+//// With `readonly` (VINDOR_READONLY=1, the public site) an `/api` request
+//// other than GET is refused with 403 before it reaches its handler, and
+//// the page tells the client to hide the buttons that would send one. The
+//// one exception is a signed-in member, who may save and publish their own
+//// profile: see `Viewer`.
 
+import gleam/bool
 import gleam/dynamic/decode
 import gleam/float
 import gleam/http
+import gleam/http/request
 import gleam/int
 import gleam/json
 import gleam/list
@@ -62,13 +66,70 @@ pub type Context {
     assets: String,
     model: Model,
     jev_key: fn() -> Option(String),
-    /// Refuse every write under /api.
+    /// The public copy: refuse every write under /api, except a signed-in
+    /// member's to their own profile.
     readonly: Bool,
     /// The outreach sender's Postgres, for unsubscribe links.
     outreach: Option(pog.Connection),
-    /// atproto sign-in. None on the read-only site.
+    /// atproto sign-in. None where it is off (`config.signin`).
     atproto: Option(atproto.Auth),
   )
+}
+
+/// Who is asking.
+pub type Viewer {
+  /// A copy on your own computer. One profile, and every write is yours.
+  Owner
+  /// The public copy, signed in. Their own profile, and no other write.
+  Member(did: String, handle: String)
+  /// The public copy, not signed in. The sample profile, and no write.
+  Visitor
+}
+
+fn viewer(req: Request, conn: sqlight.Connection, ctx: Context) -> Viewer {
+  case ctx.readonly {
+    False -> Owner
+    True ->
+      case option.then(ctx.atproto, atproto.current(req, conn, _)) {
+        option.Some(session) -> Member(did: session.did, handle: session.handle)
+        option.None -> Visitor
+      }
+  }
+}
+
+/// The profile a viewer's matches are for, and whether it is their own. A
+/// visitor, a member who has not saved one yet, and an owner who has not
+/// edited theirs all get the sample.
+fn profile_of(
+  conn: sqlight.Connection,
+  who: Viewer,
+) -> Result(#(db.Profile, Bool), Nil) {
+  let sample = fn() { db.profile(conn) |> result.map(fn(p) { #(p, False) }) }
+  case who {
+    Owner ->
+      db.profile(conn) |> result.map(fn(p) { #(p, p.did == db.local_did) })
+    Member(did:, ..) ->
+      db.member_profile(conn, did)
+      |> result.map(fn(p) { #(p, True) })
+      |> result.lazy_or(sample)
+    Visitor -> sample()
+  }
+}
+
+/// The profile a viewer may publish to their repo, or why not. The sample
+/// is never published: it would put a made-up business on a real account.
+fn publishable(
+  conn: sqlight.Connection,
+  who: Viewer,
+) -> Result(db.Profile, String) {
+  case who, profile_of(conn, who) {
+    Visitor, _ -> Error("Sign in first.")
+    _, Ok(#(p, True)) -> Ok(p)
+    _, _ ->
+      Error(
+        "This is still the sample profile. Save your own first, then publish it.",
+      )
+  }
 }
 
 pub fn handle(req: Request, ctx: Context) -> Response {
@@ -87,15 +148,53 @@ pub fn handle(req: Request, ctx: Context) -> Response {
         }
         option.None -> wisp.not_found()
       }
-    ["api", ..] if ctx.readonly && req.method != http.Get -> {
-      drain(req)
-      error(403, "read-only: this copy of Vindor takes no changes")
-    }
+    ["api", ..rest] if ctx.readonly && req.method != http.Get ->
+      public_write(req, rest, ctx)
     ["health"] -> health_now(ctx)
     ["alert", "preview"] -> alert_preview(ctx)
     ["api", "stats", ..rest] -> stats_api.handle(req, rest)
     ["api", ..rest] -> api(req, rest, ctx)
     _ -> index(ctx)
+  }
+}
+
+/// A write on the public copy. Two get through, to handlers that then ask
+/// who is signed in: saving your profile and publishing it. Both must come
+/// from this site's own pages.
+fn public_write(req: Request, path: List(String), ctx: Context) -> Response {
+  let members = case req.method, path {
+    http.Put, ["profile"] | http.Post, ["me", "profile"] -> True
+    _, _ -> False
+  }
+  case members && option.is_some(ctx.atproto), same_origin(req) {
+    True, True -> api(req, path, ctx)
+    True, False -> {
+      drain(req)
+      error(403, "that request came from another site")
+    }
+    False, _ -> {
+      drain(req)
+      error(403, "read-only: this copy of Vindor takes no changes")
+    }
+  }
+}
+
+/// A browser names the page a write came from in `Origin`. When it does,
+/// that page must be on the host this request was sent to. The session
+/// cookie is SameSite=Lax as well; this is the second lock.
+pub fn same_origin(req: Request) -> Bool {
+  case request.get_header(req, "origin") {
+    Error(Nil) -> True
+    Ok(origin) -> {
+      let authority = case string.split_once(origin, "://") {
+        Ok(#(_, rest)) -> rest
+        Error(Nil) -> origin
+      }
+      let hosts =
+        ["host", "x-forwarded-host"]
+        |> list.filter_map(request.get_header(req, _))
+      list.contains([req.host, ..hosts], authority)
+    }
   }
 }
 
@@ -121,19 +220,21 @@ fn drain(req: Request) -> Nil {
 
 fn api(req: Request, path: List(String), ctx: Context) -> Response {
   use conn <- sqlight.with_connection(ctx.db_path)
+  let who = viewer(req, conn, ctx)
   case req.method, path {
     http.Get, ["status"] -> status(conn, ctx)
-    http.Get, ["profile"] -> get_profile(conn)
-    http.Put, ["profile"] -> put_profile(req, conn)
-    http.Get, ["matches"] -> matches(req, conn, ctx)
+    http.Get, ["profile"] -> get_profile(conn, who)
+    http.Put, ["profile"] -> put_profile(req, conn, who)
+    http.Get, ["matches"] -> matches(req, conn, ctx, who)
     http.Get, ["search"] -> search(req, conn, ctx)
     http.Get, ["monitor"] -> monitor(req, conn, ctx)
     http.Post, ["jev", "ping"] -> ping(conn, ctx)
     http.Post, ["alert", "send"] -> send_alert(conn, ctx)
-    http.Get, ["me"] -> atproto.me(req, conn, ctx.atproto)
+    http.Get, ["me"] -> atproto.me(req, conn, ctx.atproto, who != Visitor)
     http.Post, ["me", "profile"] ->
       case ctx.atproto {
-        option.Some(auth) -> atproto.publish_profile(req, conn, auth)
+        option.Some(auth) ->
+          atproto.publish_profile(req, conn, auth, publishable(conn, who))
         option.None -> error(404, "sign-in is off on this copy")
       }
     http.Get, ["records"] -> atproto.records(req, conn)
@@ -198,14 +299,27 @@ fn status(conn: sqlight.Connection, ctx: Context) -> Response {
   |> ok
 }
 
-fn get_profile(conn: sqlight.Connection) -> Response {
-  case db.profile(conn) {
-    Ok(p) -> ok(db.partner_to_json(p))
+/// A profile for the browser. `own` is false while it is still the sample.
+fn profile_json(p: db.Profile, own: Bool) -> json.Json {
+  json.object(list.append(db.partner_fields(p), [#("own", json.bool(own))]))
+}
+
+fn get_profile(conn: sqlight.Connection, who: Viewer) -> Response {
+  case profile_of(conn, who) {
+    Ok(#(p, own)) -> ok(profile_json(p, own))
     Error(Nil) -> error(404, "no profile yet")
   }
 }
 
-fn put_profile(req: Request, conn: sqlight.Connection) -> Response {
+fn put_profile(
+  req: Request,
+  conn: sqlight.Connection,
+  who: Viewer,
+) -> Response {
+  use <- bool.lazy_guard(who == Visitor, fn() {
+    drain(req)
+    error(401, "Sign in to save a profile of your own.")
+  })
   use body <- wisp.require_json(req)
   case decode.run(body, db.partner_decoder()) {
     Error(_) -> error(400, "a profile needs at least name and capabilities")
@@ -213,35 +327,56 @@ fn put_profile(req: Request, conn: sqlight.Connection) -> Response {
       let p =
         db.Partner(
           ..p,
-          did: "did:local:you",
+          name: string.slice(string.trim(p.name), 0, 200),
+          capabilities: string.slice(p.capabilities, 0, 4000),
           naics: clean(p.naics, string.trim),
           certifications: clean(p.certifications, string.lowercase),
           states: clean(p.states, string.uppercase),
         )
-      case db.save_profile(conn, p) {
-        Ok(Nil) -> ok(db.partner_to_json(p))
+      let saved = case who {
+        Member(did:, ..) -> {
+          let p = db.Partner(..p, did:)
+          db.save_member_profile(conn, did, p, clock.now())
+          |> result.replace(p)
+        }
+        Owner | Visitor -> {
+          let p = db.Partner(..p, did: db.local_did)
+          db.save_profile(conn, p) |> result.replace(p)
+        }
+      }
+      case saved {
+        Ok(p) -> ok(profile_json(p, True))
         Error(e) -> error(500, e.message)
       }
     }
   }
 }
 
+/// Trimmed, non-empty, and bounded: at most 20 items of 60 characters.
+/// Anyone signed in can send a profile, so its size is ours to cap.
 fn clean(items: List(String), f: fn(String) -> String) -> List(String) {
   items
   |> list.map(string.trim)
   |> list.map(f)
   |> list.filter(fn(s) { s != "" })
+  |> list.map(string.slice(_, 0, 60))
+  |> list.take(20)
 }
 
-fn matches(req: Request, conn: sqlight.Connection, ctx: Context) -> Response {
+fn matches(
+  req: Request,
+  conn: sqlight.Connection,
+  ctx: Context,
+  who: Viewer,
+) -> Response {
   let limit =
     list.key_find(wisp.get_query(req), "limit")
     |> result.try(int.parse)
     |> result.unwrap(12)
     |> int.clamp(1, 40)
-  case db.profile(conn) {
+  case profile_of(conn, who) {
     Error(Nil) -> error(409, "set a profile first")
-    Ok(profile) -> {
+    Ok(#(profile, own)) -> {
       let started = timestamp.system_time()
       let found =
         matcher.run(
@@ -256,7 +391,7 @@ fn matches(req: Request, conn: sqlight.Connection, ctx: Context) -> Response {
           ),
         )
       json.object([
-        #("profile", db.partner_to_json(profile)),
+        #("profile", profile_json(profile, own)),
         #("took_ms", json.int(since_ms(started))),
         #("matches", json.array(found, matcher.to_json)),
         #("tracked", json.array(pursuit.ids(conn), json.string)),

@@ -426,7 +426,7 @@ once the new ones are set.
 | Setting | What it does |
 |---|---|
 | `PORT` | Set by the host. With it the server listens on `0.0.0.0` (`VINDOR_HOST` overrides) |
-| `VINDOR_READONLY=1` | Every `/api` request other than GET answers 403, the page hides every button that writes or asks Jev, and Jev is never asked, whatever key is set |
+| `VINDOR_READONLY=1` | Every `/api` request other than GET answers 403, the page hides every button that writes or asks Jev, and Jev is never asked, whatever key is set. The one exception, when sign-in is on: a signed-in member may save and publish their own profile |
 | `VINDOR_DAILY_REFRESH=1` | At 06:15 New York time the server runs `scripts/pull-notices.sh`, the ingest and the Stats pull, each in its own process. A failure shows on the `refresh` health check and in the feed; it never stops the server. On an empty volume the first run starts at boot. `VINDOR_REFRESH_ON_BOOT=1` runs it at every boot |
 | `VINDOR_OUTREACH_DATABASE_URL` | The outreach sender's Postgres. `/unsubscribe/<token>` (GET, or POST for one-click) looks the token up as the old portal did and adds the address to `email_suppressions`. This only works with Vindor's own outreach database, which is not part of this repo; anyone else leaves it unset, and the page says to try again later |
 | `VINDOR_DB`, `VINDOR_STATS_DB`, `VINDOR_NOTICES`, `VINDOR_SCRIPTS` | Where the data and scripts are; the image points them at `/data` and `/app/scripts` |
@@ -501,9 +501,9 @@ client/vendor/ui_system/       a copy of ui_system (make vendor-ui)
 - The Monitor's charts show a value on hover through the browser's own tooltip, which is
   slow to appear. The feed lists the same numbers.
 - The golden set is 14 draft labels. That is enough to see a gap, not to tune weights on.
-- One profile. Sign-in works, but every account that signs in shares that profile, and the
-  public copy has sign-in off. A profile for each member is the next stage:
-  `docs/prd/members.md`.
+- On the public copy each signed-in member has a profile of their own, and that is all a
+  member can change there: pursuits, the alert and Jev stay with a copy on your own computer.
+  The rest of the members work is in `docs/prd/members.md`.
 - Records that arrive from the network are stored but nothing reads them yet (same PRD).
 - A pursuit's facts are typed in by hand, and Jev reads a notice once, when tracking
   starts. Guidance at each stage, the makegov pipeline and notifications for tracked
@@ -538,7 +538,11 @@ rebuilt from the log.
 | `POST /api/me/profile` | Publish your profile to your repository |
 | `GET /api/records?collection=…` | The records the reader has folded |
 
-Sign-in is off on a read-only copy.
+**On your own computer** there is one profile, yours, and signing in only adds the Publish
+button. **On the public copy** (`VINDOR_READONLY=1`) sign-in is on once `VINDOR_OAUTH_URL` is
+set. A visitor sees the sample business and can change nothing. A signed-in member sees the
+sample until they save a profile of their own; after that their matches are for it, and it is
+the only thing they can write. The sample is never published to anyone's repository.
 
 ## Licence
 

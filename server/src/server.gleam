@@ -162,10 +162,16 @@ pub fn main() -> Nil {
       wisp.random_string(64)
     }
   }
-  // Sign-in writes sessions, so the read-only site has none.
-  let atproto_auth = case readonly {
-    True -> option.None
-    False ->
+  // On the public copy a signed-in member edits their own profile and
+  // nothing else (`router.Viewer`). It needs its public address first.
+  let atproto_auth = case config.signin(envoy.get) {
+    False -> {
+      io.println(
+        "atproto: sign-in is off; set VINDOR_OAUTH_URL to this site's https address to turn it on",
+      )
+      option.None
+    }
+    True ->
       option.Some(atproto.auth(
         option.from_result(config.get("VINDOR_OAUTH_URL")),
         port,
