@@ -338,19 +338,7 @@ class Walk:
         self.arrives(self.rookery + "/oauth/authorize")
 
     def post_from_rookery(self, css=None, text=None):
-        """Press a button of one of rookery's forms.
-
-        Rookery's pages send `Referrer-Policy: no-referrer`, and with that
-        policy a browser sends `Origin: null` on a form post, which rookery
-        refuses as "sent from another site". Until rookery accepts it, the
-        page's policy is set to same-origin first, so the post carries
-        rookery's own origin. A rookery change, listed in
-        docs/prd/own-network.md."""
-        self.b.js(
-            "const m = document.createElement('meta');"
-            "m.name = 'referrer'; m.content = 'same-origin';"
-            "document.head.appendChild(m);"
-        )
+        """Press a button of one of rookery's forms, as a person would."""
         self.b.click(css, text)
 
     def allow(self):

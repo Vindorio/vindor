@@ -77,16 +77,14 @@ Steps 1 to 4 are built, on branch `t378-own-network`, not merged:
   stream and finds it in the partner search; at 390 px it signs in to the same account with its
   email and password and does it again. 26 steps.
 
-What rookery should change, found on the way (rookery was not edited):
+Found on the way, in rookery:
 
-- Its authorize page sends `Referrer-Policy: no-referrer`. With that policy a browser sends
-  `Origin: null` on the page's form posts, and rookery refuses them as "sent from another site":
-  sign-up and sign-in fail in a real browser. Rookery's own tests post without an `Origin`. The
-  browser check sets the page's policy to same-origin before each post until rookery accepts
-  `Origin: null` (or sends `same-origin`).
-- `prompt=create` is ignored: "Create account" opens the page with both forms. Vindor sends it
-  already.
-- It sends no keep-alive on its stream; Vindor pings instead.
+- **Fixed 2026-12-12 (rookery `2831bf9`):** its authorize page sent `Referrer-Policy:
+  no-referrer`, so a real browser posted its forms with `Origin: null`, which rookery refuses:
+  sign-up and sign-in failed in a browser. It now sends `same-origin`, and the browser check
+  presses the buttons as a person would.
+- **Fixed in the same commit:** `prompt=create` now opens the page on the new-account form.
+- Still open: rookery sends no keep-alive on its stream; Vindor pings instead.
 
 Before production (step 5): production sets `VINDOR_PDS_URL`, `VINDOR_PLC_URL`
 (`https://plc.directory`) and `VINDOR_STREAM_URL`. Without them a hosted copy looks for a rookery
