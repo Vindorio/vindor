@@ -1,27 +1,31 @@
-# vindor-gleam-jev
+# Vindor
 
-A small Vindor, written in Gleam. It began as a one-shot experiment and is now where Vindor
-is being rebuilt (`docs/prd/pursuit.md`). It does five things, and has a Monitor screen to
-watch the first three:
+Vindor helps a small business find the government contracts it can win and the partners to win
+them with. It is written in Gleam and is open source under the Apache-2.0 licence. Where it is
+going is in [docs/roadmap.md](docs/roadmap.md).
+
+It does six things, and has a Monitor screen to watch the first three:
 
 1. **Matches.** You describe a business. [Jev](https://docs.typesafe.ai) decides which open
    federal contracts it should go after, and for each one whether to bid as prime, team up or
    pass, and which partner to bring.
 2. **Search.** A plain box over a vector search that runs on this computer.
 3. **The daily alert.** An email of the new SAM.gov notices worth a look, and a reminder
-   before each notice you track closes. See [The daily alert](#the-daily-alert) and
-   `docs/prd/daily-alert.md`.
+   before each notice you track closes. See [The daily alert](#the-daily-alert).
 4. **Pursuits.** Track a notice and follow it to its award result: a stage, your part in
    it, the reading saved when you started, and a history. See [Pursuits](#pursuits) and
    `docs/prd/pursuit.md`.
 5. **Stats.** Six questions about government contracting, answered from open public data,
    with every source checked. See [Stats](#stats) and `docs/prd/stats.md`.
+6. **Your own account.** Sign in with a Bluesky (AT Protocol) account and publish your
+   business profile as a record in your own repository. See
+   [The AT Protocol](#the-at-protocol) and `docs/prd/atproto.md`.
 
 The server is Gleam on Erlang (wisp, mist, SQLite). The page is a
-[Lustre](https://hexdocs.pm/lustre/) app compiled to JavaScript, built from ui_system, the
-Gleam + Lustre component library at `/home/gudetimes/github/_gleam/ui_system`, copied into
-`client/vendor/ui_system` (a path dependency in `client/gleam.toml`, so the repo builds on its
-own): square corners, light or dark following the system.
+[Lustre](https://hexdocs.pm/lustre/) app compiled to JavaScript, built from ui_system, a
+Gleam + Lustre component library by the same author, copied into `client/vendor/ui_system` (a
+path dependency in `client/gleam.toml`, so the repo builds on its own): square corners, light
+or dark following the system.
 
 ## Run it
 
@@ -136,7 +140,7 @@ shows "Jev off: rules". The same happens for a single card if a call to Jev fail
 
 - **Model:** [Model2Vec](https://github.com/MinishLab/model2vec) `blink-8M`, cut to 256
   dimensions. It is a tokenizer and one table of vectors, so embedding is a lookup and an
-  average, done in Gleam (`wordpiece.gleam`, `model2vec.gleam`, copied from vindor-atproto).
+  average, done in Gleam (`wordpiece.gleam`, `model2vec.gleam`, first written for the earlier vindor-atproto repo).
 - **Storage:** the `vectors` table in the same SQLite file, one little-endian f32 blob per row,
   tagged with the recipe `blink-8M/256/1`.
 - **Search:** a cosine scan over every row, done on the stored blobs in Erlang
@@ -226,14 +230,12 @@ run went wrong or was more than 26 hours ago, and are off until each has run onc
 | `GET /alert/preview` | The email as it would go out now. Sends nothing |
 | `POST /api/alert/send` | Run the alert now |
 
-Running it daily on a server and sign-up are the next milestones in
-`docs/prd/daily-alert.md`.
+Running it daily on a server for other people, and sign-up, are not built yet.
 
 ## The lead board
 
 `make leads` answers a different question from Matches: of the open notices, which could a small
-firm reach, and who should it contact about each one. It is a command, not a page yet. The plan
-it belongs to is [docs/prd/go-to-market.md](docs/prd/go-to-market.md).
+firm reach, and who should it contact about each one. It is a command, not a page yet.
 
 1. Vector search shortlists the 400 notices closest to your profile (`VINDOR_LEADS_POOL`).
 2. Jev answers the five match questions for each, and seven more about the notice alone: how much
@@ -406,22 +408,26 @@ read at the source) is listed on `/stats/review` with how it ended up:
 - `server/priv/seed/contracts.jsonl`: 103 real open notices from SAM.gov's public Contract
   Opportunities file, sampled across 9 NAICS codes, newest version of each. Deadlines start
   2026-12-08, so the set goes stale. `make data` rebuilds it with
-  `scripts/refresh-contracts.py`: it uses vindor-atproto's copy of the file when that is next
-  door, or downloads it (about 200 MB), and keeps notices due at least 4 days out.
-- `server/priv/seed/partners.jsonl`: 12 made-up businesses from vindor-atproto's seed data.
+  `scripts/refresh-contracts.py`: it uses a copy of the file in a checkout of the earlier
+  vindor-atproto repo when `VINDOR_LEGACY_REPO` points at one, or downloads it (about 200 MB),
+  and keeps notices due at least 4 days out.
+- `server/priv/seed/partners.jsonl`: 12 made-up businesses.
   The first one, Ridgeline IT Solutions, is your profile until you edit it.
 
 ## The public site
 
-vindor.io runs this app on Railway from the `Dockerfile`, read-only. The image sets most of
-it; the service adds a volume at `/data` and the outreach database.
+The public copy runs on Railway from the `Dockerfile`, read-only. The image sets most of
+it; the service adds a volume at `/data`.
+
+Every `VINDOR_*` variable was called `VGJ_*` before the repo was renamed. The old names are
+still read when the new one is missing.
 
 | Setting | What it does |
 |---|---|
 | `PORT` | Set by the host. With it the server listens on `0.0.0.0` (`VINDOR_HOST` overrides) |
 | `VINDOR_READONLY=1` | Every `/api` request other than GET answers 403, the page hides every button that writes or asks Jev, and Jev is never asked, whatever key is set |
 | `VINDOR_DAILY_REFRESH=1` | At 06:15 New York time the server runs `scripts/pull-notices.sh`, the ingest and the Stats pull, each in its own process. A failure shows on the `refresh` health check and in the feed; it never stops the server. On an empty volume the first run starts at boot. `VINDOR_REFRESH_ON_BOOT=1` runs it at every boot |
-| `VINDOR_OUTREACH_DATABASE_URL` | The outreach sender's Postgres. `/unsubscribe/<token>` (GET, or POST for one-click) looks the token up as the old portal did and adds the address to `email_suppressions`. Without it the page says to try again later |
+| `VINDOR_OUTREACH_DATABASE_URL` | The outreach sender's Postgres. `/unsubscribe/<token>` (GET, or POST for one-click) looks the token up as the old portal did and adds the address to `email_suppressions`. This only works with Vindor's own outreach database, which is not part of this repo; anyone else leaves it unset, and the page says to try again later |
 | `VINDOR_DB`, `VINDOR_STATS_DB`, `VINDOR_NOTICES`, `VINDOR_SCRIPTS` | Where the data and scripts are; the image points them at `/data` and `/app/scripts` |
 | `VINDOR_PUBLIC_URL` | Where the app lives, for links in email |
 
@@ -479,7 +485,11 @@ scripts/fetch-model.sh         get blink-8M, checked against its sha256
 scripts/set-key.sh             make key
 scripts/refresh-contracts.py   make data (a sample), and --all for make pull
 scripts/pull-notices.sh        make pull
-docs/prd/daily-alert.md        the plan for the alert: four milestones
+server/src/vindor/atproto/        AT Protocol: identity, OAuth + DPoP, sessions, PDS writes, the
+                               Jetstream reader, the event log and the records folded from it
+lexicons/io/vindor/teaming/    the record types Vindor reads and writes on the network
+docs/roadmap.md                where this is going, and what is being worked on
+docs/prd/atproto.md            the plan for the AT Protocol side
 docs/prd/stats.md              the plan for Stats: six pages, the sources, what is deferred
 Dockerfile                     the public site's image: build stage, then slim Erlang
 client/vendor/ui_system/       a copy of ui_system (make vendor-ui)
@@ -490,9 +500,46 @@ client/vendor/ui_system/       a copy of ui_system (make vendor-ui)
 - The Monitor's charts show a value on hover through the browser's own tooltip, which is
   slow to appear. The feed lists the same numbers.
 - The golden set is 14 draft labels. That is enough to see a gap, not to tune weights on.
-- One profile, no sign-in.
+- One profile. Sign-in works, but every account that signs in shares that profile, and the
+  public copy has sign-in off. A profile for each member is the next stage:
+  `docs/prd/members.md`.
+- Records that arrive from the network are stored but nothing reads them yet (same PRD).
 - A pursuit's facts are typed in by hand, and Jev reads a notice once, when tracking
   starts. Guidance at each stage, the makegov pipeline and notifications for tracked
   notices are the next epics in `docs/prd/pursuit.md`.
 - No real alert email has been sent yet: it needs a Resend key in `.env`.
 - The alert is not on a timer. `make daily` is the command a timer would run.
+
+## The AT Protocol
+
+Sign in from the top bar with a Bluesky handle, or a handle on any other AT Protocol server.
+Vindor is an OAuth client: your password never comes here, and the tokens it gets stay on the
+server, encrypted. "Publish profile" then writes your profile to your own repository as an
+`io.vindor.teaming.profile` record. It is public, and it is yours: delete it with any
+AT Protocol tool and it is gone from Vindor too.
+
+Records come back through [Jetstream](https://github.com/bluesky-social/jetstream). The reader
+keeps every event it receives in an append-only table (`atproto_events`) and folds them into
+`records`, one row per record, keyed by its `at://` address. `records` can be thrown away and
+rebuilt from the log.
+
+| Setting | What it does |
+|---|---|
+| `VINDOR_JETSTREAM=1` | Run the Jetstream reader. Off by default |
+| `VINDOR_SECRET_KEY` | Signs the session cookie and encrypts stored tokens. Without it a random key is used and every sign-in ends when the server restarts |
+| `VINDOR_OAUTH_URL` | The server's public `https://` address, for OAuth. Without it the localhost development client is used: open `http://127.0.0.1:3000`, not `localhost` |
+
+| Endpoint | What it does |
+|---|---|
+| `GET /oauth/login?handle=…` | Start a sign-in |
+| `POST /oauth/logout` | Sign out |
+| `GET /api/me` | Who is signed in |
+| `POST /api/me/profile` | Publish your profile to your repository |
+| `GET /api/records?collection=…` | The records the reader has folded |
+
+Sign-in is off on a read-only copy.
+
+## Licence
+
+Apache-2.0. See `LICENSE` and `NOTICE`. The embedding model, the fonts and the component
+library have their own licences, listed in `NOTICE`.

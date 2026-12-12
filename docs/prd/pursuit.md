@@ -112,7 +112,7 @@ constant `local`, so epic 5 can add accounts without rebuilding them.
 - **4, Notifications.** A daily timer inside the server; an email when a tracked notice is
   amended, with what changed; reminders by stage.
 - **5, Paid user.** Sign-in, a user on every row, hosting, Stripe.
-  `docs/prd/daily-alert.md` sketches the alert side of this.
+  The alert side of this is sketched in the daily alert's own plan.
 
 ## Decisions that wait
 

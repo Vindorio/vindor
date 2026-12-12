@@ -1,0 +1,86 @@
+# Roadmap
+
+**Last updated:** 2026-12-11
+
+The one page that says where Vindor is going and what is being worked on. Each piece of work has
+a PRD in `docs/prd/`. Ids like `T370` are epics on the owner's task board.
+
+## Where this is going
+
+1. **A free finder for first-time contractors:** the contracts a newcomer has a real shot at, and
+   a way to team up for the rest.
+2. **Members who own their records:** a business signs in with an AT Protocol account. What it
+   posts is a public record in its own repository, and Vindor is one reader of it.
+3. **Open search over the contract graph:** who wins what, who subs it out, who mentors whom,
+   searched in plain words, with the vectors published so anyone can rebuild it.
+4. **An open stream and a company link:** the government events published for anyone on the
+   AT Protocol network to follow, and members tied to their company's record.
+5. **A way to watch government contracting:** a feed of what changed, saved watches, and trends
+   over time.
+
+## The move from vindor-atproto
+
+Vindor was first built as vindor-atproto (Gleam, Kafka, Postgres). This repo began as a smaller
+second try and is now the only place new work happens. Everything worth keeping from the old repo
+moves here in three stages. When stage C is done the old repo is archived.
+
+| Stage | What | PRD | Epic | State |
+|---|---|---|---|---|
+| A | The protocol client: sign in, write a record, read it back | `docs/prd/atproto.md` | `T369` | One step left: the round trip with a real account |
+| A | One repo, named Vindor, open source under Apache-2.0 | this page | `T370` | In progress |
+| B | Members sign in on the public site and find each other | `docs/prd/members.md` | `T371` | Planned, about a week |
+| C1 | The first-timer finder runs here | `docs/prd/finder-and-graph.md` | `T372` | Planned |
+| C2 | The contract graph runs here, and the old repo retires | `docs/prd/finder-and-graph.md` | `T373` | Planned; C1 and C2 together two to three weeks |
+
+Not moving, ever: anything about prices, the Kafka and Postgres plumbing, the paid embedding
+arm, the ArcadeDB trial, the Grafana setup.
+
+## Now
+
+| Work | PRD | Epic | Left to do |
+|---|---|---|---|
+| Stage A of the move | above | `T369`, `T370` | See the table above |
+| Pursuits: track a notice to its result | `docs/prd/pursuit.md` | `T337` | In review |
+| Procurement stats | `docs/prd/stats.md` | `T319`, `T333`, `T335` | One step on `T319`; `T333` in review; `T335` in progress |
+| Each model tier chosen by an eval | `docs/prd/model-evals.md` | `T366` | The name-match eval has run (`docs/eval-report.md`); the other tiers have not |
+
+## Next
+
+| Work | PRD | Epic | Notes |
+|---|---|---|---|
+| Stage B, then C1, then C2 | above | `T371`, `T372`, `T373` | In that order |
+| Jev guides each pursuit stage | `docs/prd/pursuit.md` | `T338` | |
+| Notices from Tango, and who holds the work now | `docs/prd/pursuit.md` | `T339` | Needs a Tango key |
+| Notifications follow your pursuits | `docs/prd/pursuit.md` | `T340` | |
+
+## Later
+
+Each gets its PRD read again, or written, before work starts.
+
+| Work | PRD | Epic | What is already decided |
+|---|---|---|---|
+| Open government-data stream and company link | `docs/prd/open-stream-and-company-link.md` | `T170` | After stage C. The stream is built on the event log |
+| Entities: a DID for every business | `docs/prd/entities.md` | `T306` | After the company link. The business can claim its record |
+| Jev reads the event log | `docs/prd/atproto.md`, "Later" | none | A daily check-in over what is new |
+| Change feed and private watches | none | none | Built on the open stream. Watches are private and stored on Vindor |
+| Trends | none | none | Counts over time per prime, office, industry or set-aside |
+
+## Decisions that hold
+
+- **No pricing.** Vindor is where companies meet and build a record. No price, rate or
+  subcontracting-limit fields or features, public or private.
+- **Public by default.** Everything a member posts is a public record in their own repository.
+  The one planned exception is watches, which are private and stored on Vindor, because a watch
+  list shows who a company is chasing.
+- **Public data only.** Collection stops at what is published. Anything scraped rather than
+  published goes through a model before it is stored.
+- **Open and rebuildable.** Open models only, published vectors and recipes, public government
+  data fetched by scripts in this repo. The records table can be thrown away and rebuilt from
+  the event log, and the event log from the network.
+- **Little infrastructure.** One server and SQLite files on one disk. The event log is a table,
+  append-only. No Kafka, no Postgres. A paid service only when a measured need says so.
+- **Every record is checked when it is read.** Anyone can write into Vindor's record types, so
+  nothing from the network is trusted until it has passed its check.
+- **IDs, not names.** The graph joins on UEI, PIID and award key.
+- **A model's answer is never shown as a computed number.** It is a suggestion, or a figure
+  marked as a model reading (`docs/prd/stats.md`).

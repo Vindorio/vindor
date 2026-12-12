@@ -1,0 +1,89 @@
+# The finder and the contract graph run on Vindor
+
+Status: planned (written 2026-12-11) · Epics: `T372` (C1, the finder), then `T373` (C2, the
+graph and retiring the old repo), after `T371` · Roadmap: `docs/roadmap.md`
+
+This is stage C of the move from vindor-atproto, the last one. Two to three weeks.
+
+## Why
+
+The old repo is still what runs at find.vindor.io: a finder for first-time contractors, public
+pages for notices and trades, and a search over who wins what, who subs it out and who mentors
+whom. It needs Kafka, Postgres and four services. This repo needs one server and a disk. Once
+these two epics are done, everything the old site did is done here, and the old one is turned
+off.
+
+## What moves, and where from
+
+| What | In the old repo | Epic |
+|---|---|---|
+| First-timer scoring: which notices a newcomer can reach, and why | `breakin.gleam`, `signals.gleam`, `api/finder.gleam`, `setaside.gleam`, without any price field | C1 |
+| Plain words to NAICS codes | `reference.gleam`, `gov.suggestNaics` | C1 |
+| Award notices, next to the open ones | `ingest/sam_opportunities.gleam` | C1 |
+| Public pages for a notice and for a trade; sitemaps and robots | `api/pages.gleam`, `api/seo.gleam` | C1 |
+| Drafts to share a notice; where visitors and sign-ups came from | `picks.gleam`, `stats.gleam` | C1 |
+| Queries other apps can call | lexicons `io.vindor.breakin.findNotices`, `io.vindor.teaming.searchPartners`, `getNotice` | C1 |
+| Awards, subawards and mentor agreements | `scripts/fetch-*.sh`, `ingest/usaspending*.gleam`, `ingest/sba_mentors.gleam`, `views/awards.gleam`, `views/who_subs.gleam`, `views/mentors.gleam` | C2 |
+| Company search and the graph queries | `companies.gleam`, `api/gov.gleam`, lexicons `io.vindor.gov.*` | C2 |
+| The company page | `api/pages.gleam` | C2 |
+| Evidence vectors, and the published `/vectors` with its recipe | `semantic.gleam`, `embed.gleam`, `api/vectors.gleam` | C2 |
+
+Already here, so not moved: the SAM.gov daily pull, model2vec and WordPiece, the vector search
+over notices, health checks and the Monitor.
+
+## What does not move
+
+- **Prices.** `price.gleam` and every price field on a notice, award or profile. Vindor has no
+  price, rate or subcontracting-limit features.
+- **Kafka and Postgres plumbing:** the consumer, envelopes, offsets, the sampler, the views'
+  SQL. The event log and SQLite tables take their place.
+- **The paid embedding arm** (`voyage.gleam`), the ArcadeDB trial, the Grafana and compose
+  files.
+- **The eval harness** stays in the old repo as history; its last report is
+  `docs/history/embedding-eval-2026-11.md`. New evals follow `docs/prd/model-evals.md`.
+
+## C1: the first-timer finder runs here (`T372`)
+
+Done when the finder, a notice page and a trade page on this app give a first-timer the same
+answers the old site does, and a search engine can crawl them.
+
+1. First-timer scoring and signals, without prices; plain words to NAICS codes.
+2. Award notices in the daily ingest.
+3. Public notice and trade pages, sitemaps and robots.
+4. Share drafts, and counts of where visitors and sign-ups came from.
+5. The `breakin.findNotices`, `teaming.searchPartners` and `teaming.getNotice` queries, callable
+   from another origin.
+
+## C2: the contract graph runs here, and the old repo retires (`T373`)
+
+Done when a company's page here shows its awards, its subs and its mentors, the graph queries
+answer, the vectors are published, and find.vindor.io points at this app.
+
+1. **Decide the storage** (see the open question). Nothing else in C2 starts first.
+2. Awards, subawards and mentor agreements: the fetch scripts and an ingest into SQLite.
+3. Company and graph searches (the `gov.*` queries) and the company page.
+4. Evidence vectors and the published `/vectors`, with the how-to for rebuilding them.
+5. Retire the old site: find.vindor.io answers from this app, with the old addresses
+   redirected; the old Kafka log is exported and kept (done in stage B); the four old services
+   are turned off on the owner's word; the old repo gets a banner that points here.
+
+## Open question: how SQLite holds the graph
+
+The raw awards and subawards are 3.8 GB on disk, and each company's evidence is a vector. The
+notices database today is 25 MB. To settle in step 1 of C2, by measuring:
+
+- **Where it lives.** A file of its own beside `stats.db`, so the notices database stays small
+  and the graph can be rebuilt alone.
+- **How much of it.** Every row, or only the columns the pages and queries read, or rows already
+  summed per prime, sub, industry and year.
+- **How the vectors are searched.** A plain scan is fine for the 6,500 notice vectors. The
+  count of company vectors, and the time a scan of them takes on the host, decide whether that
+  is still enough.
+- **Whether the host's disk and memory hold it.** If not, the graph is built elsewhere and the
+  finished file is shipped.
+
+## Not in this stage
+
+- The open stream, the company link and entities. They start after this
+  (`docs/prd/open-stream-and-company-link.md`, `docs/prd/entities.md`).
+- The change feed, watches and trends (`docs/roadmap.md`, "Later").

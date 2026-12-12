@@ -1,0 +1,73 @@
+# Members sign in on Vindor and find each other
+
+Status: planned (written 2026-12-11) · Epic: `T371`, after `T370` · Roadmap: `docs/roadmap.md`
+
+This is stage B of the move from vindor-atproto. About a week.
+
+## Why
+
+Stage A gave this repo the protocol client: sign in, write a profile record, read records back
+from Jetstream. But the app around it is still built for one person:
+
+- The `profile` table has one row. Every account that signs in sees and edits the same profile.
+- The public copy is read-only, and sign-in is off when read-only is on.
+- Records from the network are stored in `records`, and nothing reads them. The checks in
+  `vindor/atproto/teaming.gleam` are written but not called, and the client never asks for
+  `/api/records`.
+- Account and identity events (an account deactivated, a handle changed) are logged and then
+  ignored.
+- Nothing ever runs the replay that rebuilds `records` from the log.
+- The members of the old site wrote their records before this repo was listening. Those events
+  are only in the old Kafka topic `at.record.v1`.
+
+The old repo had all of this working on Postgres. This stage brings it over on SQLite.
+
+## Done when
+
+1. Two different accounts sign in on the public site, and each sees and edits its own profile.
+2. A profile published from one account shows up for the other as a partner, within a minute.
+3. A member says "I'm going for this" on a notice, and the notice's public page lists them.
+4. A member who deactivates their account, or deletes a record with any other AT Protocol tool,
+   is gone from Vindor without anyone at Vindor doing anything.
+5. `make replay` empties every table built from the network and rebuilds it from the log, and a
+   test shows the result is the same.
+6. The members of the old site are listed, without signing in again.
+
+## Steps
+
+1. **A profile per member, and sign-in on the public site.** `profile` is keyed by DID. A
+   visitor who is not signed in gets the sample profile and cannot save. "Read-only" changes its
+   meaning on the public copy: a write needs a signed-in member and touches only that member's
+   rows. The host sets `VINDOR_SECRET_KEY` and `VINDOR_OAUTH_URL`.
+2. **Read the records.** Fold `records` into typed tables: members, looking-for posts,
+   interests, teams, memberships. Each collection goes through its check from `teaming.gleam`;
+   a record that fails stays in `records` and out of the tables. Account events hide a member;
+   identity events change the handle shown. Add `make replay` and its test. From the old repo:
+   `views/teaming_board.gleam` and the teaming parts of `store.gleam`.
+3. **"I'm going for this", and partners who are real.** A looking-for post is written to the
+   member's repository from a notice. Partner matching and the partner search read the members
+   table; the 12 made-up partners stay only as the sample for a fresh local copy. From the old
+   repo: `match.gleam`, `api/search.gleam`, and the `lookingFor` writes in `api/account.gleam`.
+4. **Bring the old members over.** Export the old `at.record.v1` topic to a file and append it
+   to `atproto_events` (the unique index makes a second import harmless). Then a backfill
+   command asks each known account's own server for its current `io.vindor.teaming.*` records,
+   so anything the log missed is caught and anything since deleted is dropped.
+5. **A public page per notice, and a reader that says when it is unwell.** The notice page
+   lists the members going for it and is readable without JavaScript. A health check fails when
+   the Jetstream reader is down or has been silent too long, and a watchdog restarts a reader
+   that is connected but receiving nothing. Bring over the model2vec golden test, which pins
+   the vectors to the reference implementation.
+
+## Decisions to make before step 1
+
+- **Jev on the public site.** Every match asks Jev, and Jev is billed. Until this is decided,
+  members on the public copy get the rules stand-in, and Jev stays local.
+- **Hiding a member.** Whether Vindor keeps its own short list of accounts it will not show.
+  The old repo had none.
+
+## Not in this stage
+
+- Notifications. The `listNotifications` lexicon was written in the old repo and never built.
+- The company link and entities (`docs/prd/open-stream-and-company-link.md`,
+  `docs/prd/entities.md`).
+- Anything about prices. Not now, not later.

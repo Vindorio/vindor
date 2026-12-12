@@ -1,0 +1,23 @@
+Vindor
+Copyright 2026 Charlie Gude
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This repository includes, or its Docker image downloads, third-party material:
+
+- ui_system (client/vendor/ui_system): Apache-2.0, by the same author. Its own
+  NOTICE credits the Bluesky colour scales, Radix Icons, Radix Colors and
+  lustre_ui, all MIT.
+- Inter (server/priv/assets/fonts/InterVariable.woff2): SIL Open Font License
+  1.1. See server/priv/assets/fonts/Inter-LICENSE.txt.
+- JetBrains Mono (server/priv/assets/fonts/JetBrainsMono-*.woff2): SIL Open
+  Font License 1.1. See server/priv/assets/fonts/JetBrainsMono-OFL.txt.
+- blink-8M, a Model2Vec embedding model by Minish Lab (minishlab/blink-8M):
+  MIT. It is not in this repository. scripts/fetch-model.sh downloads it, and
+  the Docker image contains it.
+
+The seed and eval data are public records of the US government (SAM.gov,
+USAspending) and the Texas Department of Transportation.
+
+Jev is a product of TypeSafe. This repository only calls its API and is not
+affiliated with TypeSafe, Bluesky or Lustre Labs.

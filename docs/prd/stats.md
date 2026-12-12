@@ -100,7 +100,7 @@ Also `/stats` (overview), `/stats/sources` (every source with its verdict) and `
 - The rules in `items.digest` carry a version in each stored month's mark, so changing a
   rule rebuilds every month on the next `make stats-data`.
 - A model's answer (Jev, or a local uzu model) is never shown as a computed number
-  (2026-12-07, T335; `docs/review-queue-and-jev.md`). It appears in one of two ways:
+  (2026-12-07, T335). It appears in one of two ways:
   - a **suggestion** beside something a person answers, which changes no number;
   - a **model reading**: a figure with a "Model reading" badge, the question printed
     beside it, a confidence cutoff, and its agreement rate on a sample checked by hand.

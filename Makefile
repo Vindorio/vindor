@@ -23,7 +23,8 @@ BUNDLE = server/priv/static/client.js
 CLIENT_SRC = $(shell find client/src -type f) client/gleam.toml
 DB = server/vindor.db
 
-UI_SYSTEM = /home/gudetimes/github/_gleam/ui_system
+# Where a checkout of ui_system is, for `make ui-css` and `make vendor-ui`.
+UI_SYSTEM ?= $(HOME)/github/_gleam/ui_system
 
 .PHONY: run model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest
 
