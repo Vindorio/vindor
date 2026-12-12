@@ -12,6 +12,7 @@
 
 import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode
+import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
@@ -148,6 +149,57 @@ fn fold_record(conn: Connection, event: Event) -> Result(Nil, sqlight.Error) {
     // events: nothing to put in `records`.
     _ -> Ok(Nil)
   }
+}
+
+/// A record this server has just written to a member's own repository:
+/// put it in `records` and on the board at once, so the member sees it
+/// without waiting for Jetstream. It is not logged. The same change comes
+/// back through Jetstream and is logged then.
+///
+/// It takes no place on Jetstream's clock: it keeps the time of the version
+/// it replaces (0 for a new record), so the event that follows, and every
+/// later one, still wins.
+pub fn wrote(
+  conn: Connection,
+  did did: String,
+  collection collection: String,
+  rkey rkey: String,
+  cid cid: String,
+  record record: json.Json,
+) -> Result(Nil, sqlight.Error) {
+  use _ <- result.try(sqlight.query(
+    "insert into records (uri, did, collection, rkey, cid, json, time_us)
+       values (?, ?, ?, ?, ?, ?, 0)
+       on conflict (uri) do update set
+         cid = excluded.cid, json = excluded.json",
+    on: conn,
+    with: [
+      sqlight.text(jetstream.at_uri(did, collection, rkey)),
+      sqlight.text(did),
+      sqlight.text(collection),
+      sqlight.text(rkey),
+      sqlight.text(cid),
+      sqlight.text(json.to_string(record)),
+    ],
+    expecting: decode.success(Nil),
+  ))
+  board.project(conn, did:, collection:, rkey:)
+}
+
+/// A record this server has just deleted from a member's own repository.
+pub fn removed(
+  conn: Connection,
+  did did: String,
+  collection collection: String,
+  rkey rkey: String,
+) -> Result(Nil, sqlight.Error) {
+  use _ <- result.try(sqlight.query(
+    "delete from records where uri = ?",
+    on: conn,
+    with: [sqlight.text(jetstream.at_uri(did, collection, rkey))],
+    expecting: decode.success(Nil),
+  ))
+  board.project(conn, did:, collection:, rkey:)
 }
 
 /// Throw `records` and the teaming board away and fold the whole log

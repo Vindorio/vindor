@@ -415,6 +415,24 @@ pub fn posts(conn: Connection, notice: Option(String)) -> List(Post) {
   |> option.values
 }
 
+/// The at:// URIs of one account's posts on one notice, newest first.
+/// Looked up before a write, so it does not ask whether the account is
+/// active.
+pub fn own_posts(
+  conn: Connection,
+  did: String,
+  notice: String,
+) -> List(String) {
+  sqlight.query(
+    "select uri from net_looking_for where did = ? and notice_id = ?
+     order by created_at desc, uri desc",
+    on: conn,
+    with: [sqlight.text(did), sqlight.text(notice)],
+    expecting: decode.at([0], decode.string),
+  )
+  |> result.unwrap([])
+}
+
 /// How many valid rows each table holds, for `make replay` and the tests.
 pub fn counts(conn: Connection) -> List(#(String, Int)) {
   list.map(tables, fn(table) {

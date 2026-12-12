@@ -37,6 +37,12 @@
 .partner { padding: var(--ui-space-xs) var(--ui-space-md) var(--ui-space-sm); background: var(--ui-surface-2); }
 .partner::part(trigger) { font-size: var(--ui-text-sm); }
 .partner-p { font-weight: var(--ui-weight-regular); }
+
+/* "I'm going for this": members' posts on a notice, and the form. */
+.going { padding: var(--ui-space-sm) var(--ui-space-md); border-top: 1px solid var(--ui-border); }
+.going-list { margin: var(--ui-space-2xs) 0 0; padding-left: var(--ui-space-lg); }
+.going-list li + li { margin-top: var(--ui-space-2xs); }
+.going-form { max-width: 40rem; }
 .excerpt::part(trigger) { font-size: var(--ui-text-sm); font-weight: var(--ui-weight-medium); color: var(--ui-muted); }
 .excerpt p { color: var(--ui-ink-2); }
 

@@ -45,6 +45,7 @@ import simplifile
 import sqlight
 import vindor/alert
 import vindor/atproto/account as atproto
+import vindor/atproto/going
 import vindor/clock
 import vindor/db
 import vindor/health
@@ -68,12 +69,15 @@ pub type Context {
     model: Model,
     jev_key: fn() -> Option(String),
     /// The public copy: refuse every write under /api, except a signed-in
-    /// member's to their own profile.
+    /// member's to their own profile and their own posts.
     readonly: Bool,
     /// The outreach sender's Postgres, for unsubscribe links.
     outreach: Option(pog.Connection),
     /// atproto sign-in. None where it is off (`config.signin`).
     atproto: Option(atproto.Auth),
+    /// How to write to a member's own server: `going.pds`, or a stand-in
+    /// in a test.
+    pds: fn(atproto.Auth) -> going.Pds,
   )
 }
 
@@ -165,6 +169,8 @@ pub fn handle(req: Request, ctx: Context) -> Response {
 fn public_write(req: Request, path: List(String), ctx: Context) -> Response {
   let members = case req.method, path {
     http.Put, ["profile"] | http.Post, ["me", "profile"] -> True
+    http.Post, ["notices", _, "going"] | http.Delete, ["notices", _, "going"] ->
+      True
     _, _ -> False
   }
   case members && option.is_some(ctx.atproto), same_origin(req) {
@@ -242,6 +248,17 @@ fn api(req: Request, path: List(String), ctx: Context) -> Response {
       case ctx.atproto {
         option.Some(auth) ->
           atproto.publish_profile(req, conn, auth, publishable(conn, who))
+        option.None -> error(404, "sign-in is off on this copy")
+      }
+    http.Get, ["going"] -> going.list(req, conn, ctx.atproto)
+    http.Post, ["notices", id, "going"] ->
+      case ctx.atproto {
+        option.Some(auth) -> going.post(req, conn, auth, ctx.pds(auth), id)
+        option.None -> error(404, "sign-in is off on this copy")
+      }
+    http.Delete, ["notices", id, "going"] ->
+      case ctx.atproto {
+        option.Some(auth) -> going.withdraw(req, conn, auth, ctx.pds(auth), id)
         option.None -> error(404, "sign-in is off on this copy")
       }
     http.Get, ["records"] -> atproto.records(req, conn)

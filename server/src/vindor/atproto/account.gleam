@@ -259,13 +259,23 @@ pub fn publish_profile(
         repo.put(auth.config, session, teaming.nsid_profile, "self", record)
       {
         Error(reason) -> error(502, reason)
-        Ok(#(uri, session)) -> {
+        Ok(#(written, session)) -> {
           // The session may hold refreshed tokens; losing them signs the
           // member out early.
           let _ = sessions.save(conn, auth.vault, session)
-          note.info("auth", "profile published", [#("uri", uri)])
+          // Show it now; Jetstream brings the same record a moment later.
+          let _ =
+            log.wrote(
+              conn,
+              did: session.did,
+              collection: teaming.nsid_profile,
+              rkey: "self",
+              cid: written.cid,
+              record:,
+            )
+          note.info("auth", "profile published", [#("uri", written.uri)])
           wisp.json_response(
-            json.to_string(json.object([#("uri", json.string(uri))])),
+            json.to_string(json.object([#("uri", json.string(written.uri))])),
             200,
           )
         }
@@ -338,7 +348,7 @@ pub fn members(conn: Connection) -> Response {
   )
 }
 
-fn error(status: Int, message: String) -> Response {
+pub fn error(status: Int, message: String) -> Response {
   wisp.json_response(
     json.to_string(json.object([#("error", json.string(message))])),
     status,

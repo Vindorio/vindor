@@ -13,15 +13,19 @@ import vindor/atproto/note
 import vindor/atproto/oauth.{type Config, type Session}
 import vindor/atproto/teaming
 
+/// What the member's server says it stored.
+pub type Written {
+  Written(uri: String, cid: String)
+}
+
 /// `com.atproto.repo.putRecord`: create or replace the record at `rkey`.
-/// Returns its at:// URI.
 pub fn put(
   config: Config,
   session: Session,
   collection: String,
   rkey: String,
   record: Json,
-) -> Result(#(String, Session), String) {
+) -> Result(#(Written, Session), String) {
   call(config, session, "com.atproto.repo.putRecord", [
     #("repo", json.string(session.did)),
     #("collection", json.string(collection)),
@@ -31,13 +35,12 @@ pub fn put(
 }
 
 /// `com.atproto.repo.createRecord`: a new record with a server-chosen key.
-/// Returns its at:// URI.
 pub fn create(
   config: Config,
   session: Session,
   collection: String,
   record: Json,
-) -> Result(#(String, Session), String) {
+) -> Result(#(Written, Session), String) {
   call(config, session, "com.atproto.repo.createRecord", [
     #("repo", json.string(session.did)),
     #("collection", json.string(collection)),
@@ -71,15 +74,21 @@ fn call(
   session: Session,
   nsid: String,
   body: List(#(String, Json)),
-) -> Result(#(String, Session), String) {
+) -> Result(#(Written, Session), String) {
   use #(response, session) <- result.try(
     oauth.procedure(config, session, nsid, json.object(body))
     |> logged(session, nsid),
   )
-  let uri =
-    json.parse(response, decode.at(["uri"], decode.string))
+  let field = fn(name) {
+    json.parse(response, decode.at([name], decode.string))
     |> result.unwrap("")
-  Ok(#(uri, session))
+  }
+  Ok(#(Written(uri: field("uri"), cid: field("cid")), session))
+}
+
+/// The last part of an at:// URI: the record's key.
+pub fn rkey_of(uri: String) -> String {
+  string.split(uri, "/") |> list.last |> result.unwrap("")
 }
 
 fn logged(
@@ -146,6 +155,56 @@ pub fn profile_record(
         #("firstContract", json.bool(first_contract)),
         #("createdAt", json.string(now)),
       ],
+    ]),
+  )
+}
+
+/// An `io.vindor.teaming.lookingFor` record on one notice: "I'm going for
+/// this, as `offering`". What is sought follows from that: a prime wants
+/// subs, a sub wants a prime, anyone else wants a partner.
+pub fn looking_for_record(
+  offering offering: String,
+  summary summary: String,
+  notice_id notice_id: String,
+  naics naics: List(String),
+  states states: List(String),
+  expires_at expires_at: Option(String),
+  now now: String,
+) -> Json {
+  let seeking = case offering {
+    "prime" -> "sub"
+    "sub" -> "prime"
+    _ -> "partner"
+  }
+  json.object(
+    list.flatten([
+      [
+        #("$type", json.string(teaming.nsid_looking_for)),
+        #("offering", json.string(offering)),
+        #("seeking", json.string(seeking)),
+        #("notice", json.object([#("noticeId", json.string(notice_id))])),
+        #("summary", json.string(string.slice(summary, 0, 1000))),
+        #(
+          "naics",
+          naics
+            |> list.filter(fn(code) { sized(code, 2, 6) })
+            |> list.take(20)
+            |> json.array(json.string),
+        ),
+        #(
+          "states",
+          states
+            |> list.map(string.uppercase)
+            |> list.filter(fn(code) { sized(code, 2, 2) })
+            |> list.take(60)
+            |> json.array(json.string),
+        ),
+      ],
+      case expires_at {
+        Some(at) -> [#("expiresAt", json.string(at))]
+        None -> []
+      },
+      [#("createdAt", json.string(now))],
     ]),
   )
 }

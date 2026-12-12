@@ -22,6 +22,7 @@ import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import gleam/uri as gleam_uri
+import going
 import lustre
 import lustre/attribute.{class}
 import lustre/effect.{type Effect}
@@ -291,6 +292,8 @@ pub type Model {
     can_edit: Bool,
     /// What the last sign-in or publish did.
     account_note: String,
+    /// "I'm going for this": members' posts on notices.
+    going: going.Model,
   )
 }
 
@@ -329,6 +332,7 @@ fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       signin: !site.readonly(),
       can_edit: !site.readonly(),
       account_note: signin_error(),
+      going: going.init(),
     ))
   #(
     model,
@@ -336,6 +340,7 @@ fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       modem.init(fn(uri) { UserNavigatedTo(route.parse(uri)) }),
       get_status(),
       get_me(),
+      effect.map(going.load(), GoingMsg),
       entered,
     ]),
   )
@@ -425,6 +430,7 @@ pub type Msg {
   ApiReturnedMe(Result(Account, rsvp.Error(String)))
   UserClickedPublishProfile
   ApiPublishedProfile(Result(String, rsvp.Error(String)))
+  GoingMsg(going.Msg)
 }
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
@@ -439,6 +445,10 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       effect.none(),
     )
     ApiReturnedMe(Error(_)) -> #(model, effect.none())
+    GoingMsg(inner) -> {
+      let #(page, then) = going.update(model.going, inner)
+      #(Model(..model, going: page), effect.map(then, GoingMsg))
+    }
     UserClickedPublishProfile -> #(
       Model(..model, account_note: "Publishing your profile…"),
       publish_profile(),
@@ -1222,6 +1232,7 @@ fn matches_view(model: Model) -> Element(Msg) {
                   match,
                   model.numbers,
                   following(model, match.contract.id),
+                  going_view(model, match.contract.id),
                 )
               }),
             ),
@@ -1439,7 +1450,23 @@ fn route_badge(route: String) -> Element(Msg) {
   ])
 }
 
-fn match_card(m: Match, numbers: Bool, state: Following) -> Element(Msg) {
+/// Who is going for a notice, and the button to say so. The form starts
+/// from what your own profile says you do.
+fn going_view(model: Model, notice: String) -> Element(Msg) {
+  let starter = case model.profile {
+    Loaded(p) if p.own -> string.slice(p.capabilities, 0, 1000)
+    _ -> ""
+  }
+  going.view(model.going, notice, option.is_some(model.me), starter)
+  |> element.map(GoingMsg)
+}
+
+fn match_card(
+  m: Match,
+  numbers: Bool,
+  state: Following,
+  going: Element(Msg),
+) -> Element(Msg) {
   let c = m.contract
   card.of(html.article, [class("match-card route-" <> m.route)], [
     cluster.cluster([class("match-top"), cluster.tight()], [
@@ -1509,6 +1536,7 @@ fn match_card(m: Match, numbers: Bool, state: Following) -> Element(Msg) {
       trigger: html.text("Notice excerpt"),
       content: html.p([class("small")], [html.text(c.excerpt <> "…")]),
     ),
+    going,
     case numbers, m.evidence.terms {
       False, _ | True, [] -> element.none()
       True, _ -> evidence_view(m)

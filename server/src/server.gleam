@@ -24,6 +24,7 @@ import gleam/time/duration
 import gleam/time/timestamp
 import mist
 import vindor/atproto/account as atproto
+import vindor/atproto/going
 import vindor/atproto/jetstream_live
 import vindor/config
 import vindor/db
@@ -196,6 +197,7 @@ pub fn main() -> Nil {
       readonly:,
       outreach:,
       atproto: atproto_auth,
+      pds: going.pds,
     )
   let assert Ok(_) =
     wisp_mist.handler(router.handle(_, ctx), secret)

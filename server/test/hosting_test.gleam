@@ -13,6 +13,7 @@ import gleam/time/duration
 import gleam/time/timestamp
 import pog
 import sqlight
+import vindor/atproto/going
 import vindor/config
 import vindor/db
 import vindor/refresh
@@ -95,6 +96,7 @@ fn context(readonly: Bool) -> router.Context {
     readonly:,
     outreach: option.None,
     atproto: option.None,
+    pds: going.pds,
   )
 }
 

@@ -506,8 +506,8 @@ client/vendor/ui_system/       a copy of ui_system (make vendor-ui)
 - On the public copy each signed-in member has a profile of their own, and that is all a
   member can change there: pursuits, the alert and Jev stay with a copy on your own computer.
   The rest of the members work is in `docs/prd/members.md`.
-- Members and their posts are read from the network into tables, but no screen shows them
-  yet, and matching still uses the 12 made-up partners (same PRD, step 3).
+- A notice has no public page of its own yet, and members who joined on the old site are not
+  listed until their records are imported (same PRD, steps 4 and 5).
 - A pursuit's facts are typed in by hand, and Jev reads a notice once, when tracking
   starts. Guidance at each stage, the makegov pipeline and notifications for tracked
   notices are the next epics in `docs/prd/pursuit.md`.
@@ -532,6 +532,14 @@ is deactivated or taken down is hidden, and shown again if it comes back.
 `make replay` throws away `records` and the board and builds them again from the log. The
 log itself is never changed.
 
+Once there is a member, matching and the partner search choose among the members. The 12
+made-up businesses a fresh copy starts with are used only while there is none.
+
+A signed-in member can say "I'm going for this" on a notice. That is a public
+`io.vindor.teaming.lookingFor` record in their own repository, shown on the notice's card to
+everyone. Vindor shows a record it has just written at once, and logs it when Jetstream sends
+it back.
+
 | Setting | What it does |
 |---|---|
 | `VINDOR_JETSTREAM=1` | Run the Jetstream reader. Off by default |
@@ -546,6 +554,9 @@ log itself is never changed.
 | `POST /api/me/profile` | Publish your profile to your repository |
 | `GET /api/records?collection=…` | The records the reader has folded, valid or not |
 | `GET /api/members` | Members: active accounts with a valid profile |
+| `GET /api/going` | "I'm going for this" posts on notices, newest first |
+| `POST /api/notices/:id/going` | Post on a notice as the signed-in member: `{"offering": "prime"\|"sub"\|"partner", "summary": "…"}`. A second post replaces the first |
+| `DELETE /api/notices/:id/going` | Take your post down: the record is deleted from your repository |
 
 **On your own computer** there is one profile, yours, and signing in only adds the Publish
 button. **On the public copy** (`VINDOR_READONLY=1`) sign-in is on once `VINDOR_OAUTH_URL` is

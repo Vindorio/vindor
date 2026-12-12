@@ -11,10 +11,13 @@ import gleam/string
 import simplifile
 import sqlight
 import vindor/atproto/account
+import vindor/atproto/board
 import vindor/atproto/dpop
+import vindor/atproto/going
 import vindor/atproto/jetstream
 import vindor/atproto/log
 import vindor/atproto/oauth
+import vindor/atproto/repo
 import vindor/atproto/sessions
 import vindor/config
 import vindor/db
@@ -47,6 +50,30 @@ fn context(name: String, readonly: Bool) -> router.Context {
     readonly:,
     outreach: None,
     atproto: Some(account.auth(None, 3000, "a secret only the tests know")),
+    pds: fn(_) { fake_pds() },
+  )
+}
+
+/// A member's server that stores nothing and says yes: a new record gets a
+/// key of its own, a replaced one keeps its key.
+fn fake_pds() -> going.Pds {
+  let written = fn(session: oauth.Session, collection, rkey) {
+    Ok(#(
+      repo.Written(
+        uri: "at://" <> session.did <> "/" <> collection <> "/" <> rkey,
+        cid: "bafyfake" <> rkey,
+      ),
+      session,
+    ))
+  }
+  going.Pds(
+    create: fn(session, collection, _record) {
+      written(session, collection, "3k" <> wisp.random_string(8))
+    },
+    put: fn(session, collection, rkey, _record) {
+      written(session, collection, rkey)
+    },
+    delete: fn(session, _collection, _rkey) { Ok(session) },
   )
 }
 
@@ -442,5 +469,239 @@ pub fn the_partner_pool_is_the_members_once_there_are_any_test() {
   assert !list.any(db.vectors_of(conn, "partner"), fn(v) {
     v.0 == "did:plc:alice"
   })
+  let _ = sqlight.close(conn)
+}
+
+// --- "I'm going for this" ---------------------------------------------------------
+
+/// A notice this copy knows about.
+fn a_notice(ctx: router.Context) -> String {
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert [contract, ..] = db.contracts(conn)
+  let _ = sqlight.close(conn)
+  contract.id
+}
+
+fn go(ctx: router.Context, session: String, notice: String, body: json.Json) {
+  router.handle(
+    simulate.request(http.Post, "/api/notices/" <> notice <> "/going")
+      |> simulate.json_body(body)
+      |> as_member(session),
+    ctx,
+  )
+}
+
+fn a_post(offering: String, summary: String) -> json.Json {
+  json.object([
+    #("offering", json.string(offering)),
+    #("summary", json.string(summary)),
+  ])
+}
+
+/// What GET /api/going shows this caller: each post's notice, offering,
+/// summary and whether it is theirs.
+fn going_seen(
+  ctx: router.Context,
+  session: option.Option(String),
+) -> List(#(String, String, String, Bool)) {
+  let req = simulate.request(http.Get, "/api/going")
+  let req = case session {
+    Some(id) -> as_member(req, id)
+    None -> req
+  }
+  let res = router.handle(req, ctx)
+  assert res.status == 200
+  let post = {
+    use notice <- decode.field("notice_id", decode.string)
+    use offering <- decode.field("offering", decode.string)
+    use summary <- decode.field("summary", decode.string)
+    use mine <- decode.field("mine", decode.bool)
+    decode.success(#(notice, offering, summary, mine))
+  }
+  let assert Ok(posts) =
+    json.parse(simulate.read_body(res), decode.at(["posts"], decode.list(post)))
+  posts
+}
+
+pub fn a_member_goes_for_a_notice_and_everyone_sees_it_test() {
+  let ctx = context("going", True)
+  let notice = a_notice(ctx)
+  let alice = sign_in(ctx, "did:plc:alice", "alice.example")
+  let bob = sign_in(ctx, "did:plc:bob", "bob.example")
+
+  let res = go(ctx, alice, notice, a_post("sub", "Fiber crew, bonded"))
+  assert res.status == 200
+  assert string.contains(
+    simulate.read_body(res),
+    "at://did:plc:alice/io.vindor.teaming.lookingFor/",
+  )
+  // Shown at once, without waiting for Jetstream. Hers to her, not to Bob
+  // or a visitor.
+  assert going_seen(ctx, Some(alice))
+    == [#(notice, "sub", "Fiber crew, bonded", True)]
+  assert going_seen(ctx, Some(bob))
+    == [#(notice, "sub", "Fiber crew, bonded", False)]
+  assert going_seen(ctx, None)
+    == [#(notice, "sub", "Fiber crew, bonded", False)]
+
+  // The record is one the lexicon check accepts, on this notice, and it
+  // says what she is looking for.
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert [post] = board.posts(conn, Some(notice))
+  assert post.post.seeking == "prime"
+  assert post.handle == None
+  let _ = sqlight.close(conn)
+}
+
+pub fn a_second_post_on_a_notice_replaces_the_first_test() {
+  let ctx = context("going-again", True)
+  let notice = a_notice(ctx)
+  let alice = sign_in(ctx, "did:plc:alice", "alice.example")
+  assert go(ctx, alice, notice, a_post("sub", "Fiber crew")).status == 200
+  assert go(ctx, alice, notice, a_post("prime", "Leading this one")).status
+    == 200
+  assert going_seen(ctx, Some(alice))
+    == [#(notice, "prime", "Leading this one", True)]
+}
+
+pub fn a_member_takes_their_post_down_test() {
+  let ctx = context("going-back", True)
+  let notice = a_notice(ctx)
+  let alice = sign_in(ctx, "did:plc:alice", "alice.example")
+  let bob = sign_in(ctx, "did:plc:bob", "bob.example")
+  assert go(ctx, alice, notice, a_post("sub", "Fiber crew")).status == 200
+  assert go(ctx, bob, notice, a_post("prime", "Network design")).status == 200
+
+  let res =
+    router.handle(
+      simulate.request(http.Delete, "/api/notices/" <> notice <> "/going")
+        |> as_member(alice),
+      ctx,
+    )
+  assert res.status == 200
+  assert string.contains(simulate.read_body(res), "\"removed\":1")
+  // Only hers is gone.
+  assert going_seen(ctx, Some(alice))
+    == [#(notice, "prime", "Network design", False)]
+}
+
+pub fn a_post_is_refused_when_it_cannot_be_right_test() {
+  let ctx = context("going-refused", True)
+  let notice = a_notice(ctx)
+  let alice = sign_in(ctx, "did:plc:alice", "alice.example")
+  // Not signed in.
+  let res =
+    router.handle(
+      simulate.request(http.Post, "/api/notices/" <> notice <> "/going")
+        |> simulate.json_body(a_post("sub", "Fiber crew")),
+      ctx,
+    )
+  assert res.status == 401
+  // Nothing to say, a role that is not one, a notice that is not here.
+  assert go(ctx, alice, notice, a_post("sub", "   ")).status == 400
+  assert go(ctx, alice, notice, a_post("boss", "Fiber crew")).status == 400
+  assert go(ctx, alice, "no-such-notice", a_post("sub", "Fiber crew")).status
+    == 404
+  // From another site.
+  let res =
+    router.handle(
+      simulate.request(http.Post, "/api/notices/" <> notice <> "/going")
+        |> simulate.json_body(a_post("sub", "Fiber crew"))
+        |> simulate.header("origin", "https://elsewhere.example")
+        |> as_member(alice),
+      ctx,
+    )
+  assert res.status == 403
+  assert going_seen(ctx, None) == []
+}
+
+pub fn jetstream_and_a_local_write_agree_test() {
+  let ctx = context("going-jetstream", True)
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let record =
+    repo.looking_for_record(
+      offering: "sub",
+      summary: "Fiber crew, bonded",
+      notice_id: "NOTICE1",
+      naics: ["238210"],
+      states: ["tx"],
+      expires_at: Some("2026-12-31T23:59:59Z"),
+      now: "2026-12-11T12:00:00Z",
+    )
+  let wrote = fn(record) {
+    let assert Ok(Nil) =
+      log.wrote(
+        conn,
+        did: "did:plc:alice",
+        collection: "io.vindor.teaming.lookingFor",
+        rkey: "3kpost",
+        cid: "bafylocal",
+        record:,
+      )
+    Nil
+  }
+  let event = fn(time_us: Int, op: String, summary: String) {
+    json.to_string(
+      json.object([
+        #("did", json.string("did:plc:alice")),
+        #("time_us", json.int(time_us)),
+        #("kind", json.string("commit")),
+        #(
+          "commit",
+          json.object(
+            list.append(
+              [
+                #("operation", json.string(op)),
+                #("collection", json.string("io.vindor.teaming.lookingFor")),
+                #("rkey", json.string("3kpost")),
+              ],
+              case op {
+                "delete" -> []
+                _ -> [
+                  #("cid", json.string("bafynet")),
+                  #(
+                    "record",
+                    repo.looking_for_record(
+                      offering: "sub",
+                      summary:,
+                      notice_id: "NOTICE1",
+                      naics: [],
+                      states: [],
+                      expires_at: None,
+                      now: "2026-12-11T12:00:00Z",
+                    ),
+                  ),
+                ]
+              },
+            ),
+          ),
+        ),
+      ]),
+    )
+  }
+  let summaries = fn() {
+    list.map(board.posts(conn, Some("NOTICE1")), fn(p) { p.post.summary })
+  }
+
+  wrote(record)
+  assert summaries() == ["Fiber crew, bonded"]
+  // The same write, arriving from the network, wins: it is the logged one.
+  arrive(conn, event(1000, "create", "Fiber crew, bonded"))
+  assert summaries() == ["Fiber crew, bonded"]
+  // A local change shows at once, even though its row has a network time.
+  wrote(repo.looking_for_record(
+    offering: "sub",
+    summary: "Fiber crew of six",
+    notice_id: "NOTICE1",
+    naics: [],
+    states: [],
+    expires_at: None,
+    now: "2026-12-11T12:05:00Z",
+  ))
+  assert summaries() == ["Fiber crew of six"]
+  // It took no place on the network's clock: a delete made elsewhere, with
+  // any later network time, still removes it.
+  arrive(conn, event(1001, "delete", ""))
+  assert summaries() == []
   let _ = sqlight.close(conn)
 }

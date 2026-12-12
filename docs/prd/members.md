@@ -1,6 +1,6 @@
 # Members sign in on Vindor and find each other
 
-Status: in progress since 2026-12-11. Steps 1 and 2 are built and tested here; turning it on for the
+Status: in progress since 2026-12-11. Steps 1 to 3 are built and tested here; turning it on for the
 public site (two variables and a deploy) waits for the owner · Epic: `T371` · Roadmap:
 `docs/roadmap.md`
 
@@ -60,6 +60,15 @@ The old repo had all of this working on Postgres. This stage brings it over on S
    member's repository from a notice. Partner matching and the partner search read the members
    table; the 12 made-up partners stay only as the sample for a fresh local copy. From the old
    repo: `match.gleam`, `api/search.gleam`, and the `lookingFor` writes in `api/account.gleam`.
+   *Built 2026-12-11:* `vindor/members.gleam` keeps the `partners` table in line with the
+   board (each active member with a valid profile, with a vector); the made-up 12 are used
+   only while there is no member, never beside real ones. `vindor/atproto/going.gleam`:
+   `POST` and `DELETE /api/notices/:id/going` write and delete the member's `lookingFor`
+   record (one per notice; a second post replaces the first), `GET /api/going` lists them.
+   The match card shows who is going and has the button (`client/src/going.gleam`). A write
+   made here shows at once (`log.wrote`), without waiting for Jetstream; it is not logged, so
+   a replay drops it until Jetstream has delivered it. Not yet seen in a browser signed in:
+   that needs a real account.
 4. **Bring the old members over.** Export the old `at.record.v1` topic to a file and append it
    to `atproto_events` (the unique index makes a second import harmless). Then a backfill
    command asks each known account's own server for its current `io.vindor.teaming.*` records,
