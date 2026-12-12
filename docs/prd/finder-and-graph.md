@@ -1,6 +1,6 @@
 # The finder and the contract graph run on Vindor
 
-Status: C1 started 2026-12-11, steps 1 to 4 of 5 built · Epics: `T372` (C1, the finder), then `T373`
+Status: C1 built 2026-12-11 (all 5 steps, on local `main`, not deployed); C2 not started · Epics: `T372` (C1, the finder), then `T373`
 (C2, the graph and retiring the old repo), after `T371` · Roadmap: `docs/roadmap.md`
 
 This is stage C of the move from vindor-atproto, the last one. Two to three weeks.
@@ -89,7 +89,18 @@ answers the old site does, and a search engine can crawl them.
    - `vindor/finder/sources`: `landings` and `signups` tables, the `vindor_from` cookie and
      `make sources`. A reply that sets the cookie is marked private so no cache keeps it.
 5. The `breakin.findNotices`, `teaming.searchPartners` and `teaming.getNotice` queries, callable
-   from another origin.
+   from another origin. **Built 2026-12-11.**
+   - `vindor/finder/partners`: members' posts and profiles, scored with reasons. The old
+     query also listed companies from subaward data (`primes`); that list is empty until C2,
+     and when it comes back its reasons count subawards and name no dollar totals.
+   - `lexicons/io/vindor/breakin/findNotices.json` came over without `prices` and
+     `priceSummary`.
+   - Every `/xrpc/` answer, errors included, sends `access-control-allow-origin: *`.
+
+**C1 is built, not deployed.** vindor.io still runs the 2026-12-09 build. Deploying is a
+production step for the owner to approve: a push of `main`, then the daily job writes
+`awards.jsonl` on its next run. No new variables are needed; `VINDOR_PUBLIC_URL` should be set
+so sitemaps and shared links say `https://vindor.io`.
 
 ## C2: the contract graph runs here, and the old repo retires (`T373`)
 

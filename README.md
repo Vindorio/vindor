@@ -593,6 +593,17 @@ notices, each with a score, reasons, cautions, the certifications a partner woul
 days left, and how many members have said they are going for it. Reasons state what the
 notice says; none predicts who will win, and none is about what an award is worth.
 
+Two more public queries answer from what members have published. The record types and these
+queries are described in `lexicons/io/vindor/`.
+
+| Query | What it answers |
+|---|---|
+| `GET /xrpc/io.vindor.teaming.searchPartners` | Members worth teaming with, best first, each with reasons ("posted on this notice", "same NAICS 561720", "works in TX"). Parameters: `notice`, `naics`, `states`, `seeking` (the role you want filled), `certifications`, `q`, `limit`. A `notice` fills in the industry and state. `primes` is in the answer and stays empty until public subaward data is in (stage C2) |
+| `GET /xrpc/io.vindor.teaming.getNotice?notice=<id>` | One notice, and the at:// addresses of the posts and teams on it |
+
+All three queries send `access-control-allow-origin: *`, so a page on any site may read them.
+They take GET only. An error is `{"error": …, "message": …}`.
+
 The same search is a plain page at **`/find`**: a form, no script, no sign-in. Three kinds of
 page hang off it, all drawn by the server so a search engine can read them:
 

@@ -12,6 +12,8 @@ import gleam/string
 import simplifile
 import sqlight
 import vindor/atproto/going
+import vindor/atproto/jetstream
+import vindor/atproto/log
 import vindor/db.{type Contract, Contract}
 import vindor/finder
 import vindor/finder/awards
@@ -20,6 +22,7 @@ import vindor/finder/breakin.{
 }
 import vindor/finder/naics
 import vindor/finder/notice.{type Notice, Notice}
+import vindor/finder/partners
 import vindor/finder/picks
 import vindor/finder/seo
 import vindor/finder/setaside
@@ -1292,4 +1295,291 @@ pub fn a_notice_page_offers_a_post_and_a_link_to_pass_on_test() {
   )
   assert string.contains(page, "/notices/jan-1\"></label>")
   assert !string.contains(page, "<script")
+}
+
+// --- who to team with -----------------------------------------------------------
+
+/// A record arriving from the network, as Jetstream sends it.
+fn arrive(
+  conn: sqlight.Connection,
+  did: String,
+  time_us: Int,
+  collection: String,
+  rkey: String,
+  record: List(#(String, json.Json)),
+) -> Nil {
+  let raw =
+    json.to_string(
+      json.object([
+        #("did", json.string(did)),
+        #("time_us", json.int(time_us)),
+        #("kind", json.string("commit")),
+        #(
+          "commit",
+          json.object([
+            #("operation", json.string("create")),
+            #("collection", json.string(collection)),
+            #("rkey", json.string(rkey)),
+            #("cid", json.string("bafy" <> string.inspect(time_us))),
+            #(
+              "record",
+              json.object([
+                #("createdAt", json.string("2026-11-12T12:00:00Z")),
+                ..record
+              ]),
+            ),
+          ]),
+        ),
+      ]),
+    )
+  let assert Ok(event) = jetstream.parse(raw)
+  let assert Ok(_) = log.append(conn, event, raw)
+  Nil
+}
+
+fn strings(values: List(String)) -> json.Json {
+  json.array(values, json.string)
+}
+
+fn on_notice(id: String) -> #(String, json.Json) {
+  #("notice", json.object([#("noticeId", json.string(id))]))
+}
+
+/// Four members around the janitorial notice jan-1 (small business
+/// set-aside, Texas).
+fn members_around_jan_1(conn: sqlight.Connection) -> Nil {
+  let profile = "io.vindor.teaming.profile"
+  let post = "io.vindor.teaming.lookingFor"
+  // Alice leads a bid on it, and may: she is a small business.
+  arrive(conn, "did:plc:alice", 1, profile, "self", [
+    #("name", json.string("Alice Cleaning Co")),
+    #("capabilities", json.string("Janitorial and floor care")),
+    #("naics", strings(["561720"])),
+    #("states", strings(["TX"])),
+    #("certifications", strings(["small"])),
+    #("firstContract", json.bool(True)),
+  ])
+  arrive(conn, "did:plc:alice", 2, post, "a1", [
+    #("offering", json.string("prime")),
+    #("seeking", json.string("sub")),
+    on_notice("jan-1"),
+    #("summary", json.string("Leading this one, need a floor care sub")),
+    #("naics", strings(["561720"])),
+    #("states", strings(["TX"])),
+  ])
+  arrive(conn, "did:plc:alice", 3, "io.vindor.teaming.team", "t1", [
+    #("name", json.string("Pikes Peak team")),
+    on_notice("jan-1"),
+    #("members", json.preprocessed_array([])),
+    #("status", json.string("forming")),
+  ])
+  // Bob's post ran out in January.
+  arrive(conn, "did:plc:bob", 4, post, "b1", [
+    #("offering", json.string("prime")),
+    #("seeking", json.string("sub")),
+    on_notice("jan-1"),
+    #("summary", json.string("Janitorial prime")),
+    #("naics", strings(["561720"])),
+    #("expiresAt", json.string("2026-01-01T00:00:00Z")),
+  ])
+  // Carol has a profile and no post, in the industry next door.
+  arrive(conn, "did:plc:carol", 5, profile, "self", [
+    #("name", json.string("Carol Grounds LLC")),
+    #("capabilities", json.string("Landscaping and mowing crews")),
+    #("naics", strings(["561730"])),
+    #("states", strings(["OK"])),
+  ])
+  // Dave posted on the notice as a sub, and has no profile.
+  arrive(conn, "did:plc:dave", 6, post, "d1", [
+    #("offering", json.string("sub")),
+    #("seeking", json.string("prime")),
+    on_notice("jan-1"),
+    #("summary", json.string("Window washing sub")),
+    #("naics", strings(["561720"])),
+    #("states", strings(["TX"])),
+  ])
+}
+
+fn partner_params() -> partners.Params {
+  partners.Params(
+    notice: None,
+    naics: [],
+    states: [],
+    seeking: None,
+    certifications: [],
+    q: None,
+    limit: 25,
+  )
+}
+
+pub fn the_partner_search_ranks_members_and_says_why_test() {
+  let #(_, conn, _) = database("partners")
+  members_around_jan_1(conn)
+  let now = "2026-11-15T12:00:00Z"
+  let found =
+    partners.search(
+      conn,
+      partners.Params(
+        ..partner_params(),
+        notice: Some("jan-1"),
+        seeking: Some("prime"),
+      ),
+      now,
+    )
+  let assert Some(n) = found.notice
+  assert n.contract.id == "jan-1"
+  assert list.map(found.members, fn(s) { #(s.member.did, s.score) })
+    == [#("did:plc:alice", 135), #("did:plc:dave", 85), #("did:plc:carol", 15)]
+  let assert [alice, dave, carol] = found.members
+  assert alice.member.name == "Alice Cleaning Co"
+  assert alice.member.post
+    == Some("at://did:plc:alice/io.vindor.teaming.lookingFor/a1")
+  assert alice.reasons
+    == [
+      "posted on this notice", "offers to be a prime", "same NAICS 561720",
+      "SMALL: can prime this small business set-aside", "works in TX",
+      "also working toward a first contract",
+    ]
+  // No profile: the member is named by their address.
+  assert dave.member.name == "did:plc:dave"
+  assert dave.reasons
+    == ["posted on this notice", "same NAICS 561720", "works in TX"]
+  assert carol.member.post == None
+  assert carol.reasons
+    == ["related NAICS 561730 (same industry group as 561720)"]
+
+  // Before Bob's post ran out, he was a candidate too.
+  let earlier =
+    partners.search(
+      conn,
+      partners.Params(..partner_params(), notice: Some("jan-1")),
+      "2025-12-01T00:00:00Z",
+    )
+  assert list.any(earlier.members, fn(s) { s.member.did == "did:plc:bob" })
+
+  // Free text is matched against summaries and capabilities.
+  let by_words =
+    partners.search(
+      conn,
+      partners.Params(..partner_params(), q: Some("Landscaping crews for hire")),
+      now,
+    )
+  let assert [only] = by_words.members
+  assert only.member.did == "did:plc:carol"
+  assert only.reasons == ["mentions landscaping, crews"]
+  // Nothing to go on finds nobody, and a notice we don't have is no notice.
+  assert partners.search(conn, partner_params(), now).members == []
+  assert partners.search(
+      conn,
+      partners.Params(..partner_params(), notice: Some("nothing")),
+      now,
+    )
+    == partners.Found(notice: None, members: [])
+  assert partners.terms(Some("IT  and  HVAC hvac")) == ["and", "hvac"]
+}
+
+pub fn the_teaming_queries_answer_any_site_test() {
+  let #(path, conn, model) = database("xrpc")
+  members_around_jan_1(conn)
+  let _ = sqlight.close(conn)
+  let ctx = context(path, model)
+  let call = fn(method, target) {
+    let res = router.handle(simulate.request(method, "/xrpc/" <> target), ctx)
+    #(
+      res.status,
+      list.key_find(res.headers, "access-control-allow-origin"),
+      simulate.read_body(res),
+    )
+  }
+  let #(status, origin, body) =
+    call(
+      http.Get,
+      "io.vindor.teaming.searchPartners?notice=jan-1&seeking=prime",
+    )
+  assert status == 200
+  assert origin == Ok("*")
+  let assert Ok(#(notice_id, members, primes)) =
+    json.parse(body, {
+      use notice_id <- decode.subfield(["notice", "noticeId"], decode.string)
+      use members <- decode.field(
+        "members",
+        decode.list({
+          use kind <- decode.field("kind", decode.string)
+          use did <- decode.field("did", decode.string)
+          use name <- decode.field("name", decode.string)
+          use post <- decode.optional_field("post", "", decode.string)
+          use score <- decode.field("score", decode.int)
+          use reasons <- decode.field("reasons", decode.list(decode.string))
+          decode.success(#(kind, did, name, post, score, list.length(reasons)))
+        }),
+      )
+      use primes <- decode.field("primes", decode.list(decode.dynamic))
+      decode.success(#(notice_id, members, list.length(primes)))
+    })
+  assert notice_id == "jan-1"
+  // Bob's post has run out by today, whenever the test is run.
+  assert members
+    == [
+      #(
+        "member",
+        "did:plc:alice",
+        "Alice Cleaning Co",
+        "at://did:plc:alice/io.vindor.teaming.lookingFor/a1",
+        135,
+        6,
+      ),
+      #(
+        "member",
+        "did:plc:dave",
+        "did:plc:dave",
+        "at://did:plc:dave/io.vindor.teaming.lookingFor/d1",
+        85,
+        3,
+      ),
+      #("member", "did:plc:carol", "Carol Grounds LLC", "", 15, 1),
+    ]
+  // Companies from public subaward data come with the contract graph.
+  assert primes == 0
+  assert !string.contains(body, "$")
+
+  let #(status, origin, body) =
+    call(http.Get, "io.vindor.teaming.getNotice?notice=jan-1")
+  assert status == 200
+  assert origin == Ok("*")
+  let assert Ok(#(notice_id, posts, teams)) =
+    json.parse(body, {
+      use notice_id <- decode.subfield(["notice", "noticeId"], decode.string)
+      use posts <- decode.field("posts", decode.list(decode.string))
+      use teams <- decode.field("teams", decode.list(decode.string))
+      decode.success(#(notice_id, posts, teams))
+    })
+  assert notice_id == "jan-1"
+  assert list.sort(posts, string.compare)
+    == [
+      "at://did:plc:alice/io.vindor.teaming.lookingFor/a1",
+      "at://did:plc:bob/io.vindor.teaming.lookingFor/b1",
+      "at://did:plc:dave/io.vindor.teaming.lookingFor/d1",
+    ]
+  assert teams == ["at://did:plc:alice/io.vindor.teaming.team/t1"]
+
+  let #(status, _, body) = call(http.Get, "io.vindor.teaming.getNotice")
+  assert status == 400
+  assert string.contains(body, "InvalidRequest")
+  let #(status, origin, body) =
+    call(http.Get, "io.vindor.teaming.getNotice?notice=nothing")
+  assert status == 400
+  assert origin == Ok("*")
+  assert string.contains(body, "NotFound")
+  // The finder's own query, an error and an unknown method are readable too.
+  assert call(http.Get, "io.vindor.breakin.findNotices?q=janitorial").1
+    == Ok("*")
+  let #(status, origin, _) = call(http.Get, "io.vindor.other.thing")
+  assert status == 404
+  assert origin == Ok("*")
+  // Queries are read with GET; a browser's preflight is answered.
+  assert call(http.Post, "io.vindor.teaming.searchPartners").0 == 405
+  let #(status, origin, _) =
+    call(http.Options, "io.vindor.teaming.searchPartners")
+  assert status == 204
+  assert origin == Ok("*")
 }

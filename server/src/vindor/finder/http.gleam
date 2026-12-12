@@ -2,6 +2,7 @@
 //// (`GET /xrpc/<method>?...`), and its plain pages. Read-only and open to
 //// everyone; there is nothing here to sign in for.
 
+import gleam/http
 import gleam/http/request
 import gleam/int
 import gleam/json
@@ -16,6 +17,7 @@ import vindor/config
 import vindor/finder
 import vindor/finder/awards
 import vindor/finder/pages
+import vindor/finder/partners
 import vindor/finder/seo
 import vindor/model2vec.{type Model}
 import wisp.{type Request, type Response}
@@ -127,10 +129,65 @@ pub fn handle(
   conn: Connection,
   model: Model,
 ) -> Response {
-  case method {
-    "io.vindor.breakin.findNotices" -> find_notices(req, conn, model)
-    _ -> error(404, "MethodNotImplemented", "unknown method")
+  // These are public answers built from public data, so a page on any
+  // site may read them.
+  use <- cors
+  case req.method, method {
+    http.Get, "io.vindor.breakin.findNotices" -> find_notices(req, conn, model)
+    http.Get, "io.vindor.teaming.searchPartners" -> search_partners(req, conn)
+    http.Get, "io.vindor.teaming.getNotice" -> get_notice(req, conn)
+    http.Options, _ ->
+      wisp.response(204)
+      |> wisp.set_header("access-control-allow-methods", "GET, OPTIONS")
+      |> wisp.set_header("access-control-max-age", "86400")
+    _, "io.vindor.breakin.findNotices"
+    | _, "io.vindor.teaming.searchPartners"
+    | _, "io.vindor.teaming.getNotice"
+    -> error(405, "InvalidRequest", "these are queries: use GET")
+    _, _ -> error(404, "MethodNotImplemented", "unknown method")
   }
+}
+
+fn cors(next: fn() -> Response) -> Response {
+  next() |> wisp.set_header("access-control-allow-origin", "*")
+}
+
+fn search_partners(req: Request, conn: Connection) -> Response {
+  let query = wisp.get_query(req)
+  partners.search(
+    conn,
+    partners.Params(
+      notice: first(query, "notice"),
+      naics: all(query, "naics"),
+      states: all(query, "states"),
+      seeking: first(query, "seeking") |> option.map(string.lowercase),
+      certifications: all(query, "certifications") |> list.map(string.lowercase),
+      q: first(query, "q"),
+      limit: limit(query, 25),
+    ),
+    clock.now(),
+  )
+  |> partners.found_json
+  |> json.to_string
+  |> wisp.json_response(200)
+}
+
+fn get_notice(req: Request, conn: Connection) -> Response {
+  case first(wisp.get_query(req), "notice") {
+    None -> error(400, "InvalidRequest", "notice is required")
+    Some(id) ->
+      case partners.notice_json(conn, id) {
+        Ok(body) -> wisp.json_response(json.to_string(body), 200)
+        Error(Nil) -> error(400, "NotFound", "no such notice")
+      }
+  }
+}
+
+fn limit(query: List(#(String, String)), default: Int) -> Int {
+  first(query, "limit")
+  |> option.then(fn(s) { option.from_result(int.parse(s)) })
+  |> option.unwrap(default)
+  |> int.clamp(1, 100)
 }
 
 /// The search a request asks for. Words are cut to the lexicon's 200

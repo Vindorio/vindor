@@ -417,6 +417,16 @@ pub fn posts(conn: Connection, notice: Option(String)) -> List(Post) {
   |> option.values
 }
 
+/// The at:// addresses of the teams forming on a notice, by address.
+pub fn team_uris(conn: Connection, notice: String) -> List(String) {
+  sqlight.query("select t.uri from net_teams t
+     left join net_accounts a on a.did = t.did
+     where" <> active_only <> "and t.notice_id = ? order by t.uri", on: conn, with: [
+    sqlight.text(notice),
+  ], expecting: decode.at([0], decode.string))
+  |> result.unwrap([])
+}
+
 /// How many members have said they are going for each of these notices.
 /// A notice nobody posted on is left out.
 pub fn post_counts(
