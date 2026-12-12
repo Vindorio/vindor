@@ -705,3 +705,54 @@ pub fn jetstream_and_a_local_write_agree_test() {
   assert summaries() == []
   let _ = sqlight.close(conn)
 }
+
+// --- the notice's public page -----------------------------------------------------
+
+pub fn a_notice_has_a_page_anyone_can_read_test() {
+  let ctx = context("notice-page", True)
+  let notice = a_notice(ctx)
+  let alice = sign_in(ctx, "did:plc:alice", "alice.example")
+  assert go(
+      ctx,
+      alice,
+      notice,
+      a_post("sub", "Fiber crew <script>alert(1)</script> & bonded"),
+    ).status
+    == 200
+
+  let res =
+    router.handle(simulate.request(http.Get, "/notices/" <> notice), ctx)
+  assert res.status == 200
+  let page = simulate.read_body(res)
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert [contract] = db.contracts_by_ids(conn, [notice])
+  let _ = sqlight.close(conn)
+  assert string.contains(page, wisp.escape_html(contract.title))
+  assert string.contains(page, "1 member has said so")
+  assert string.contains(page, "as a sub, looking for a prime")
+  // A record is text someone else wrote: shown, never run.
+  assert string.contains(
+    page,
+    "Fiber crew &lt;script&gt;alert(1)&lt;/script&gt; &amp; bonded",
+  )
+  assert !string.contains(page, "<script")
+}
+
+pub fn a_notice_nobody_is_going_for_says_so_test() {
+  let ctx = context("notice-page-empty", True)
+  let res =
+    router.handle(simulate.request(http.Get, "/notices/" <> a_notice(ctx)), ctx)
+  assert res.status == 200
+  assert string.contains(
+    simulate.read_body(res),
+    "No member has said they are going for this yet.",
+  )
+}
+
+pub fn an_unknown_notice_is_not_found_test() {
+  let ctx = context("notice-page-missing", True)
+  let res =
+    router.handle(simulate.request(http.Get, "/notices/no-such-notice"), ctx)
+  assert res.status == 404
+  assert string.contains(simulate.read_body(res), "No such notice")
+}

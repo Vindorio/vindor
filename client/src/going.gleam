@@ -179,9 +179,18 @@ pub fn view(
             html.div([], [
               html.p([class("muted small")], [
                 html.text(case list.length(others) {
-                  1 -> "1 member is going for this:"
-                  n -> int.to_string(n) <> " members are going for this:"
+                  1 -> "1 member is going for this"
+                  n -> int.to_string(n) <> " members are going for this"
                 }),
+                html.text(" · "),
+                // A page of its own, without script: one to pass on.
+                html.a(
+                  [
+                    attribute.href("/notices/" <> notice),
+                    attribute.target("_blank"),
+                  ],
+                  [html.text("public page")],
+                ),
               ]),
               html.ul(
                 [class("going-list small")],

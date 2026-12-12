@@ -508,7 +508,6 @@ client/vendor/ui_system/       a copy of ui_system (make vendor-ui)
 - On the public copy each signed-in member has a profile of their own, and that is all a
   member can change there: pursuits, the alert and Jev stay with a copy on your own computer.
   The rest of the members work is in `docs/prd/members.md`.
-- A notice has no public page of its own yet (same PRD, step 5).
 - A pursuit's facts are typed in by hand, and Jev reads a notice once, when tracking
   starts. Guidance at each stage, the makegov pipeline and notifications for tracked
   notices are the next epics in `docs/prd/pursuit.md`.
@@ -541,6 +540,13 @@ nothing. `VINDOR_BACKFILL_DIDS` names a file of extra accounts to ask, one DID a
 
 Once there is a member, matching and the partner search choose among the members. The 12
 made-up businesses a fresh copy starts with are used only while there is none.
+
+Each notice has a plain page at `/notices/<id>` that lists the members going for it. It
+needs no script and no sign-in.
+
+While the reader runs it writes down when it last heard the network. `/health` has a
+`jetstream` check that fails after 120 seconds of silence, and the reader ends a connection
+that is open but silent, then connects again from where the log stops.
 
 A signed-in member can say "I'm going for this" on a notice. That is a public
 `io.vindor.teaming.lookingFor` record in their own repository, shown on the notice's card to

@@ -21,6 +21,7 @@ import gleam/string
 import gleam/time/duration
 import gleam/time/timestamp.{type Timestamp}
 import sqlight.{type Connection}
+import vindor/atproto/jetstream_live
 import vindor/db.{type Check, Check}
 import vindor/model2vec.{type Model}
 import vindor/vectors
@@ -51,6 +52,7 @@ pub fn run(conn: Connection, model: Model, jev_live: Bool) -> List(Check) {
     timed("notices", fn() { notices(conn, timestamp.system_time()) }),
     timed("refresh", fn() { refresh(conn, timestamp.system_time()) }),
     timed("alert", fn() { alert(conn, timestamp.system_time()) }),
+    timed("jetstream", fn() { jetstream(conn, timestamp.system_time()) }),
     timed("fake feature", fn() { fake_feature(conn) }),
   ]
 }
@@ -216,6 +218,17 @@ fn jev(conn: Connection, live: Bool) -> #(String, String) {
         False -> #("fail", string.slice(last.summary, 0, 140))
       }
   }
+}
+
+/// Is the Jetstream reader hearing the network? Judged by the time it last
+/// wrote down, so checking opens no connection.
+fn jetstream(conn: Connection, now: Timestamp) -> #(String, String) {
+  let #(seconds, _) = timestamp.to_unix_seconds_and_nanoseconds(now)
+  jetstream_live.health(
+    db.setting(conn, "jetstream_on", "0") == "1",
+    db.setting(conn, "jetstream_heard", "0") |> int.parse |> result.unwrap(0),
+    seconds,
+  )
 }
 
 /// Did the daily ingest run, and did it trust what it read?

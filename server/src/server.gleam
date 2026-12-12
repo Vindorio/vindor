@@ -23,6 +23,7 @@ import gleam/string
 import gleam/time/duration
 import gleam/time/timestamp
 import mist
+import sqlight
 import vindor/atproto/account as atproto
 import vindor/atproto/going
 import vindor/atproto/jetstream_live
@@ -179,7 +180,16 @@ pub fn main() -> Nil {
         secret,
       ))
   }
-  case config.jetstream(envoy.get) {
+  // The health check needs to know whether silence is a fault.
+  let reader = config.jetstream(envoy.get)
+  let _ = {
+    use conn <- sqlight.with_connection(db_path)
+    db.set_setting(conn, "jetstream_on", case reader {
+      True -> "1"
+      False -> "0"
+    })
+  }
+  case reader {
     True -> {
       io.println("atproto: Jetstream reader on")
       jetstream_live.start(db_path)

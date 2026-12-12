@@ -3,11 +3,16 @@
 //// Subscribes to our collections only. On (re)connect the cursor is the
 //// newest `time_us` already in the log, so a restart resumes where the last
 //// run stopped. Ported from vindor/atproto, where the log was a Kafka topic.
+////
+//// While it receives, it writes the time down every few seconds
+//// (`jetstream_heard`). The health check reads that, and so does a watchdog
+//// that ends a connection which is open but hearing nothing.
 
 import gleam/erlang/process
 import gleam/http/request
 import gleam/int
 import gleam/option.{None, Some}
+import gleam/result
 import gleam/set.{type Set}
 import gleam/string
 import sqlight
@@ -36,7 +41,48 @@ type Seen {
     kept: Int,
     unparseable: Int,
     since: Int,
+    /// When this connection last wrote down that it is hearing events.
+    beat: Int,
   )
+}
+
+/// How often a connection that is receiving says so in the database.
+const beat_ms = 15_000
+
+/// Jetstream sends account and identity events for the whole network, a
+/// few every second. A connection that has heard nothing for this long is
+/// not well, whatever the socket says.
+pub const silent_after_s = 120
+
+/// How often the watchdog looks.
+const watch_ms = 30_000
+
+/// The health check's answer for the reader. `on`: whether this copy runs
+/// it. `heard`: when it last received anything, in seconds since 1970, or 0.
+pub fn health(on: Bool, heard: Int, now: Int) -> #(String, String) {
+  case on, heard {
+    False, _ -> #("off", "the reader is off on this copy")
+    True, 0 -> #("fail", "the reader has not connected yet")
+    True, _ ->
+      case silent(heard, now) {
+        False -> #(
+          "ok",
+          "heard from Jetstream " <> int.to_string(now - heard) <> " s ago",
+        )
+        True -> #(
+          "fail",
+          "nothing from Jetstream for " <> int.to_string(now - heard) <> " s",
+        )
+      }
+  }
+}
+
+pub fn silent(heard: Int, now: Int) -> Bool {
+  now - heard > silent_after_s
+}
+
+fn now_s() -> Int {
+  note.now_us() / 1_000_000
 }
 
 /// How often a connection that kept or failed to read events says so.
@@ -67,7 +113,10 @@ fn session(db_path: String) -> Nil {
       kept: 0,
       unparseable: 0,
       since: note.monotonic_ms(),
+      beat: note.monotonic_ms(),
     )
+  // A fresh connection gets the full silent window before it is judged.
+  db.set_setting(conn, "jetstream_heard", int.to_string(now_s()))
   let started =
     stratus.new(req, seen)
     |> stratus.on_message(fn(seen, message, _conn) {
@@ -97,12 +146,47 @@ fn session(db_path: String) -> Nil {
     note.int("known_accounts", set.size(seen.known)),
   ])
   let monitor = process.monitor(started.pid)
-  process.new_selector()
-  |> process.select(closed)
-  |> process.select_specific_monitor(monitor, fn(_) { Nil })
-  |> process.selector_receive_forever
+  let ended =
+    process.new_selector()
+    |> process.select(closed)
+    |> process.select_specific_monitor(monitor, fn(_) { Nil })
+  case watch(ended, conn) {
+    Closed -> note.warning("jetstream", "connection closed", [])
+    Silent(seconds) -> {
+      // Connected, and nothing arriving: end it, and the supervisor starts
+      // a new connection from the log's cursor.
+      note.error("jetstream", "connected but silent; reconnecting", [
+        note.int("silent_s", seconds),
+      ])
+      process.kill(started.pid)
+    }
+  }
   let _ = sqlight.close(conn)
-  note.warning("jetstream", "connection closed", [])
+  Nil
+}
+
+type Ended {
+  Closed
+  Silent(seconds: Int)
+}
+
+/// Wait for the connection to end, looking now and then at whether it is
+/// still hearing anything.
+fn watch(ended: process.Selector(Nil), conn: sqlight.Connection) -> Ended {
+  case process.selector_receive(ended, watch_ms) {
+    Ok(Nil) -> Closed
+    Error(Nil) -> {
+      let heard =
+        db.setting(conn, "jetstream_heard", "0")
+        |> int.parse
+        |> result.unwrap(0)
+      let now = now_s()
+      case silent(heard, now) {
+        True -> Silent(now - heard)
+        False -> watch(ended, conn)
+      }
+    }
+  }
 }
 
 /// Once a window, say what arrived, if any of it mattered to us.
@@ -136,6 +220,13 @@ fn summarise(seen: Seen) -> Seen {
 /// we keep.
 fn append(seen: Seen, raw: String) -> Result(Seen, String) {
   let seen = Seen(..seen, received: seen.received + 1)
+  let seen = case note.monotonic_ms() - seen.beat >= beat_ms {
+    True -> {
+      db.set_setting(seen.conn, "jetstream_heard", int.to_string(now_s()))
+      Seen(..seen, beat: note.monotonic_ms())
+    }
+    False -> seen
+  }
   case jetstream.parse(raw) {
     Error(e) -> {
       case seen.unparseable {

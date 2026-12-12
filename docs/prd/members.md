@@ -1,7 +1,8 @@
 # Members sign in on Vindor and find each other
 
-Status: in progress since 2026-12-11. Steps 1 to 4 are built and tested here; turning it on for the
-public site (two variables and a deploy) waits for the owner · Epic: `T371` · Roadmap:
+Status: all five steps are built and tested here (2026-12-11). Turning it on for the public site
+(three variables and a deploy) waits for the owner, and so does the first sign-in with a real
+account · Epic: `T371` · Roadmap:
 `docs/roadmap.md`
 
 This is stage B of the move from vindor-atproto. About a week.
@@ -89,6 +90,13 @@ The old repo had all of this working on Postgres. This stage brings it over on S
    the Jetstream reader is down or has been silent too long, and a watchdog restarts a reader
    that is connected but receiving nothing. Bring over the model2vec golden test, which pins
    the vectors to the reference implementation.
+   *Built 2026-12-11:* `GET /notices/:id` (`vindor/notice_page.gleam`), plain HTML with every
+   value escaped, linked from the match card. The reader writes down when it last heard the
+   network (`jetstream_heard`); `/health` has a `jetstream` check that fails after 120 seconds
+   of silence, and a watchdog in `jetstream_live.gleam` ends a connection that is open but
+   silent so the supervisor reconnects. `server/test/model2vec_test.gleam` with its fixture
+   and the script that makes it. Checked live: the reader connected, the check read "heard
+   from Jetstream 9 s ago", and the watchdog left the healthy connection alone.
 
 ## Decisions to make before step 1
 

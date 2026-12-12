@@ -28,7 +28,7 @@ moves here in three stages. When stage C is done the old repo is archived.
 |---|---|---|---|---|
 | A | The protocol client: sign in, write a record, read it back | `docs/prd/atproto.md` | `T369` | One step left: the round trip with a real account |
 | A | One repo, named Vindor, open source under Apache-2.0 | this page | `T370` | Code, licence and history are ready. **Going public is on hold** (owner, 2026-12-11). Stage B does not wait for it |
-| B | Members sign in on the public site and find each other | `docs/prd/members.md` | `T371` | In progress. Steps 1 to 4 of 5 are built (a profile per member; network records read into tables, with replay; "I'm going for this" posts, and partners who are real members; backfill from the network and import of an older log). The relays list no account with Vindor records, so no old member needs bringing over. Not yet turned on for the public site |
+| B | Members sign in on the public site and find each other | `docs/prd/members.md` | `T371` | Built, all five steps (a profile per member; network records read into tables, with replay; "I'm going for this" posts, and partners who are real members; backfill from the network and import of an older log; a public page per notice, a reader health check and watchdog, the model2vec golden test). The relays list no account with Vindor records, so no old member needs bringing over. Not yet turned on for the public site, and not yet tried with a real account |
 | C1 | The first-timer finder runs here | `docs/prd/finder-and-graph.md` | `T372` | Planned |
 | C2 | The contract graph runs here, and the old repo retires | `docs/prd/finder-and-graph.md` | `T373` | Planned; C1 and C2 together two to three weeks |
 
