@@ -51,6 +51,7 @@ import vindor/health
 import vindor/jev
 import vindor/mailer
 import vindor/matcher
+import vindor/members
 import vindor/model2vec.{type Model}
 import vindor/monitor
 import vindor/pursuit
@@ -221,6 +222,12 @@ fn drain(req: Request) -> Nil {
 fn api(req: Request, path: List(String), ctx: Context) -> Response {
   use conn <- sqlight.with_connection(ctx.db_path)
   let who = viewer(req, conn, ctx)
+  // Matching and the partner search choose among the members; keep that
+  // pool current before either runs.
+  case path {
+    ["matches"] | ["search"] | ["pursuits", ..] -> members.sync(conn, ctx.model)
+    _ -> Nil
+  }
   case req.method, path {
     http.Get, ["status"] -> status(conn, ctx)
     http.Get, ["profile"] -> get_profile(conn, who)

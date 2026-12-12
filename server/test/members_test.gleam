@@ -12,10 +12,13 @@ import simplifile
 import sqlight
 import vindor/atproto/account
 import vindor/atproto/dpop
+import vindor/atproto/jetstream
+import vindor/atproto/log
 import vindor/atproto/oauth
 import vindor/atproto/sessions
 import vindor/config
 import vindor/db
+import vindor/members
 import vindor/router
 import vindor/vectors
 import wisp
@@ -329,4 +332,115 @@ pub fn sign_in_is_on_where_it_can_work_test() {
   assert config.signin(env([#("VINDOR_READONLY", "1")]))
   // The old variable names still count.
   assert !config.signin(env([#("VGJ_READONLY", "1"), #("PORT", "8080")]))
+}
+
+// --- members are the partners ---------------------------------------------------
+
+/// A profile record arriving from the network, as Jetstream sends it.
+fn profile_event(did: String, time_us: Int, name: String, about: String) {
+  json.to_string(
+    json.object([
+      #("did", json.string(did)),
+      #("time_us", json.int(time_us)),
+      #("kind", json.string("commit")),
+      #(
+        "commit",
+        json.object([
+          #("operation", json.string("create")),
+          #("collection", json.string("io.vindor.teaming.profile")),
+          #("rkey", json.string("self")),
+          #("cid", json.string("bafy" <> string.inspect(time_us))),
+          #(
+            "record",
+            json.object([
+              #("name", json.string(name)),
+              #("capabilities", json.string(about)),
+              #("naics", json.array(["238210"], json.string)),
+              #("states", json.array(["TX"], json.string)),
+              #("createdAt", json.string("2026-12-11T12:00:00Z")),
+            ]),
+          ),
+        ]),
+      ),
+    ]),
+  )
+}
+
+fn account_event(did: String, time_us: Int, active: Bool) -> String {
+  json.to_string(
+    json.object([
+      #("did", json.string(did)),
+      #("time_us", json.int(time_us)),
+      #("kind", json.string("account")),
+      #("account", json.object([#("active", json.bool(active))])),
+    ]),
+  )
+}
+
+fn arrive(conn: sqlight.Connection, raw: String) -> Nil {
+  let assert Ok(event) = jetstream.parse(raw)
+  let assert Ok(_) = log.append(conn, event, raw)
+  Nil
+}
+
+pub fn the_partner_pool_is_the_members_once_there_are_any_test() {
+  let ctx = context("pool", True)
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let sample = list.length(db.partners(conn))
+  assert sample > 1
+
+  // Nothing has changed: the made-up sample stays.
+  members.sync(conn, ctx.model)
+  assert list.length(db.partners(conn)) == sample
+
+  arrive(
+    conn,
+    profile_event(
+      "did:plc:alice",
+      100,
+      "Alice Cabling LLC",
+      "Structured cabling and fiber for federal buildings",
+    ),
+  )
+  members.sync(conn, ctx.model)
+  let assert [alice] = db.partners(conn)
+  assert alice.did == "did:plc:alice"
+  assert alice.name == "Alice Cabling LLC"
+  // She can be found: she has a vector.
+  assert list.any(db.vectors_of(conn, "partner"), fn(v) {
+    v.0 == "did:plc:alice"
+  })
+
+  // A changed profile replaces her row.
+  arrive(
+    conn,
+    profile_event(
+      "did:plc:alice",
+      200,
+      "Alice Cabling & Fiber",
+      "Structured cabling and fiber for federal buildings",
+    ),
+  )
+  members.sync(conn, ctx.model)
+  let assert [alice] = db.partners(conn)
+  assert alice.name == "Alice Cabling & Fiber"
+
+  // The partner search finds her, and no made-up business with her.
+  let body =
+    simulate.read_body(router.handle(
+      simulate.request(http.Get, "/api/search?q=fiber%20cabling&kind=partner"),
+      ctx,
+    ))
+  assert string.contains(body, "Alice Cabling & Fiber")
+  assert !string.contains(body, sample_name(ctx))
+
+  // Her account is deactivated: she leaves the pool, and with no member
+  // left the sample is back.
+  arrive(conn, account_event("did:plc:alice", 300, False))
+  members.sync(conn, ctx.model)
+  assert list.length(db.partners(conn)) == sample
+  assert !list.any(db.vectors_of(conn, "partner"), fn(v) {
+    v.0 == "did:plc:alice"
+  })
+  let _ = sqlight.close(conn)
 }

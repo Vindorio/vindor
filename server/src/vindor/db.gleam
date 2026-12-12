@@ -179,6 +179,24 @@ pub fn migrate(conn: Connection) -> Result(Nil, sqlight.Error) {
       _ -> sqlight.exec(stars_to_pursuits, conn)
     },
   )
+  // Where a partner came from: 'seed' (the made-up sample) or 'network' (a
+  // member's own record, `vindor/members`).
+  use _ <- result.try(
+    case
+      scalar(
+        conn,
+        "select count(*) from pragma_table_info('partners') where name = 'source'",
+        [],
+      )
+    {
+      0 ->
+        sqlight.exec(
+          "alter table partners add column source text not null default 'seed'",
+          conn,
+        )
+      _ -> Ok(Nil)
+    },
+  )
   // Columns added after the first version. `alter table` has no
   // "if not exists", so look before adding.
   let have =
@@ -305,7 +323,7 @@ fn insert_contract(conn: Connection, c: Contract) -> Nil {
 fn insert_partner(conn: Connection, p: Partner) -> Nil {
   let _ =
     sqlight.query(
-      "insert or replace into partners values (?, ?)",
+      "insert or replace into partners (did, json) values (?, ?)",
       on: conn,
       with: [
         sqlight.text(p.did),
@@ -328,15 +346,77 @@ pub fn contracts(conn: Connection) -> List(Contract) {
   |> result.unwrap([])
 }
 
+/// The partners to match and search over: the members on the network, or,
+/// while there are none, the made-up sample a fresh copy starts with. Real
+/// businesses and made-up ones are never mixed.
 pub fn partners(conn: Connection) -> List(Partner) {
   sqlight.query(
-    "select json from partners order by did",
+    "select json from partners
+     where source = 'network'
+        or not exists (select 1 from partners where source = 'network')
+     order by did",
     on: conn,
     with: [],
     expecting: decode.at([0], decode.string),
   )
   |> result.unwrap([])
   |> list.filter_map(fn(text) { json.parse(text, partner_decoder()) })
+}
+
+/// The members already in the pool: each DID with its stored JSON.
+pub fn network_partners(conn: Connection) -> List(#(String, String)) {
+  sqlight.query(
+    "select did, json from partners where source = 'network'",
+    on: conn,
+    with: [],
+    expecting: {
+      use did <- decode.field(0, decode.string)
+      use text <- decode.field(1, decode.string)
+      decode.success(#(did, text))
+    },
+  )
+  |> result.unwrap([])
+}
+
+/// Add a member to the pool, or replace them. The old vector is dropped,
+/// so `embed_missing` makes one for the new text.
+pub fn put_network_partner(conn: Connection, p: Partner) -> Nil {
+  let _ =
+    sqlight.query(
+      "insert into partners (did, json, source) values (?, ?, 'network')
+       on conflict (did) do update set
+         json = excluded.json, source = 'network'",
+      on: conn,
+      with: [
+        sqlight.text(p.did),
+        sqlight.text(partner_to_json(p) |> json.to_string),
+      ],
+      expecting: decode.success(Nil),
+    )
+  drop_partner_vector(conn, p.did)
+}
+
+/// Take a member out of the pool: their record is gone or hidden.
+pub fn drop_network_partner(conn: Connection, did: String) -> Nil {
+  let _ =
+    sqlight.query(
+      "delete from partners where did = ? and source = 'network'",
+      on: conn,
+      with: [sqlight.text(did)],
+      expecting: decode.success(Nil),
+    )
+  drop_partner_vector(conn, did)
+}
+
+fn drop_partner_vector(conn: Connection, did: String) -> Nil {
+  let _ =
+    sqlight.query(
+      "delete from vectors where kind = 'partner' and id = ?",
+      on: conn,
+      with: [sqlight.text(did)],
+      expecting: decode.success(Nil),
+    )
+  Nil
 }
 
 pub fn profile(conn: Connection) -> Result(Profile, Nil) {

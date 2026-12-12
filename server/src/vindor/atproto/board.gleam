@@ -94,10 +94,25 @@ pub fn project(
       |> result.map(fn(valid) { #(cid, text, valid) })
     [] -> Error(Nil)
   }
-  case checked {
+  use _ <- result.try(case checked {
     Ok(#(cid, text, valid)) -> upsert(conn, uri, did, cid, text, valid)
     Error(Nil) -> remove(conn, uri, did, collection)
+  })
+  case collection == teaming.nsid_profile {
+    True -> touch(conn)
+    False -> Ok(Nil)
   }
+}
+
+/// Count a change to who the members are. `vindor/members` compares this
+/// number with the one it last synced at, so it does no work in between.
+fn touch(conn: Connection) -> Result(Nil, sqlight.Error) {
+  exec(
+    conn,
+    "insert into settings (key, value) values ('members_changed', '1')
+     on conflict (key) do update set value = cast(value as integer) + 1",
+    [],
+  )
 }
 
 /// One of our record types, checked.
@@ -262,6 +277,7 @@ pub fn set_active(
      where excluded.active_time_us >= net_accounts.active_time_us",
     [sqlight.text(did), sqlight.bool(active), sqlight.int(time_us)],
   )
+  |> result.try(fn(_) { touch(conn) })
 }
 
 /// An account's handle, from an identity event or from a sign-in here.
@@ -303,7 +319,10 @@ pub fn saw_handle(
 
 /// Empty every table built from the log, before a replay.
 pub fn clear(conn: Connection) -> Result(Nil, sqlight.Error) {
-  list.try_each(tables, fn(table) { exec(conn, "delete from " <> table, []) })
+  use _ <- result.try(
+    list.try_each(tables, fn(table) { exec(conn, "delete from " <> table, []) }),
+  )
+  touch(conn)
 }
 
 /// After a replay: the handles seen at sign-in, each still losing to a
