@@ -127,12 +127,18 @@ pub fn replay_rebuilds_records_from_the_log_test() {
 pub fn subscribe_url_rewinds_cursor_test() {
   let url =
     jetstream.subscribe_url(
-      host: "jetstream.example",
+      stream: "ws://localhost:2583/subscribe",
       collections: ["io.vindor.teaming.*"],
       cursor: Some(10_000_000),
     )
   assert url
-    == "wss://jetstream.example/subscribe?wantedCollections=io.vindor.teaming.*&cursor=5000000"
+    == "ws://localhost:2583/subscribe?wantedCollections=io.vindor.teaming.*&cursor=5000000"
+  assert jetstream.subscribe_url(
+      stream: "wss://pds.vindor.io/subscribe",
+      collections: ["io.vindor.teaming.*"],
+      cursor: None,
+    )
+    == "wss://pds.vindor.io/subscribe?wantedCollections=io.vindor.teaming.*"
 }
 
 // --- what we write ----------------------------------------------------------------

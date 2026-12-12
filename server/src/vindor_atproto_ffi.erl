@@ -5,7 +5,7 @@
 -module(vindor_atproto_ffi).
 -export([generate_key/0, sign/2, sha256/1, random_bytes/1, txt_records/1,
          seal/2, unseal/2, public_host/1, monotonic_ms/0, quietly/1,
-         give_up/1, describe_exit/1, encode_json/1]).
+         give_up/1, describe_exit/1, encode_json/1, received_bytes/1]).
 
 %% A fresh P-256 key pair: {Private, X, Y}, with X and Y 32 bytes each.
 generate_key() ->
@@ -111,3 +111,24 @@ one_line(Text) ->
 %% A value gleam_json parsed (OTP json:decode) back to JSON text. json:decode
 %% gives null as the atom null, which json:encode writes back as null.
 encode_json(Term) -> iolist_to_binary(json:encode(Term)).
+
+%% How many bytes a stratus WebSocket connection's socket has received, so
+%% the reader can tell that a ping was answered: stratus answers pongs
+%% itself and passes nothing on. A stratus `Connection` is the tuple
+%% {connection, Socket, Transport, Context}; a plain socket or an ssl one.
+%% Anything else, or a socket that is gone, gives {error, nil}, and the
+%% reader then claims nothing.
+received_bytes(Connection) ->
+    try
+        Socket = element(2, Connection),
+        Stats = case is_tuple(Socket) andalso element(1, Socket) =:= sslsocket of
+            true -> ssl:getstat(Socket, [recv_oct]);
+            false -> inet:getstat(Socket, [recv_oct])
+        end,
+        case Stats of
+            {ok, [{recv_oct, Bytes}]} -> {ok, Bytes};
+            _ -> {error, nil}
+        end
+    catch
+        _:_ -> {error, nil}
+    end.
