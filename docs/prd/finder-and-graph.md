@@ -1,6 +1,6 @@
 # The finder and the contract graph run on Vindor
 
-Status: C1 built 2026-12-11 (all 5 steps, on local `main`, not deployed); C2 not started · Epics: `T372` (C1, the finder), then `T373`
+Status: C1 built 2026-12-11 (all 5 steps, on local `main`, not deployed); C2 started, step 1 of 5 done · Epics: `T372` (C1, the finder), then `T373`
 (C2, the graph and retiring the old repo), after `T371` · Roadmap: `docs/roadmap.md`
 
 This is stage C of the move from vindor-atproto, the last one. Two to three weeks.
@@ -107,7 +107,8 @@ so sitemaps and shared links say `https://vindor.io`.
 Done when a company's page here shows its awards, its subs and its mentors, the graph queries
 answer, the vectors are published, and find.vindor.io points at this app.
 
-1. **Decide the storage** (see the open question). Nothing else in C2 starts first.
+1. **Decide the storage.** Nothing else in C2 starts first. **Done 2026-12-11**: see "Decided"
+   below.
 2. Awards, subawards and mentor agreements: the fetch scripts and an ingest into SQLite.
 3. Company and graph searches (the `gov.*` queries) and the company page.
 4. Evidence vectors and the published `/vectors`, with the how-to for rebuilding them.
@@ -115,20 +116,59 @@ answer, the vectors are published, and find.vindor.io points at this app.
    redirected; the old Kafka log is exported and kept (done in stage B); the four old services
    are turned off on the owner's word; the old repo gets a banner that points here.
 
-## Open question: how SQLite holds the graph
+## Decided: how SQLite holds the graph
 
-The raw awards and subawards are 3.8 GB on disk, and each company's evidence is a vector. The
-notices database today is 25 MB. To settle in step 1 of C2, by measuring:
+Settled 2026-12-11 by loading the files on the owner's computer into a trial SQLite file and
+timing it. C2 step 1.
 
-- **Where it lives.** A file of its own beside `stats.db`, so the notices database stays small
-  and the graph can be rebuilt alone.
-- **How much of it.** Every row, or only the columns the pages and queries read, or rows already
-  summed per prime, sub, industry and year.
-- **How the vectors are searched.** A plain scan is fine for the 6,500 notice vectors. The
-  count of company vectors, and the time a scan of them takes on the host, decide whether that
-  is still enough.
-- **Whether the host's disk and memory hold it.** If not, the graph is built elsewhere and the
-  finished file is shipped.
+**What was measured** (awards and subawards from October 2021 on, 3.6 GB of CSV):
+
+| What | Number |
+|---|---|
+| Award rows in the files, and awards after keeping each award's latest row | 2,571,899 and 858,609 |
+| Subaward rows | 998,197 |
+| Companies (distinct UEI, any role) | 112,354 |
+| Prime to sub pairs | 152,682 |
+| Distinct descriptions long enough to be evidence | 960,074 (80 MB of text) |
+| Load time, one process | 105 s, plus 9 s for indexes |
+| File size, old table shapes with no dollar columns | 835 MB, 1,309 MB with indexes |
+| Word index (FTS5) over every description | built in 5 s, 55 MB, a search takes 0 to 16 ms |
+| A company's awards, subs and primes by UEI | under 1 ms each |
+| A plain scan of vectors in the BEAM | 19 µs a vector: 18 s for all 960,074 |
+| The host (`vindor-site`) | 1 GB memory limit, 0.26 GB used; 2 GB volume |
+
+**Decisions**
+
+1. **A file of its own, `graph.db`** (`VINDOR_GRAPH_DB`), beside `vindor.db` and `stats.db`. The
+   notices database stays 25 MB and the graph can be replaced whole.
+2. **Built on the owner's computer, shipped finished.** A month of raw award transactions is
+   1.8 GB before it is cut down, and the host has 1 GB of memory. The host opens the file
+   read-only. How the file reaches the host (a public download the host fetches, most likely)
+   is settled in step 2; it is public data either way.
+3. **Every row, trimmed columns, no money.** No dollar column is loaded, stored or shown:
+   awards, subawards and reasons count and date things. Each company's name is stored once
+   (`companies`), each office once (`offices`), each distinct description once (`texts`).
+   Indexes skip empty values. Estimate: about 0.75 GB before vectors; step 2 records the real
+   figure.
+4. **Search is "find by words and industry, then rank by meaning", not a scan.** At the
+   measured 19 µs a vector, a plain scan is about 80 ms for the 4,273 notice vectors and 18 s
+   here. So a search first
+   gathers candidates: descriptions that match the words (FTS5), and descriptions classed in
+   the industries the words mean (the NAICS index from C1), capped at 5,000. Then it ranks
+   those by closeness of meaning, about 100 ms. What this gives up: a description that shares
+   no word stem with the search and sits outside those industries is not found. The old
+   repo's own eval pointed the same way (words and meaning fused beat meaning alone). Step 3
+   checks the answers against the old site's on the same questions.
+5. **Vectors are one byte a dimension** (256 bytes each, 246 MB), in `graph.db`. Four bytes a
+   dimension would be 983 MB. Ranking 5,000 candidates does not need the extra precision;
+   step 4 checks that the order of results does not change.
+6. **The host's disk has to grow before the file ships.** `graph.db` with vectors is about
+   1 GB, and replacing it needs the old and the new file side by side for a moment. The volume
+   is 2 GB; the old repo's notes put the Hobby plan's cap at 5 GB. That is a production change and waits for the owner's yes.
+   Memory is fine: SQLite reads pages as it needs them.
+7. **The slice stays the one already downloaded.** The files on disk hold awards from October
+   2021 on that the old fetch script kept by size. That rule only chooses which rows are
+   downloaded; nothing about the size is kept.
 
 ## Libraries
 
