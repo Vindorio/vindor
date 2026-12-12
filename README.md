@@ -192,12 +192,16 @@ keep the newest 5,000 events and 2,000 check results.
 
 1. **`make pull`** downloads SAM.gov's public Contract Opportunities file (no key) and writes
    every open notice to `data/notices.jsonl`: 6,498 on 2026-12-04. A download under 50 MB is
-   thrown away and yesterday's list kept.
+   thrown away and yesterday's list kept. It also writes the file's award notices to
+   `data/awards.jsonl`: who won, when, and under which award number, without the amount
+   (12,261 in the same file).
 2. **`make ingest`** brings the database in line with that list. A notice not seen before gets
    a `first_seen` time. One whose text changed is embedded again. One past its deadline, or
    gone from the list, is closed. If more than a fifth go missing at once, none are closed:
    that is a bad download, not a busy day. The first ingest took 51 seconds, a repeat half a
-   second.
+   second. It also records the finder's facts about each notice (posted date, city, wording)
+   and adds the award notices it has not seen; those are kept after SAM.gov stops listing
+   them.
 3. **`make alert`** takes the open notices first seen since the last alert and never emailed,
    keeps the 40 closest to your profile by vector search, and has Jev judge those with the
    same five questions as the Matches tab. It emails the ones that are not a pass and rank

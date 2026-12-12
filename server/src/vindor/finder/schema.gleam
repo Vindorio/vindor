@@ -19,6 +19,19 @@ create virtual table if not exists notice_titles
 -- each describes, and the official title of each code.
 create virtual table if not exists naics_index
   using fts5(code unindexed, phrase, tokenize = 'porter unicode61');
+-- Award notices from SAM.gov: who won, when, and under which award number.
+-- No amount: Vindor keeps no prices. Rows are added daily and never removed,
+-- since SAM.gov's file only lists an award for a while.
+create table if not exists award_notices (
+  id text primary key, title text not null, solicitation text not null,
+  agency text not null, office text not null, naics text not null,
+  state text not null, awardee text not null, award_date text not null,
+  award_number text not null, link text not null, first_seen text not null
+) without rowid;
+create index if not exists award_notices_naics
+  on award_notices (naics, award_date);
+create index if not exists award_notices_solicitation
+  on award_notices (solicitation);
 create table if not exists naics_titles (
   code text primary key, title text not null) without rowid;
 "

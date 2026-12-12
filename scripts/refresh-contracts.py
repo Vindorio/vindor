@@ -4,11 +4,14 @@
 Two modes:
 
     scripts/refresh-contracts.py --all      # every open notice -> data/notices.jsonl
+                                            # and who won what   -> data/awards.jsonl
     scripts/refresh-contracts.py            # a small sample    -> server/priv/seed/contracts.jsonl
 
 `--all` is the daily one (`make pull` then `make ingest`): every active
 solicitation, combined synopsis, sources sought and presolicitation whose
-deadline is today or later, the newest version of each.
+deadline is today or later, the newest version of each. It also writes the
+award notices in the file: who won, when, and under which award number. The
+award amount is not read: Vindor keeps no prices.
 
 The sample keeps notices in the NAICS codes the seed partners work in whose
 deadline is at least 4 days away, and takes up to 40 per NAICS code.
@@ -35,6 +38,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "server/priv/seed/contracts.jsonl"
 ALL_OUT = ROOT / "data/notices.jsonl"
+AWARDS_OUT = ROOT / "data/awards.jsonl"
 ALL = "--all" in sys.argv[1:]
 ARGS = [a for a in sys.argv[1:] if a != "--all"]
 URL = (
@@ -67,16 +71,45 @@ def source():
     return local
 
 
+def award_row(r):
+    """An award notice that names one winner and a real date, or None."""
+    awardee = re.sub(r"\s+", " ", r["Awardee"] or "").strip()
+    date = (r["AwardDate"] or "")[:10]
+    if not awardee or awardee.lower().startswith("multiple"):
+        return None
+    if not re.fullmatch(r"20\d\d-\d\d-\d\d", date) or date > datetime.date.today().isoformat():
+        return None
+    return {
+        "id": r["NoticeId"],
+        "title": r["Title"].strip(),
+        "solicitation": (r["Sol#"] or "").strip(),
+        "agency": (r["Department/Ind.Agency"] or "").strip(),
+        "office": (r["Office"] or "").strip(),
+        "naics": r["NaicsCode"] or "",
+        "state": r["PopState"] or "",
+        "awardee": awardee,
+        "award_date": date,
+        "award_number": (r["AwardNumber"] or "").strip(),
+        "link": r["Link"],
+    }
+
+
 def main():
     path = source()
     ahead = 0 if ALL else 4
     earliest = (datetime.date.today() + datetime.timedelta(days=ahead)).isoformat()
     csv.field_size_limit(10**9)
     newest = {}
+    awards = {}
     # SAM.gov publishes the file as Windows-1252; vindor-atproto's copy is UTF-8.
     encoding = "utf-8" if "utf8" in path.name else "cp1252"
     with open(path, encoding=encoding, errors="replace", newline="") as f:
         for r in csv.DictReader(f):
+            if ALL and r["Type"] == "Award Notice":
+                award = award_row(r)
+                if award:
+                    awards[award["id"]] = award
+                continue
             if r["Active"] != "Yes" or r["Type"] not in TYPES:
                 continue
             if r["ResponseDeadLine"][:10] < earliest:
@@ -130,6 +163,10 @@ def main():
             for row in out:
                 f.write(json.dumps(row) + "\n")
         print(f"{len(out)} open notices from {path} (deadline {earliest} or later) -> {ALL_OUT.relative_to(ROOT)}")
+        with open(AWARDS_OUT, "w") as f:
+            for row in awards.values():
+                f.write(json.dumps(row) + "\n")
+        print(f"{len(awards)} award notices -> {AWARDS_OUT.relative_to(ROOT)}")
         return
 
     random.seed(7)

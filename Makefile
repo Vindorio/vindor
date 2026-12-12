@@ -100,7 +100,8 @@ backfill:
 import-log:
 	cd server && VINDOR_IMPORT_FILE="$(abspath $(FILE))" $(GLEAM) run -m vindor/atproto/old_log
 
-# Load data/notices.jsonl into the database: new, changed and closed notices.
+# Load data/notices.jsonl into the database: new, changed and closed notices,
+# and the award notices in data/awards.jsonl.
 ingest: $(MODEL)
 	cd server && $(GLEAM) run -m vindor/ingest
 

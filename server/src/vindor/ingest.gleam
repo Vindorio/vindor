@@ -19,7 +19,7 @@ import gleam/int
 import gleam/io
 import gleam/json
 import gleam/list
-import gleam/option.{Some}
+import gleam/option.{None, Some}
 import gleam/order
 import gleam/result
 import gleam/set
@@ -30,6 +30,7 @@ import sqlight.{type Connection}
 import vindor/clock
 import vindor/config
 import vindor/db.{type Contract}
+import vindor/finder/awards
 import vindor/finder/store as finder_store
 import vindor/model2vec
 import vindor/vectors
@@ -69,6 +70,16 @@ pub fn notices_path() -> String {
   config.get("VINDOR_NOTICES") |> result.unwrap("../data/notices.jsonl")
 }
 
+/// The award notices `scripts/refresh-contracts.py --all` writes next to the
+/// notices: `awards.jsonl` in the same folder.
+pub fn awards_path(notices: String) -> String {
+  case list.reverse(string.split(notices, "/")) {
+    [_, ..folders] ->
+      string.join(list.reverse(["awards.jsonl", ..folders]), "/")
+    [] -> "awards.jsonl"
+  }
+}
+
 /// Read `path` into the database and embed what is new. The outcome is
 /// also stored for the Monitor and the health check. `Ok` carries the
 /// summary; `Error` says why nothing was read, or that the file looked bad
@@ -99,12 +110,29 @@ pub fn run(
       let report = apply_on(conn, notices, now, clock.today())
       // The finder's facts and word index follow the same file.
       let _ = finder_store.sync(conn, Some(path))
+      // Who won what, when the file beside the notices is there.
+      let awarded = case awards.read(awards_path(path)) {
+        Ok(found) -> Some(#(list.length(found), awards.apply(conn, found, now)))
+        Error(_) -> None
+      }
       let embedded = db.embed_missing(conn, model)
       let ms =
         timestamp.difference(started, timestamp.system_time())
         |> duration.to_milliseconds
       let summary =
-        describe(report) <> ", " <> int.to_string(embedded) <> " embedded"
+        describe(report)
+        <> ", "
+        <> int.to_string(embedded)
+        <> " embedded"
+        <> case awarded {
+          Some(#(read, new)) ->
+            ", "
+            <> int.to_string(read)
+            <> " award notices read: "
+            <> int.to_string(new)
+            <> " new"
+          None -> ""
+        }
       remember(conn, now, !report.guarded, summary)
       db.log_event(
         conn,
@@ -122,6 +150,14 @@ pub fn run(
           #("withdrawn", json.int(report.withdrawn)),
           #("guarded", json.bool(report.guarded)),
           #("embedded", json.int(embedded)),
+          #(
+            "awards_read",
+            json.int(option.map(awarded, fn(a) { a.0 }) |> option.unwrap(0)),
+          ),
+          #(
+            "awards_new",
+            json.int(option.map(awarded, fn(a) { a.1 }) |> option.unwrap(0)),
+          ),
         ]),
       )
       let said = summary <> " in " <> int.to_string(ms) <> " ms"

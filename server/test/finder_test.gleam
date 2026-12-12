@@ -3,6 +3,7 @@
 //// The scoring tests came over from vindor-atproto, without the price ones.
 
 import gleam/dict
+import gleam/dynamic/decode
 import gleam/http
 import gleam/json
 import gleam/list
@@ -13,6 +14,7 @@ import sqlight
 import vindor/atproto/going
 import vindor/db.{type Contract, Contract}
 import vindor/finder
+import vindor/finder/awards
 import vindor/finder/breakin.{
   type Candidate, type Query, AllWords, Candidate, NoWords, Query, SomeWords,
 }
@@ -21,6 +23,7 @@ import vindor/finder/notice.{type Notice, Notice}
 import vindor/finder/setaside
 import vindor/finder/signals
 import vindor/finder/store
+import vindor/ingest
 import vindor/model2vec.{type Model}
 import vindor/router
 import vindor/vectors
@@ -637,4 +640,93 @@ pub fn the_ingest_file_gives_each_notice_its_facts_test() {
       n.contract.id
     })
     == ["gr-2", "jan-1"]
+}
+
+// --- award notices --------------------------------------------------------------
+
+fn award_line(
+  id: String,
+  office: String,
+  naics: String,
+  date: String,
+) -> String {
+  "{\"id\":\""
+  <> id
+  <> "\",\"title\":\"Janitorial Services\",\"solicitation\":\"SOL-"
+  <> id
+  <> "\",\"agency\":\"VETERANS AFFAIRS, DEPARTMENT OF\",\"office\":\""
+  <> office
+  <> "\",\"naics\":\""
+  <> naics
+  <> "\",\"state\":\"CO\",\"awardee\":\"CLEAN SWEEP LLC Denver CO 80202 USA\",\"award_date\":\""
+  <> date
+  <> "\",\"award_number\":\"36C78627P0001\",\"link\":\"https://sam.gov/opp/"
+  <> id
+  <> "/view\"}\n"
+}
+
+pub fn award_notices_are_kept_and_say_who_won_similar_work_test() {
+  let #(_, conn, _) = database("awards")
+  let folder = "build/finder-awards"
+  let _ = simplifile.create_directory_all(folder)
+  let file = folder <> "/awards.jsonl"
+  let assert "build/finder-awards/awards.jsonl" =
+    ingest.awards_path(folder <> "/notices.jsonl")
+  let office = contract().office
+  let assert Ok(Nil) =
+    simplifile.write(
+      file,
+      award_line("a1", "SOME OTHER OFFICE", "561720", "2026-11-01")
+        <> award_line("a2", office, "561720", "2026-10-01")
+        <> award_line("a3", "SOME OTHER OFFICE", "561720", "2026-11-09")
+        <> award_line("a4", office, "722310", "2026-11-09"),
+    )
+  let assert Ok(read) = awards.read(file)
+  assert awards.apply(conn, read, "2026-11-10T06:00:00Z") == 4
+  // Tomorrow's file repeats three of them and adds one: nothing is lost,
+  // nothing is doubled.
+  let assert Ok(Nil) =
+    simplifile.write(
+      file,
+      award_line("a2", office, "561720", "2026-10-01")
+        <> award_line("a5", office, "561720", "2026-11-10"),
+    )
+  let assert Ok(read) = awards.read(file)
+  assert awards.apply(conn, read, "2026-11-11T06:00:00Z") == 1
+  assert db.count(conn, "award_notices") == 5
+
+  // Same industry as the notice; its own office first, then newest first.
+  let assert Ok(jan) = store.notice(conn, "jan-1")
+  let similar = awards.similar(conn, jan.contract, 6)
+  assert list.map(similar, fn(row) { #({ row.0 }.id, row.1) })
+    == [#("a5", True), #("a2", True), #("a3", False), #("a1", False)]
+  assert list.length(awards.similar(conn, jan.contract, 2)) == 2
+  let assert Ok(won) = awards.for_solicitation(conn, "SOL-a3")
+  assert won.awardee == "CLEAN SWEEP LLC Denver CO 80202 USA"
+  assert awards.for_solicitation(conn, "") == Error(Nil)
+  assert awards.for_solicitation(conn, "SOL-nothing") == Error(Nil)
+
+  // Nothing about an award is an amount.
+  let said = string.lowercase(json.to_string(awards.to_json(won)))
+  assert !string.contains(said, "amount")
+  assert !string.contains(said, "price")
+  assert !string.contains(said, "$")
+  let assert Ok(columns) =
+    sqlight.query(
+      "select group_concat(name) from pragma_table_info('award_notices')",
+      on: conn,
+      with: [],
+      expecting: decode.at([0], decode.string),
+    )
+  assert columns
+    == [
+      "id,title,solicitation,agency,office,naics,state,awardee,award_date,award_number,link,first_seen",
+    ]
+}
+
+pub fn a_missing_or_bad_awards_file_is_no_awards_test() {
+  let assert Error(_) = awards.read("build/finder-awards/nothing.jsonl")
+  let file = "build/finder-awards-bad.jsonl"
+  let assert Ok(Nil) = simplifile.write(file, "{\"id\":\"a1\"}\n")
+  let assert Error(_) = awards.read(file)
 }

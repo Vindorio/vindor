@@ -1,6 +1,6 @@
 # The finder and the contract graph run on Vindor
 
-Status: C1 started 2026-12-11, step 1 of 5 built · Epics: `T372` (C1, the finder), then `T373`
+Status: C1 started 2026-12-11, steps 1 and 2 of 5 built · Epics: `T372` (C1, the finder), then `T373`
 (C2, the graph and retiring the old repo), after `T371` · Roadmap: `docs/roadmap.md`
 
 This is stage C of the move from vindor-atproto, the last one. Two to three weeks.
@@ -63,7 +63,12 @@ answers the old site does, and a search engine can crawl them.
      text (the industry's name in place of its code), scored within 0.01 of them on seven
      searches, so it was not kept.
    - Not compared with the old site side by side: `find.vindor.io` does not resolve.
-2. Award notices in the daily ingest.
+2. Award notices in the daily ingest. **Built 2026-12-11.** `make pull` writes
+   `data/awards.jsonl` and the ingest adds them to `award_notices`: 12,261 from the file of
+   2026-12-04. Who won, when, where and the award number; the amount is never read. An award
+   that names "multiple" winners or has no real date is left out. Rows are kept after SAM.gov
+   stops listing them. `awards.similar` (same industry, the notice's own office first) is what
+   the notice page will show; `awards.for_solicitation` is there for a pursuit's result.
 3. Public notice and trade pages, sitemaps and robots.
 4. Share drafts, and counts of where visitors and sign-ups came from.
 5. The `breakin.findNotices`, `teaming.searchPartners` and `teaming.getNotice` queries, callable
