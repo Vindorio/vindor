@@ -22,6 +22,9 @@
 //// GET  /xrpc/io.vindor.breakin.findNotices      the finder, for other programs
 //// GET  /xrpc/io.vindor.gov.*          the contract graph's queries: see `vindor/graph/http`
 //// GET  /company/:uei                    a company, as public contract records show it
+//// GET  /vectors/<kind>.jsonl             the vectors searched over, to download and check
+//// GET  /notice/:id, /trade/:code, /for-you, /join, and / on a find.* host
+////                                       the old site's addresses: 301 to where they live now
 //// GET  /api/stats/…                     the Stats screens: see `vindor/stats/api`
 //// POST /api/stats/verdict/<id>/<answer> an answer about names that match
 //// GET or POST /unsubscribe/<token>      an email's unsubscribe link: see `vindor/unsubscribe`
@@ -59,6 +62,7 @@ import vindor/finder/http as finder_http
 import vindor/finder/sources
 import vindor/graph
 import vindor/graph/http as graph_http
+import vindor/graph/published
 import vindor/health
 import vindor/jev
 import vindor/mailer
@@ -154,6 +158,7 @@ pub fn handle(req: Request, ctx: Context) -> Response {
   use <- wisp.log_request(req)
   use <- wisp.rescue_crashes
   use req <- wisp.handle_head(req)
+  use <- moved(req)
   use <- wisp.serve_static(req, under: "/assets", from: ctx.assets)
   use <- wisp.serve_static(req, under: "/", from: ctx.static)
   use <- arrivals(req, ctx)
@@ -186,6 +191,10 @@ pub fn handle(req: Request, ctx: Context) -> Response {
       use conn <- sqlight.with_connection(ctx.db_path)
       graph_http.company_page(conn, ctx.model, ctx.graph, uei)
     }
+    ["vectors", file] -> {
+      use conn <- sqlight.with_connection(ctx.db_path)
+      published.respond(req, conn, ctx.graph, file)
+    }
     ["robots.txt"] | ["sitemap.xml"] | ["sitemaps", _] -> {
       use conn <- sqlight.with_connection(ctx.db_path)
       finder_http.seo(req, wisp.path_segments(req), conn)
@@ -199,6 +208,18 @@ pub fn handle(req: Request, ctx: Context) -> Response {
     ["api", "stats", ..rest] -> stats_api.handle(req, rest)
     ["api", ..rest] -> api(req, rest, ctx)
     _ -> index(ctx)
+  }
+}
+
+/// An address of the old site (find.vindor.io) answers with where the same
+/// thing lives now, so links people saved and search engines hold still work.
+fn moved(req: Request, next: fn() -> Response) -> Response {
+  case req.method, finder_http.moved(req) {
+    http.Get, option.Some(to) ->
+      wisp.response(301)
+      |> wisp.set_header("location", to)
+      |> wisp.string_body("Moved to " <> to)
+    _, _ -> next()
   }
 }
 

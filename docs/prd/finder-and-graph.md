@@ -139,6 +139,11 @@ answer, the vectors are published, and find.vindor.io points at this app.
 5. Retire the old site: find.vindor.io answers from this app, with the old addresses
    redirected; the old Kafka log is exported and kept (done in stage B); the four old services
    are turned off on the owner's word; the old repo gets a banner that points here.
+   **Built 2026-12-11, the half that changes nothing live:** the old addresses answer 301
+   with the new ones (`/notice/<id>`, `/trade/<code>`, `/for-you`, `/join`, and the front page
+   of a host named `find.…`), and the old repo's README says it is history (committed there,
+   not pushed). **Left, each on the owner's yes:** grow the host's volume, ship the graph file,
+   point find.vindor.io at `vindor-site`, turn off the four old services, archive the old repo.
 
 ## Decided: how SQLite holds the graph
 
@@ -174,8 +179,10 @@ timing it. C2 step 1.
 3. **Every row, trimmed columns, no money.** No dollar column is loaded, stored or shown:
    awards, subawards and reasons count and date things. Each company's name is stored once
    (`companies`), each office once (`offices`), each distinct description once (`texts`).
-   Indexes skip empty values. Estimate: about 0.75 GB before vectors. **Real figure (step
-   2): 653 MB.** The first build was 1,059 MB, because every index repeated USAspending's
+   Estimate: about 0.75 GB before vectors. **Real figure: 640 MB** (653 MB at step 2;
+   step 3 dropped four indexes no query used and made the rest cover every row, because
+   SQLite only uses an index that skips empty values when the query says so too, and one
+   search took 50 s until it could use its index). The first build was 1,059 MB, because every index repeated USAspending's
    45-character award keys; awards and prime awards with subawards now have short numeric
    ids, and a prime award's details are stored once (`sub_awards`), not on each subaward.
 4. **Search is "find by words and industry, then rank by meaning", not a scan.** At the
@@ -191,9 +198,9 @@ timing it. C2 step 1.
 5. **Vectors are one byte a dimension** (256 bytes each, 246 MB), in `graph.db`. Four bytes a
    dimension would be 983 MB. Ranking 5,000 candidates does not need the extra precision;
    step 4 checks that the order of results does not change.
-6. **The host's disk has to grow before the file ships.** `graph.db` with vectors is about
-   0.9 GB (653 MB plus 253 MB of vectors), and replacing it needs the old file, the new one
-   and the packed download side by side for a moment. The volume
+6. **The host's disk has to grow before the file ships.** `graph.db` with vectors is
+   897 MB (640 MB plus 256 MB of vectors) and packs to 381 MB. Replacing it needs the old
+   file, the new one and the packed download side by side for a moment: about 2.2 GB. The volume
    is 2 GB; the old repo's notes put the Hobby plan's cap at 5 GB. That is a production change and waits for the owner's yes.
    Memory is fine: SQLite reads pages as it needs them.
 7. **The slice stays the one already downloaded.** The files on disk hold awards from October

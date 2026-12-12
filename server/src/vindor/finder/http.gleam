@@ -10,6 +10,7 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
+import gleam/uri
 import sqlight.{type Connection}
 import vindor/atproto/board
 import vindor/clock
@@ -26,6 +27,29 @@ import wisp.{type Request, type Response}
 /// How long a browser or a cache may keep a public page: the notices change
 /// once a day, and a post should show up soon.
 const page_max_age = 300
+
+/// Where an address of the old site (find.vindor.io) lives now, with its
+/// query kept: `/notice/<id>` and `/trade/<code>` gained an `s`, the search
+/// that was the old site's front page is `/find`, and its sign-in pages are
+/// the app. `None` for an address that never moved.
+pub fn moved(req: Request) -> Option(String) {
+  let old_host =
+    request.get_header(req, "host")
+    |> result.map(string.starts_with(_, "find."))
+    |> result.unwrap(False)
+  let to = case wisp.path_segments(req) {
+    ["notice", id] -> Some("/notices/" <> uri.percent_encode(id))
+    ["trade", code] -> Some("/trades/" <> uri.percent_encode(code))
+    ["for-you"] | ["join"] -> Some("/")
+    [] if old_host -> Some("/find")
+    _ -> None
+  }
+  use path <- option.map(to)
+  case req.query {
+    Some(query) if query != "" -> path <> "?" <> query
+    _ -> path
+  }
+}
 
 /// Where this site lives, for canonical links and sitemaps:
 /// `VINDOR_PUBLIC_URL`, or else the address the request came to.

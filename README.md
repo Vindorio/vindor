@@ -501,13 +501,15 @@ server/priv/graph/             the graph's tables and indexes
 server/src/vindor/graph.gleam  open graph.db read-only; what it holds
 server/src/vindor/graph/       search (evidence and scores), companies (the queries), http and
                                page (the io.vindor.gov.* queries and /company/<uei>), embed
-                               (make graph-vectors), check (make graph-check)
+                               (make graph-vectors), check (make graph-check), published
+                               (/vectors/<kind>.jsonl)
 lexicons/io/vindor/gov/        the graph queries, as other programs see them
 server/src/vindor/atproto/        AT Protocol: identity, OAuth + DPoP, sessions, PDS writes, the
                                Jetstream reader, the event log, the records folded from it
                                and the teaming board (board.gleam) read out of those
 lexicons/io/vindor/teaming/    the record types Vindor reads and writes on the network
 docs/roadmap.md                where this is going, and what is being worked on
+docs/vectors.md                the vectors Vindor searches over, and how to rebuild them
 docs/prd/atproto.md            the plan for the AT Protocol side
 docs/prd/stats.md              the plan for Stats: six pages, the sources, what is deferred
 Dockerfile                     the public site's image: build stage, then slim Erlang
@@ -623,6 +625,11 @@ hang off it, all drawn by the server so a search engine can read them:
 | `/notices/<id>` | One notice: when it closes, who can bid, why a first-timer has a shot and what to watch, the members going for it, who has won work like it (names and dates from SAM.gov's award notices, no amounts, no street addresses), and what you need to bid |
 | `/trades/<naics>` | One industry's open notices that are reserved for small business and not promised to one company |
 | `/company/<uei>` | One company from the contract graph (see "The contract graph"). Not in the sitemaps, and marked `noindex` |
+| `/vectors/notice.jsonl`, `/vectors/evidence.jsonl` | The vectors searched over, to download and check ([docs/vectors.md](docs/vectors.md)) |
+
+The old site's addresses answer 301 with the new ones, query kept: `/notice/<id>` to
+`/notices/<id>`, `/trade/<code>` to `/trades/<code>`, `/for-you` and `/join` to `/`, and the
+front page of a host named `find.…` to `/find`.
 
 `/robots.txt`, `/sitemap.xml`, `/sitemaps/notices-1.xml` and `/sitemaps/trades.xml` tell search
 engines what to read: only open notices reserved for small business, and industries with at
@@ -669,7 +676,7 @@ make graph-vectors                           # a vector for each description
 ```
 
 `make graph DATA=/somewhere/else` reads the files from another folder. With five years of
-files (3.6 GB of CSV) the two steps take about five minutes and the file is about 0.9 GB:
+files (3.6 GB of CSV) the two steps take about five minutes and the file is 897 MB:
 858,609 awards, 998,193 subawards, 112,355 companies, 1,944 mentor agreements, 960,074
 vectors. A running server reads the new file on its next request.
 
@@ -708,8 +715,13 @@ found 98% of the exact closest 10 and 96% of the closest 50; 60 subaward descrip
 searches found 95% and 90%. A search takes 0.1 to 0.4 seconds. To run the check yourself:
 `make graph-check ROLE=award QUERIES=file`, one search a line.
 
-**A host too small to build it fetches it.** `make graph-pack` writes `data/graph.db.gz` and
-prints its sha256. Put the file at any address the host can reach and set `VINDOR_GRAPH_URL`
+**The vectors are published.** `/vectors/evidence.jsonl` is every description's vector, keyed
+by the md5 of the description, and `/vectors/notice.jsonl` is every open notice's. The first
+line of each is the recipe that made them. [docs/vectors.md](docs/vectors.md) says how to
+download them and how to make the same ones from the public files and the open model.
+
+**A host too small to build it fetches it.** `make graph-pack` writes `data/graph.db.gz`
+(381 MB) and prints its sha256. Put the file at any address the host can reach and set `VINDOR_GRAPH_URL`
 and `VINDOR_GRAPH_SHA256`: the server runs `scripts/pull-graph.sh` when it starts, and the file
 in use is replaced only by a download that matches.
 

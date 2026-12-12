@@ -1584,3 +1584,39 @@ pub fn the_teaming_queries_answer_any_site_test() {
   assert status == 204
   assert origin == Ok("*")
 }
+
+// --- the old site's addresses ---------------------------------------------------
+
+pub fn the_old_sites_addresses_answer_with_the_new_ones_test() {
+  let #(path, conn, model) = database("moved")
+  let _ = sqlight.close(conn)
+  let ctx = context(path, model)
+  let to = fn(request) {
+    let response = router.handle(request, ctx)
+    #(response.status, list.key_find(response.headers, "location"))
+  }
+  let get = fn(path) { to(simulate.request(http.Get, path)) }
+  assert get("/notice/jan-1") == #(301, Ok("/notices/jan-1"))
+  assert get("/notice/jan-1?from=reddit")
+    == #(301, Ok("/notices/jan-1?from=reddit"))
+  assert get("/trade/561720") == #(301, Ok("/trades/561720"))
+  assert get("/for-you") == #(301, Ok("/"))
+  assert get("/join") == #(301, Ok("/"))
+  // The old site's front page was the search. Here that is /find; the front
+  // page of this site stays where it is.
+  let old_host = fn(path) {
+    to(
+      simulate.request(http.Get, path)
+      |> simulate.header("host", "find.vindor.io"),
+    )
+  }
+  assert old_host("/?q=janitorial&state=TX")
+    == #(301, Ok("/find?q=janitorial&state=TX"))
+  assert old_host("/") == #(301, Ok("/find"))
+  assert get("/").0 != 301
+  // What moved is where it says.
+  assert get("/notices/jan-1").0 == 200
+  assert get("/trades/561720").0 == 200
+  // Only a GET is sent on.
+  assert to(simulate.request(http.Post, "/notice/jan-1")).0 != 301
+}

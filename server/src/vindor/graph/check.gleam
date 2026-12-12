@@ -5,7 +5,8 @@
 //// by meaning (`vindor/graph/search`). This runs each line of a file as a
 //// search both ways, that way and against every vector in the graph, and
 //// says how many of the exact closest 10 and 50 descriptions the search
-//// also found. It loads every vector into memory (about 250 MB), so it is
+//// also found, and whether one byte a dimension orders the closest ten as
+//// four bytes would. It loads every vector into memory (about 250 MB), so it is
 //// for a developer's computer, not the host.
 
 import gleam/dynamic/decode
@@ -72,6 +73,10 @@ pub fn main() -> Nil {
                 share(list.take(exact, 10), found),
                 share(exact, found),
                 share(list.take(exact, 10), list.take(found, 10)),
+                share(
+                  four_byte_top(ctx, meaning.vector, list.take(found, 50)),
+                  list.take(found, 10),
+                ),
               )
             })
           io.println(
@@ -85,6 +90,10 @@ pub fn main() -> Nil {
           io.println(
             "same top 10: " <> percent(mean(list.map(scores, fn(s) { s.2 }))),
           )
+          io.println(
+            "top 10 by one-byte vectors that four-byte vectors also put in the top 10: "
+            <> percent(mean(list.map(scores, fn(s) { s.3 }))),
+          )
         })
       case done {
         Ok(Nil) -> Nil
@@ -96,6 +105,35 @@ pub fn main() -> Nil {
         "set VINDOR_CHECK_ROLE (award or sub) and VINDOR_CHECK_FILE (a search a line)",
       )
   }
+}
+
+/// The ten closest of some descriptions when each is embedded afresh at
+/// full precision, to compare with the order the stored bytes give.
+fn four_byte_top(
+  ctx: search.Ctx,
+  query: List(Float),
+  ids: List(Int),
+) -> List(Int) {
+  sqlight.query(
+    "select id, text from texts where id in (select value from json_each(?))",
+    on: ctx.graph,
+    with: [
+      sqlight.text("[" <> string.join(list.map(ids, int.to_string), ",") <> "]"),
+    ],
+    expecting: {
+      use id <- decode.field(0, decode.int)
+      use text <- decode.field(1, decode.string)
+      decode.success(#(id, text))
+    },
+  )
+  |> result.unwrap([])
+  |> list.filter_map(fn(row) {
+    use vector <- result.map(vectors.encode(ctx.model, row.1))
+    #(row.0, vectors.cosine(query, vector))
+  })
+  |> list.sort(vectors.by_score_desc)
+  |> list.take(10)
+  |> list.map(fn(row) { row.0 })
 }
 
 fn all_vectors(conn: sqlight.Connection, role: Role) -> List(#(Int, BitArray)) {

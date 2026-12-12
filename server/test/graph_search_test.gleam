@@ -5,6 +5,7 @@
 //// See docs/prd/finder-and-graph.md, stage C2.
 
 import gleam/http
+import gleam/int
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
@@ -18,6 +19,7 @@ import vindor/finder/store
 import vindor/graph
 import vindor/graph/companies
 import vindor/graph/embed
+import vindor/graph/published
 import vindor/graph/search.{type Ctx, Ctx}
 import vindor/model2vec.{type Model}
 import vindor/router
@@ -404,4 +406,73 @@ pub fn a_company_page_shows_its_record_and_links_to_the_others_test() {
     "<a href=\"/company/BBBBBBBBBBB2\">Bigprime INC</a>",
   )
   assert string.contains(notice, "<h3>Were hired as a sub for it</h3>")
+}
+
+pub fn the_vectors_searched_over_are_published_a_page_at_a_time_test() {
+  let #(graph_path, app_path, model) = world("published")
+  let ctx = context(app_path, graph_path, model)
+  let ask = fn(path) { router.handle(simulate.request(http.Get, path), ctx) }
+
+  let response = ask("/vectors/evidence.jsonl")
+  assert response.status == 200
+  assert list.key_find(response.headers, "access-control-allow-origin")
+    == Ok("*")
+  // Four vectors fit on one page, so nothing points at a next one.
+  assert list.key_find(response.headers, "link") == Error(Nil)
+  let assert [recipe, ..lines] =
+    simulate.read_body(response) |> string.trim |> string.split("\n")
+  assert string.contains(recipe, "\"recipe\":\"blink-8M/256/1/i8\"")
+  assert string.contains(recipe, "\"kind\":\"evidence\"")
+  assert list.length(lines) == 4
+  // A vector is keyed by its description's md5, so anyone holding the same
+  // public description can find it. No description, company or award is in
+  // the file.
+  let key = published.md5_hex("JANITORIAL SERVICES FOR FORT HOOD BARRACKS")
+  assert string.length(key) == 32
+  let assert Ok(line) =
+    list.find(lines, string.contains(_, "\"id\":\"" <> key <> "\""))
+  // 256 numbers, one for each dimension.
+  let assert [_, numbers] = string.split(line, "\"vec\":[")
+  assert list.length(string.split(numbers, ",")) == 256
+  list.each(["JANITORIAL", "AAAAAAAAAAA1", "CONT_AWD", "Acme"], fn(word) {
+    assert !string.contains(string.join(lines, "\n"), word)
+  })
+
+  // Open notices: three, keyed by notice id, as floats.
+  let assert [recipe, ..lines] =
+    simulate.read_body(ask("/vectors/notice.jsonl"))
+    |> string.trim
+    |> string.split("\n")
+  assert string.contains(recipe, "\"recipe\":\"blink-8M/256/1\"")
+  assert list.length(lines) == 3
+  let assert [first, ..] = lines
+  assert string.starts_with(first, "{\"id\":\"it-1\",\"vec\":[")
+  // The next page starts after the id it is given.
+  let assert [_, ..rest] =
+    simulate.read_body(ask("/vectors/notice.jsonl?after=jan-1"))
+    |> string.trim
+    |> string.split("\n")
+  let assert [only] = rest
+  assert string.starts_with(only, "{\"id\":\"jan-2\"")
+
+  assert ask("/vectors/companies.jsonl").status == 404
+  // Without a graph the notices are still published; the evidence is not.
+  let ctx = context(app_path, "build/no-such-graph.db", model)
+  let ask = fn(path) { router.handle(simulate.request(http.Get, path), ctx) }
+  assert ask("/vectors/notice.jsonl").status == 200
+  assert ask("/vectors/evidence.jsonl").status == 404
+}
+
+pub fn a_full_page_of_vectors_points_at_the_next_test() {
+  let #(graph_path, _, _) = world("pages")
+  let assert Ok(pages) =
+    graph.with(graph_path, fn(conn) {
+      let first = published.evidence(conn, 0, 3)
+      let assert Some(after) = first.next
+      let assert Ok(after) = int.parse(after)
+      #(first, published.evidence(conn, after, 3))
+    })
+  assert list.length({ pages.0 }.lines) == 3
+  assert list.length({ pages.1 }.lines) == 1
+  assert { pages.1 }.next == None
 }

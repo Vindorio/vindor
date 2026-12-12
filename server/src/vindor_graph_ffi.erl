@@ -3,7 +3,7 @@
 %% byte a dimension: a quarter of the size of f32, and precise enough to
 %% rank a few thousand candidates.
 -module(vindor_graph_ffi).
--export([quantize/1, dot_all/2, centre/1, pmap/2]).
+-export([quantize/1, dot_all/2, centre/1, pmap/2, bytes/1, md5_hex/1]).
 
 %% A unit-length vector, each component scaled to -127..127.
 quantize(Floats) ->
@@ -47,7 +47,12 @@ centre([First | Rest]) ->
         _ -> {error, nil}
     end.
 
+%% A byte vector as integers, -127 to 127.
 bytes(Blob) -> [B || <<B:8/signed>> <= Blob].
+
+%% The md5 of a text, in lowercase hex: how a published vector is keyed, so
+%% anyone holding the same description can find its vector.
+md5_hex(Text) -> binary:encode_hex(crypto:hash(md5, Text), lowercase).
 
 %% Run F on each item in a process of its own; answers in the items' order.
 pmap(F, Items) ->
