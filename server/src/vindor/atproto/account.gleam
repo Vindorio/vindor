@@ -8,6 +8,7 @@
 //// POST /api/me/profile               publish your profile to your repo
 ////                                    as io.vindor.teaming.profile/self
 //// GET  /api/records?collection=…     records folded from the Jetstream log
+//// GET  /api/members                   members: active accounts with a valid profile
 ////
 //// The browser only ever holds a signed cookie with a session id. Tokens
 //// and keys stay on the server, sealed (`vindor/atproto/sessions`).
@@ -22,6 +23,7 @@ import gleam/time/calendar
 import gleam/time/timestamp
 import gleam/uri
 import sqlight.{type Connection}
+import vindor/atproto/board
 import vindor/atproto/identity
 import vindor/atproto/log
 import vindor/atproto/note
@@ -160,6 +162,15 @@ fn callback(req: Request, conn: Connection, auth: Auth) -> Response {
   }
   case finished {
     Ok(#(session, return_to)) -> {
+      // Jetstream only reports a handle when it changes, so keep the one
+      // this account has now.
+      let _ =
+        board.saw_handle(
+          conn,
+          did: session.did,
+          handle: session.handle,
+          time_us: note.now_us(),
+        )
       note.info("auth", "signed in", [
         #("did", session.did),
         #("handle", session.handle),
@@ -282,6 +293,42 @@ pub fn records(req: Request, conn: Connection) -> Response {
               #("cid", json.string(r.cid)),
               #("time_us", json.int(r.time_us)),
               #("json", json.string(r.json)),
+            ])
+          }),
+        ),
+      ]),
+    ),
+    200,
+  )
+}
+
+/// GET /api/members: every member, as the teaming board has them.
+pub fn members(conn: Connection) -> Response {
+  let rows = board.members(conn)
+  wisp.json_response(
+    json.to_string(
+      json.object([
+        #(
+          "members",
+          json.array(rows, fn(m) {
+            json.object([
+              #("did", json.string(m.did)),
+              #("handle", json.nullable(m.handle, json.string)),
+              #("name", json.string(m.profile.name)),
+              #(
+                "capabilities",
+                json.string(option.unwrap(m.profile.capabilities, "")),
+              ),
+              #("naics", json.array(m.profile.naics, json.string)),
+              #(
+                "certifications",
+                json.array(m.profile.certifications, json.string),
+              ),
+              #("states", json.array(m.profile.states, json.string)),
+              #(
+                "first_contract",
+                json.bool(option.unwrap(m.profile.first_contract, False)),
+              ),
             ])
           }),
         ),

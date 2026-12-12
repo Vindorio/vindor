@@ -11,6 +11,7 @@ import gleam/result
 import gleam/string
 import simplifile
 import sqlight.{type Connection}
+import vindor/atproto/board as atproto_board
 import vindor/atproto/log as atproto_log
 import vindor/atproto/sessions as atproto_sessions
 import vindor/model2vec.{type Model}
@@ -154,6 +155,18 @@ pub fn migrate(conn: Connection) -> Result(Nil, sqlight.Error) {
   // The atproto event log, the records folded from it, and sign-ins.
   use _ <- result.try(sqlight.exec(atproto_log.schema, conn))
   use _ <- result.try(sqlight.exec(atproto_sessions.schema, conn))
+  use _ <- result.try(sqlight.exec(atproto_board.schema, conn))
+  // The board is built from the log. When its tables or checks have
+  // changed since this database last saw them, build it again.
+  use _ <- result.try(
+    case setting(conn, "board_version", "") == atproto_board.version {
+      True -> Ok(Nil)
+      False -> {
+        use _ <- result.map(atproto_log.replay(conn))
+        set_setting(conn, "board_version", atproto_board.version)
+      }
+    },
+  )
   use _ <- result.try(
     case
       scalar(

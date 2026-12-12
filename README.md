@@ -55,6 +55,7 @@ make        # http://127.0.0.1:3000
 | `make leads` | The lead board as a dry run: what asking Jev would cost. Sends nothing |
 | `make leads-go` | Ask Jev and print the board: about 780 requests, about $0.05 |
 | `make stats-data` | Fetch the open data behind the Stats pages into `server/stats.db` |
+| `make replay` | Rebuild the atproto records and the teaming board from the event log |
 | `make stats-suggest` | Ask Jev whether each matching name is distinctive: 9 questions, about $0.0001. One reason behind each card's suggestion |
 
 ### The Jev key
@@ -487,7 +488,8 @@ scripts/set-key.sh             make key
 scripts/refresh-contracts.py   make data (a sample), and --all for make pull
 scripts/pull-notices.sh        make pull
 server/src/vindor/atproto/        AT Protocol: identity, OAuth + DPoP, sessions, PDS writes, the
-                               Jetstream reader, the event log and the records folded from it
+                               Jetstream reader, the event log, the records folded from it
+                               and the teaming board (board.gleam) read out of those
 lexicons/io/vindor/teaming/    the record types Vindor reads and writes on the network
 docs/roadmap.md                where this is going, and what is being worked on
 docs/prd/atproto.md            the plan for the AT Protocol side
@@ -504,7 +506,8 @@ client/vendor/ui_system/       a copy of ui_system (make vendor-ui)
 - On the public copy each signed-in member has a profile of their own, and that is all a
   member can change there: pursuits, the alert and Jev stay with a copy on your own computer.
   The rest of the members work is in `docs/prd/members.md`.
-- Records that arrive from the network are stored but nothing reads them yet (same PRD).
+- Members and their posts are read from the network into tables, but no screen shows them
+  yet, and matching still uses the 12 made-up partners (same PRD, step 3).
 - A pursuit's facts are typed in by hand, and Jev reads a notice once, when tracking
   starts. Guidance at each stage, the makegov pipeline and notifications for tracked
   notices are the next epics in `docs/prd/pursuit.md`.
@@ -521,8 +524,13 @@ AT Protocol tool and it is gone from Vindor too.
 
 Records come back through [Jetstream](https://github.com/bluesky-social/jetstream). The reader
 keeps every event it receives in an append-only table (`atproto_events`) and folds them into
-`records`, one row per record, keyed by its `at://` address. `records` can be thrown away and
-rebuilt from the log.
+`records`, one row per record, keyed by its `at://` address. Anyone can write a record of
+Vindor's types, so each is checked before it counts: the ones that pass go into the teaming
+board (the `net_*` tables: members, "looking for" posts, interests, teams). An account that
+is deactivated or taken down is hidden, and shown again if it comes back.
+
+`make replay` throws away `records` and the board and builds them again from the log. The
+log itself is never changed.
 
 | Setting | What it does |
 |---|---|
@@ -536,7 +544,8 @@ rebuilt from the log.
 | `POST /oauth/logout` | Sign out |
 | `GET /api/me` | Who is signed in |
 | `POST /api/me/profile` | Publish your profile to your repository |
-| `GET /api/records?collection=…` | The records the reader has folded |
+| `GET /api/records?collection=…` | The records the reader has folded, valid or not |
+| `GET /api/members` | Members: active accounts with a valid profile |
 
 **On your own computer** there is one profile, yours, and signing in only adds the Publish
 button. **On the public copy** (`VINDOR_READONLY=1`) sign-in is on once `VINDOR_OAUTH_URL` is

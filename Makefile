@@ -26,7 +26,7 @@ DB = server/vindor.db
 # Where a checkout of ui_system is, for `make ui-css` and `make vendor-ui`.
 UI_SYSTEM ?= $(HOME)/github/_gleam/ui_system
 
-.PHONY: run model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest
+.PHONY: run model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest replay
 
 run: $(MODEL) $(BUNDLE)
 	cd server && $(GLEAM) run
@@ -84,6 +84,11 @@ reset:
 # Every open notice from SAM.gov (about 200 MB to download) into data/.
 pull:
 	scripts/pull-notices.sh
+
+# Throw away what was built from the atproto event log (the records and the
+# teaming board) and build it again from the log. The log is not touched.
+replay:
+	cd server && $(GLEAM) run -m vindor/atproto/replay
 
 # Load data/notices.jsonl into the database: new, changed and closed notices.
 ingest: $(MODEL)

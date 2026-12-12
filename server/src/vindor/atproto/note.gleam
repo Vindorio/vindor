@@ -5,6 +5,7 @@
 import gleam/int
 import gleam/list
 import gleam/string
+import gleam/time/timestamp
 import wisp
 
 pub type Field =
@@ -49,3 +50,10 @@ fn quote(value: String) -> String {
 
 @external(erlang, "vindor_atproto_ffi", "monotonic_ms")
 pub fn monotonic_ms() -> Int
+
+/// Now, in microseconds since 1970: the unit of Jetstream's `time_us`.
+pub fn now_us() -> Int {
+  let #(seconds, nanoseconds) =
+    timestamp.to_unix_seconds_and_nanoseconds(timestamp.system_time())
+  seconds * 1_000_000 + nanoseconds / 1000
+}

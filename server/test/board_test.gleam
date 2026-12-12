@@ -1,0 +1,423 @@
+//// The teaming board: valid records become rows, invalid ones do not, a
+//// deactivated account is hidden, a handle change shows, and a replay
+//// rebuilds the same board. See docs/prd/members.md, step 2.
+
+import gleam/json.{type Json}
+import gleam/list
+import gleam/option.{None, Some}
+import gleam/string
+import sqlight
+import vindor/atproto/account
+import vindor/atproto/board
+import vindor/atproto/jetstream
+import vindor/atproto/log
+import vindor/atproto/teaming
+import vindor/db
+import wisp/simulate
+
+const alice = "did:plc:alice"
+
+const bob = "did:plc:bob"
+
+// --- events as Jetstream sends them ----------------------------------------------
+
+fn commit(
+  did: String,
+  time_us: Int,
+  op: String,
+  collection: String,
+  rkey: String,
+  record: option.Option(Json),
+) -> String {
+  let body = [
+    #("rev", json.string("3l")),
+    #("operation", json.string(op)),
+    #("collection", json.string(collection)),
+    #("rkey", json.string(rkey)),
+    #("cid", json.string("bafy" <> string.inspect(time_us))),
+  ]
+  let body = case record {
+    Some(r) -> list.append(body, [#("record", r)])
+    None -> body
+  }
+  json.to_string(
+    json.object([
+      #("did", json.string(did)),
+      #("time_us", json.int(time_us)),
+      #("kind", json.string("commit")),
+      #("commit", json.object(body)),
+    ]),
+  )
+}
+
+fn account_event(did: String, time_us: Int, active: Bool) -> String {
+  json.to_string(
+    json.object([
+      #("did", json.string(did)),
+      #("time_us", json.int(time_us)),
+      #("kind", json.string("account")),
+      #(
+        "account",
+        json.object([
+          #("active", json.bool(active)),
+          #("did", json.string(did)),
+        ]),
+      ),
+    ]),
+  )
+}
+
+fn identity_event(did: String, time_us: Int, handle: String) -> String {
+  json.to_string(
+    json.object([
+      #("did", json.string(did)),
+      #("time_us", json.int(time_us)),
+      #("kind", json.string("identity")),
+      #(
+        "identity",
+        json.object([
+          #("did", json.string(did)),
+          #("handle", json.string(handle)),
+        ]),
+      ),
+    ]),
+  )
+}
+
+const when = "2026-12-11T12:00:00Z"
+
+fn profile(name: String) -> Json {
+  json.object([
+    #("$type", json.string(teaming.nsid_profile)),
+    #("name", json.string(name)),
+    #("naics", json.array(["541512"], json.string)),
+    #("states", json.array(["TX"], json.string)),
+    #("createdAt", json.string(when)),
+  ])
+}
+
+fn looking_for(notice: String, summary: String) -> Json {
+  json.object([
+    #("$type", json.string(teaming.nsid_looking_for)),
+    #("offering", json.string("sub")),
+    #("seeking", json.string("prime")),
+    #("notice", json.object([#("noticeId", json.string(notice))])),
+    #("summary", json.string(summary)),
+    #("createdAt", json.string(when)),
+  ])
+}
+
+fn profile_commit(did: String, time_us: Int, name: String) -> String {
+  commit(
+    did,
+    time_us,
+    "create",
+    teaming.nsid_profile,
+    "self",
+    Some(profile(name)),
+  )
+}
+
+fn fresh_db() -> sqlight.Connection {
+  let assert Ok(conn) = sqlight.open(":memory:")
+  let assert Ok(Nil) = db.migrate(conn)
+  conn
+}
+
+fn append(conn: sqlight.Connection, raw: String) -> Nil {
+  let assert Ok(event) = jetstream.parse(raw)
+  let assert Ok(_) = log.append(conn, event, raw)
+  Nil
+}
+
+fn names(conn: sqlight.Connection) -> List(String) {
+  list.map(board.members(conn), fn(m) { m.profile.name })
+}
+
+// --- records become rows ----------------------------------------------------------
+
+pub fn a_valid_profile_makes_a_member_test() {
+  let conn = fresh_db()
+  append(conn, profile_commit(alice, 100, "Alice Cabling LLC"))
+  let assert [member] = board.members(conn)
+  assert member.did == alice
+  assert member.handle == None
+  assert member.profile.name == "Alice Cabling LLC"
+  assert member.profile.naics == ["541512"]
+  let assert Ok(same) = board.member(conn, alice)
+  assert same == member
+  assert board.member(conn, bob) == Error(Nil)
+}
+
+pub fn an_invalid_record_is_kept_but_makes_no_row_test() {
+  let conn = fresh_db()
+  // No name: not a profile we accept.
+  let bad =
+    json.object([
+      #("$type", json.string(teaming.nsid_profile)),
+      #("createdAt", json.string(when)),
+    ])
+  append(
+    conn,
+    commit(alice, 100, "create", teaming.nsid_profile, "self", Some(bad)),
+  )
+  // A valid profile under the wrong key: the lexicon says `self`.
+  append(
+    conn,
+    commit(
+      bob,
+      101,
+      "create",
+      teaming.nsid_profile,
+      "another",
+      Some(profile("Bob Wireless Inc")),
+    ),
+  )
+  assert board.members(conn) == []
+  // Both are still in the document store, as they came.
+  assert list.length(log.records(conn, teaming.nsid_profile)) == 2
+}
+
+pub fn an_update_that_breaks_a_record_removes_its_row_test() {
+  let conn = fresh_db()
+  append(conn, profile_commit(alice, 100, "Alice Cabling LLC"))
+  assert names(conn) == ["Alice Cabling LLC"]
+  let broken = json.object([#("name", json.int(7))])
+  append(
+    conn,
+    commit(alice, 200, "update", teaming.nsid_profile, "self", Some(broken)),
+  )
+  assert names(conn) == []
+  // And a later good one brings it back.
+  append(conn, profile_commit(alice, 300, "Alice Cabling & Fiber"))
+  assert names(conn) == ["Alice Cabling & Fiber"]
+}
+
+pub fn an_older_version_arriving_late_changes_nothing_test() {
+  let conn = fresh_db()
+  append(conn, profile_commit(alice, 300, "The newer name"))
+  append(conn, profile_commit(alice, 200, "The older name"))
+  assert names(conn) == ["The newer name"]
+}
+
+pub fn a_deleted_record_is_gone_from_the_board_test() {
+  let conn = fresh_db()
+  append(conn, profile_commit(alice, 100, "Alice Cabling LLC"))
+  append(
+    conn,
+    commit(
+      alice,
+      110,
+      "create",
+      teaming.nsid_looking_for,
+      "3kpost",
+      Some(looking_for("NOTICE1", "Fiber crew, bonded")),
+    ),
+  )
+  assert list.length(board.posts(conn, None)) == 1
+  append(
+    conn,
+    commit(alice, 120, "delete", teaming.nsid_looking_for, "3kpost", None),
+  )
+  assert board.posts(conn, None) == []
+  append(conn, commit(alice, 130, "delete", teaming.nsid_profile, "self", None))
+  assert board.members(conn) == []
+}
+
+// --- posts ---------------------------------------------------------------------------
+
+pub fn posts_are_found_by_notice_with_who_posted_them_test() {
+  let conn = fresh_db()
+  append(conn, profile_commit(alice, 100, "Alice Cabling LLC"))
+  append(conn, identity_event(alice, 105, "alice.example"))
+  append(
+    conn,
+    commit(
+      alice,
+      110,
+      "create",
+      teaming.nsid_looking_for,
+      "3ka",
+      Some(looking_for("NOTICE1", "Fiber crew, bonded")),
+    ),
+  )
+  // Bob has no profile: his post still counts, without a business name.
+  append(
+    conn,
+    commit(
+      bob,
+      120,
+      "create",
+      teaming.nsid_looking_for,
+      "3kb",
+      Some(looking_for("NOTICE2", "Network design")),
+    ),
+  )
+  let assert [post] = board.posts(conn, Some("NOTICE1"))
+  assert post.did == alice
+  assert post.handle == Some("alice.example")
+  assert post.name == Some("Alice Cabling LLC")
+  assert post.post.summary == "Fiber crew, bonded"
+  let assert [other] = board.posts(conn, Some("NOTICE2"))
+  assert other.name == None
+  assert list.length(board.posts(conn, None)) == 2
+  assert board.posts(conn, Some("NOTICE3")) == []
+}
+
+// --- accounts ------------------------------------------------------------------------
+
+pub fn a_deactivated_account_is_hidden_until_it_comes_back_test() {
+  let conn = fresh_db()
+  append(conn, profile_commit(alice, 100, "Alice Cabling LLC"))
+  append(conn, profile_commit(bob, 101, "Bob Wireless Inc"))
+  append(
+    conn,
+    commit(
+      alice,
+      110,
+      "create",
+      teaming.nsid_looking_for,
+      "3ka",
+      Some(looking_for("NOTICE1", "Fiber crew, bonded")),
+    ),
+  )
+  append(conn, account_event(alice, 200, False))
+  assert names(conn) == ["Bob Wireless Inc"]
+  assert board.posts(conn, None) == []
+  assert board.member(conn, alice) == Error(Nil)
+  // Nothing was deleted: the account coming back shows it all again.
+  append(conn, account_event(alice, 300, True))
+  assert names(conn) == ["Alice Cabling LLC", "Bob Wireless Inc"]
+  assert list.length(board.posts(conn, None)) == 1
+  // An older "inactive" arriving late does not hide it again.
+  append(conn, account_event(alice, 250, False))
+  assert list.length(names(conn)) == 2
+}
+
+pub fn the_newest_handle_is_the_one_shown_test() {
+  let conn = fresh_db()
+  append(conn, profile_commit(alice, 100, "Alice Cabling LLC"))
+  append(conn, identity_event(alice, 200, "alice.example"))
+  let assert Ok(member) = board.member(conn, alice)
+  assert member.handle == Some("alice.example")
+  append(conn, identity_event(alice, 300, "alice.cabling.example"))
+  append(conn, identity_event(alice, 250, "an.older.example"))
+  let assert Ok(member) = board.member(conn, alice)
+  assert member.handle == Some("alice.cabling.example")
+}
+
+// --- replay --------------------------------------------------------------------------
+
+pub fn replay_rebuilds_the_same_board_test() {
+  let conn = fresh_db()
+  let team_uri = "at://" <> alice <> "/" <> teaming.nsid_team <> "/3kteam"
+  let team =
+    json.object([
+      #("$type", json.string(teaming.nsid_team)),
+      #("name", json.string("Fiber for Fort Hood")),
+      #("notice", json.object([#("noticeId", json.string("NOTICE1"))])),
+      #(
+        "members",
+        json.preprocessed_array([
+          json.object([
+            #("did", json.string(bob)),
+            #("role", json.string("sub")),
+          ]),
+        ]),
+      ),
+      #("status", json.string("forming")),
+      #("createdAt", json.string(when)),
+    ])
+  let membership =
+    json.object([
+      #("$type", json.string(teaming.nsid_membership)),
+      #("team", json.string(team_uri)),
+      #("createdAt", json.string(when)),
+    ])
+  let interest =
+    json.object([
+      #("$type", json.string(teaming.nsid_interest)),
+      #(
+        "subject",
+        json.string(
+          "at://" <> alice <> "/" <> teaming.nsid_looking_for <> "/3ka",
+        ),
+      ),
+      #("offering", json.string("prime")),
+      #("createdAt", json.string(when)),
+    ])
+  [
+    profile_commit(alice, 100, "Alice Cabling LLC"),
+    profile_commit(bob, 101, "Bob Wireless Inc"),
+    identity_event(alice, 102, "alice.example"),
+    commit(
+      alice,
+      110,
+      "create",
+      teaming.nsid_looking_for,
+      "3ka",
+      Some(looking_for("NOTICE1", "Fiber crew, bonded")),
+    ),
+    commit(bob, 120, "create", teaming.nsid_interest, "3ki", Some(interest)),
+    commit(alice, 130, "create", teaming.nsid_team, "3kteam", Some(team)),
+    commit(bob, 140, "create", teaming.nsid_membership, "3km", Some(membership)),
+    profile_commit(bob, 150, "Bob Wireless & Design"),
+    commit(bob, 160, "delete", teaming.nsid_interest, "3ki", None),
+    account_event(bob, 170, False),
+    // Something that is not ours at all, and something invalid.
+    commit(
+      alice,
+      180,
+      "create",
+      teaming.nsid_looking_for,
+      "3kbad",
+      Some(json.object([#("summary", json.string("no roles"))])),
+    ),
+  ]
+  |> list.each(append(conn, _))
+  // A handle seen at sign-in is not in the log; it must survive a replay.
+  let assert Ok(Nil) =
+    board.saw_handle(conn, did: bob, handle: "bob.example", time_us: 165)
+
+  let before = board.dump(conn)
+  let counts = board.counts(conn)
+  assert list.key_find(counts, "net_profiles") == Ok(2)
+  assert list.key_find(counts, "net_looking_for") == Ok(1)
+  assert list.key_find(counts, "net_interests") == Ok(0)
+  assert list.key_find(counts, "net_teams") == Ok(1)
+  assert list.key_find(counts, "net_team_members") == Ok(1)
+  assert list.key_find(counts, "net_memberships") == Ok(1)
+  assert list.key_find(counts, "net_accounts") == Ok(2)
+
+  let assert Ok(folded) = log.replay(conn)
+  assert folded == 11
+  assert board.dump(conn) == before
+  // Run twice, still the same.
+  let assert Ok(_) = log.replay(conn)
+  assert board.dump(conn) == before
+  assert names(conn) == ["Alice Cabling LLC"]
+}
+
+pub fn a_database_from_before_the_board_is_filled_on_migrate_test() {
+  let conn = fresh_db()
+  append(conn, profile_commit(alice, 100, "Alice Cabling LLC"))
+  // As if the board had never been built for this database.
+  let assert Ok(Nil) = board.clear(conn)
+  db.set_setting(conn, "board_version", "")
+  assert board.members(conn) == []
+  let assert Ok(Nil) = db.migrate(conn)
+  assert names(conn) == ["Alice Cabling LLC"]
+}
+
+// --- the endpoint ----------------------------------------------------------------------
+
+pub fn members_are_listed_over_http_test() {
+  let conn = fresh_db()
+  append(conn, profile_commit(alice, 100, "Alice Cabling LLC"))
+  append(conn, identity_event(alice, 105, "alice.example"))
+  let res = account.members(conn)
+  assert res.status == 200
+  let body = simulate.read_body(res)
+  assert string.contains(body, "\"name\":\"Alice Cabling LLC\"")
+  assert string.contains(body, "\"handle\":\"alice.example\"")
+}

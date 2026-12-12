@@ -18,7 +18,7 @@
 //// GET  /api/stats/…                     the Stats screens: see `vindor/stats/api`
 //// POST /api/stats/verdict/<id>/<answer> an answer about names that match
 //// GET or POST /unsubscribe/<token>      an email's unsubscribe link: see `vindor/unsubscribe`
-//// /oauth/…, GET /api/me, POST /api/me/profile, GET /api/records
+//// /oauth/…, GET /api/me, POST /api/me/profile, GET /api/records, GET /api/members
 ////                                       atproto sign-in and records: see `vindor/atproto/account`
 ////
 //// With `readonly` (VINDOR_READONLY=1, the public site) an `/api` request
@@ -238,6 +238,7 @@ fn api(req: Request, path: List(String), ctx: Context) -> Response {
         option.None -> error(404, "sign-in is off on this copy")
       }
     http.Get, ["records"] -> atproto.records(req, conn)
+    http.Get, ["members"] -> atproto.members(conn)
     http.Get, ["pursuits"] -> pursuits(conn)
     http.Get, ["pursuits", id] -> pursuit_detail(conn, id)
     http.Post, ["pursuits", id] -> track(conn, id, ctx)

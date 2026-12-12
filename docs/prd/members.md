@@ -1,6 +1,6 @@
 # Members sign in on Vindor and find each other
 
-Status: in progress since 2026-12-11. Step 1 is built and tested here; turning it on for the
+Status: in progress since 2026-12-11. Steps 1 and 2 are built and tested here; turning it on for the
 public site (two variables and a deploy) waits for the owner · Epic: `T371` · Roadmap:
 `docs/roadmap.md`
 
@@ -50,6 +50,12 @@ The old repo had all of this working on Postgres. This stage brings it over on S
    a record that fails stays in `records` and out of the tables. Account events hide a member;
    identity events change the handle shown. Add `make replay` and its test. From the old repo:
    `views/teaming_board.gleam` and the teaming parts of `store.gleam`.
+   *Built 2026-12-11:* `vindor/atproto/board.gleam` and its `net_*` tables, filled by
+   `log.fold` after each change to `records`; `board.members` and `board.posts` leave out
+   accounts that are not active; `make replay`; `GET /api/members`;
+   `server/test/board_test.gleam`. A handle seen at sign-in is kept apart from the log
+   (`signin_handles`) and survives a replay. When the tables or a check change, raise
+   `board.version` and the next start replays the log by itself.
 3. **"I'm going for this", and partners who are real.** A looking-for post is written to the
    member's repository from a notice. Partner matching and the partner search read the members
    table; the 12 made-up partners stay only as the sample for a fresh local copy. From the old

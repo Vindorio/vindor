@@ -2,8 +2,10 @@
 ////
 //// `atproto_events` keeps every Jetstream event we received, as it came,
 //// and is never trimmed. `records` is the document store: one row per
-//// record, keyed by its at:// URI, the record kept as JSON. It is derived:
-//// `replay` throws it away and folds the whole log again.
+//// record, keyed by its at:// URI, the record kept as JSON. The teaming
+//// board (`vindor/atproto/board`) holds the valid ones in tables of their
+//// own. Both are derived: `replay` throws them away and folds the whole
+//// log again.
 ////
 //// Records are untrusted input ("there is no lexicon police"). They are
 //// stored as they came and checked when read (`vindor/atproto/teaming`).
@@ -14,6 +16,7 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
 import sqlight.{type Connection}
+import vindor/atproto/board
 import vindor/atproto/jetstream.{type Event}
 
 pub const schema = "
@@ -76,9 +79,24 @@ pub fn append(
   }
 }
 
-/// Apply one event to `records`. Idempotent, and never moves a record back
-/// to an older version.
+/// Apply one event to `records` and to the teaming board. Idempotent, and
+/// never moves anything back to an older version: `records` keeps the
+/// newest version of each record, and the board is brought in line with
+/// whatever `records` holds afterwards.
 pub fn fold(conn: Connection, event: Event) -> Result(Nil, sqlight.Error) {
+  use _ <- result.try(fold_record(conn, event))
+  case event {
+    jetstream.Commit(did:, collection:, rkey:, ..) ->
+      board.project(conn, did:, collection:, rkey:)
+    jetstream.Account(did:, time_us:, active:, ..) ->
+      board.set_active(conn, did:, active:, time_us:)
+    jetstream.Identity(did:, time_us:, handle: Some(handle)) ->
+      board.set_handle(conn, did:, handle:, time_us:)
+    jetstream.Identity(handle: None, ..) -> Ok(Nil)
+  }
+}
+
+fn fold_record(conn: Connection, event: Event) -> Result(Nil, sqlight.Error) {
   case event {
     jetstream.Commit(
       did:,
@@ -127,28 +145,43 @@ pub fn fold(conn: Connection, event: Event) -> Result(Nil, sqlight.Error) {
       )
       |> result.replace(Nil)
     // A create or update without a record body, and account or identity
-    // events: kept in the log, nothing to fold yet.
+    // events: nothing to put in `records`.
     _ -> Ok(Nil)
   }
 }
 
-/// Throw `records` away and fold the whole log again, oldest first.
-/// Returns how many events were folded.
+/// Throw `records` and the teaming board away and fold the whole log
+/// again, oldest first, in one transaction: a reader sees the old tables
+/// or the new ones, never half. Returns how many events were folded.
 pub fn replay(conn: Connection) -> Result(Int, sqlight.Error) {
-  use _ <- result.try(sqlight.exec("delete from records", conn))
-  use raws <- result.try(sqlight.query(
-    "select raw from atproto_events order by seq",
-    on: conn,
-    with: [],
-    expecting: decode.at([0], decode.string),
-  ))
-  list.try_fold(raws, 0, fn(count, raw) {
-    case jetstream.parse(raw) {
-      Ok(event) -> fold(conn, event) |> result.replace(count + 1)
-      // Only parsed events are appended, so this can't happen; skip it.
-      Error(_) -> Ok(count)
+  use _ <- result.try(sqlight.exec("begin immediate", conn))
+  let folded = {
+    use _ <- result.try(sqlight.exec("delete from records", conn))
+    use _ <- result.try(board.clear(conn))
+    use raws <- result.try(sqlight.query(
+      "select raw from atproto_events order by seq",
+      on: conn,
+      with: [],
+      expecting: decode.at([0], decode.string),
+    ))
+    use count <- result.try(
+      list.try_fold(raws, 0, fn(count, raw) {
+        case jetstream.parse(raw) {
+          Ok(event) -> fold(conn, event) |> result.replace(count + 1)
+          // Only parsed events are appended, so this can't happen; skip it.
+          Error(_) -> Ok(count)
+        }
+      }),
+    )
+    board.restore_handles(conn) |> result.replace(count)
+  }
+  case folded {
+    Ok(count) -> sqlight.exec("commit", conn) |> result.replace(count)
+    Error(e) -> {
+      let _ = sqlight.exec("rollback", conn)
+      Error(e)
     }
-  })
+  }
 }
 
 /// Where to resume Jetstream: the newest `time_us` in the log.
