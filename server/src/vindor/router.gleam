@@ -54,6 +54,7 @@ import vindor/atproto/going
 import vindor/clock
 import vindor/db
 import vindor/finder/http as finder_http
+import vindor/finder/sources
 import vindor/health
 import vindor/jev
 import vindor/mailer
@@ -149,6 +150,7 @@ pub fn handle(req: Request, ctx: Context) -> Response {
   use req <- wisp.handle_head(req)
   use <- wisp.serve_static(req, under: "/assets", from: ctx.assets)
   use <- wisp.serve_static(req, under: "/", from: ctx.static)
+  use <- arrivals(req, ctx)
   case wisp.path_segments(req) {
     ["unsubscribe", token] -> unsubscribe_link(req, token, ctx)
     ["oauth", ..rest] ->
@@ -187,6 +189,43 @@ pub fn handle(req: Request, ctx: Context) -> Response {
     ["api", "stats", ..rest] -> stats_api.handle(req, rest)
     ["api", ..rest] -> api(req, rest, ctx)
     _ -> index(ctx)
+  }
+}
+
+/// Links we post carry `?from=reddit` and the like. Count the arrival on a
+/// page, and remember the first source a visitor came from until they sign
+/// in (`vindor/finder/sources`). Counting is best effort: a failed count
+/// never fails the page.
+fn arrivals(req: Request, ctx: Context, next: fn() -> Response) -> Response {
+  let response = next()
+  let page = case wisp.path_segments(req) {
+    [] | ["find"] | ["notices", _] | ["trades", _] -> True
+    _ -> False
+  }
+  let tagged =
+    list.key_find(wisp.get_query(req), "from") |> result.try(sources.clean)
+  case tagged, req.method, page && response.status == 200 {
+    Ok(source), http.Get, True -> {
+      let _ = {
+        use conn <- sqlight.with_connection(ctx.db_path)
+        sources.record_landing(conn, source, clock.today())
+      }
+      case wisp.get_cookie(req, sources.cookie, wisp.PlainText) {
+        Ok(_) -> response
+        Error(_) ->
+          // A reply that sets a cookie is one visitor's, not a cache's.
+          response
+          |> wisp.set_header("cache-control", "private, max-age=0")
+          |> wisp.set_cookie(
+            req,
+            sources.cookie,
+            source,
+            wisp.PlainText,
+            sources.cookie_age,
+          )
+      }
+    }
+    _, _, _ -> response
   }
 }
 

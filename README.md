@@ -607,6 +607,24 @@ engines what to read: only open notices reserved for small business, and industr
 least five of them. A closed notice keeps its page and says `noindex`. Links in these files
 start with `VINDOR_PUBLIC_URL`; without it they start with the address the request came to.
 
+**Passing a notice on.** Each notice page has a "Post on Bluesky" link with a draft already
+written (300 characters at most, from what the notice says), and the page's link to copy. To
+get drafts for the best notices in one trade, without opening pages:
+
+```sh
+make picks TRADE=janitorial            # also STATE=TX COUNT=3 CERT=small
+make numbers TRADES="janitorial,hvac"  # open / reserved for small business / no track record asked
+make sources                           # which posted links brought visitors and members
+```
+
+`make picks` prints a Bluesky post and a Reddit reply for each notice and posts nothing. It
+only picks notices that are open for offers, reserved for small business, name the trade in
+their title and have 14 to 120 days left. The links it writes end in `?from=bluesky` or
+`?from=reddit`. When someone arrives on a link like that, the site adds one to that day's
+count for the source and sets a cookie (`vindor_from`, 30 days) holding only the source word.
+If they sign in, the word is saved once with their account. Nothing else about a visitor is
+kept: no address, no browser, no page.
+
 **On your own computer** there is one profile, yours, and signing in only adds the Publish
 button. **On the public copy** (`VINDOR_READONLY=1`) sign-in is on once `VINDOR_OAUTH_URL` is
 set. A visitor sees the sample business and can change nothing. A signed-in member sees the

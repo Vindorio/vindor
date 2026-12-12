@@ -19,6 +19,7 @@ import vindor/finder.{type Params, type Results, type Trade}
 import vindor/finder/awards.{type Award}
 import vindor/finder/breakin.{type Found}
 import vindor/finder/notice.{type Notice}
+import vindor/finder/picks
 import vindor/finder/setaside
 import vindor/finder/text.{capitalise, clip, long_date, soften}
 import wisp
@@ -94,6 +95,7 @@ pub fn notice(page: NoticePage) -> String {
       facts(page),
       verdict(page),
       going(page.posts),
+      share(page),
       won(page.awards),
       checklist(c.set_aside),
       description(c.description, c.link),
@@ -201,6 +203,29 @@ fn going(posts: List(board.Post)) -> String {
   }
   <> "<p><a href=\"/\">Open Vindor</a> to sign in and say you are going for "
   <> "it too.</p>\n"
+}
+
+/// Pass it on: a ready post for Bluesky, and the link to copy. The post's
+/// link says where it was posted, so `make sources` can tell which posts
+/// bring people. Plain links, no script.
+fn share(page: NoticePage) -> String {
+  let id = page.notice.contract.id
+  let draft =
+    picks.bluesky(
+      page.notice,
+      page.found,
+      picks.link(page.site, id, Some("bluesky")),
+    )
+  string.concat([
+    "<div class=\"share\"><span class=\"muted\">Know someone who should bid ",
+    "on this?</span> <a class=\"button quiet\" target=\"_blank\" ",
+    "rel=\"noopener\" href=\"https://bsky.app/intent/compose?text=",
+    esc(uri.percent_encode(draft)),
+    "\">Post on Bluesky</a> <label class=\"muted\">or copy the link ",
+    "<input type=\"text\" readonly value=\"",
+    esc(picks.link(page.site, id, None)),
+    "\"></label></div>\n",
+  ])
 }
 
 fn post(p: board.Post) -> String {

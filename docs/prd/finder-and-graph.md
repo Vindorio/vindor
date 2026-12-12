@@ -1,6 +1,6 @@
 # The finder and the contract graph run on Vindor
 
-Status: C1 started 2026-12-11, steps 1 to 3 of 5 built · Epics: `T372` (C1, the finder), then `T373`
+Status: C1 started 2026-12-11, steps 1 to 4 of 5 built · Epics: `T372` (C1, the finder), then `T373`
 (C2, the graph and retiring the old repo), after `T371` · Roadmap: `docs/roadmap.md`
 
 This is stage C of the move from vindor-atproto, the last one. Two to three weeks.
@@ -80,7 +80,14 @@ answers the old site does, and a search engine can crawl them.
      and the date, and drops the street address SAM.gov prints after the name.
    - `/robots.txt` and the sitemaps list 1,403 notices and 70 industries on the 2026-12-04
      file. Pages answer in about 15 ms on this computer.
-4. Share drafts, and counts of where visitors and sign-ups came from.
+4. Share drafts, and counts of where visitors and sign-ups came from. **Built 2026-12-11.**
+   - `vindor/finder/picks`: the Bluesky post and Reddit reply for a notice, `make picks` and
+     `make numbers`. The old drafts said "what similar work sold for"; these say "who has won
+     work like it".
+   - The notice page's share row is two plain links. The old page copied the link with a
+     script; these pages have none, so the link sits in a box to copy.
+   - `vindor/finder/sources`: `landings` and `signups` tables, the `vindor_from` cookie and
+     `make sources`. A reply that sets the cookie is marked private so no cache keeps it.
 5. The `breakin.findNotices`, `teaming.searchPartners` and `teaming.getNotice` queries, callable
    from another origin.
 

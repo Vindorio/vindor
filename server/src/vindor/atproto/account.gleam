@@ -32,7 +32,9 @@ import vindor/atproto/repo
 import vindor/atproto/sessions
 import vindor/atproto/teaming
 import vindor/atproto/vault.{type Vault}
+import vindor/clock
 import vindor/db
+import vindor/finder/sources
 import wisp.{type Request, type Response}
 
 /// What sign-in needs: who we are to the authorization server, and the key
@@ -171,9 +173,17 @@ fn callback(req: Request, conn: Connection, auth: Auth) -> Response {
           handle: session.handle,
           time_us: note.now_us(),
         )
+      // Best effort: which post brought this member. Only the first
+      // sign-in counts (see `vindor/finder/sources`).
+      let source =
+        wisp.get_cookie(req, sources.cookie, wisp.PlainText)
+        |> result.try(sources.clean)
+        |> result.unwrap(sources.direct)
+      let _ = sources.record_signup(conn, session.did, source, clock.now())
       note.info("auth", "signed in", [
         #("did", session.did),
         #("handle", session.handle),
+        #("source", source),
       ])
       wisp.redirect(return_to)
       |> wisp.set_cookie(req, cookie, session.id, wisp.Signed, cookie_age)

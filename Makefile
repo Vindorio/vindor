@@ -26,7 +26,7 @@ DB = server/vindor.db
 # Where a checkout of ui_system is, for `make ui-css` and `make vendor-ui`.
 UI_SYSTEM ?= $(HOME)/github/_gleam/ui_system
 
-.PHONY: run model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest replay backfill import-log
+.PHONY: run model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest replay backfill import-log picks numbers sources
 
 run: $(MODEL) $(BUNDLE)
 	cd server && $(GLEAM) run
@@ -99,6 +99,20 @@ backfill:
 # Append a file of older events (one JSON object a line) to the event log.
 import-log:
 	cd server && VINDOR_IMPORT_FILE="$(abspath $(FILE))" $(GLEAM) run -m vindor/atproto/old_log
+
+# Drafts of a Bluesky post and a Reddit reply for the best notices in one
+# trade to post about: make picks TRADE=janitorial [STATE=TX] [COUNT=3] [CERT=small]
+# Prints text; posts nothing.
+picks: $(MODEL)
+	cd server && VINDOR_PICKS_TRADE="$(TRADE)" VINDOR_PICKS_STATE="$(STATE)" VINDOR_PICKS_COUNT="$(COUNT)" VINDOR_PICKS_CERT="$(CERT)" $(GLEAM) run -m vindor/finder/picks
+
+# Today's counts per trade, for a numbers post: make numbers TRADES="janitorial,landscaping"
+numbers: $(MODEL)
+	cd server && VINDOR_PICKS_NUMBERS="$(TRADES)" $(GLEAM) run -m vindor/finder/picks
+
+# Which posted links brought visitors and members (the ?from= tag on a link).
+sources:
+	cd server && $(GLEAM) run -m vindor/finder/sources
 
 # Load data/notices.jsonl into the database: new, changed and closed notices,
 # and the award notices in data/awards.jsonl.

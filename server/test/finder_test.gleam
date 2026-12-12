@@ -20,9 +20,11 @@ import vindor/finder/breakin.{
 }
 import vindor/finder/naics
 import vindor/finder/notice.{type Notice, Notice}
+import vindor/finder/picks
 import vindor/finder/seo
 import vindor/finder/setaside
 import vindor/finder/signals
+import vindor/finder/sources
 import vindor/finder/store
 import vindor/ingest
 import vindor/model2vec.{type Model}
@@ -1019,4 +1021,275 @@ pub fn an_award_winner_is_named_without_their_street_address_test() {
   assert named("1ST CHOICE LLC") == "1ST CHOICE LLC"
   assert named("SMALL CO USA") == "SMALL CO"
   assert named("123 CLEANING INC Tulsa OK") == "123 CLEANING INC Tulsa OK"
+}
+
+// --- post drafts ----------------------------------------------------------------
+
+pub fn a_notice_worth_posting_is_open_reserved_and_leaves_time_test() {
+  let assert Some(good) = breakin.score(query(["sdvosb"]), candidate(notice()))
+  assert picks.worth_posting(good)
+  // The searcher would need a partner: not one to send a newcomer after.
+  let assert Some(partner) = breakin.score(query(["wosb"]), candidate(notice()))
+  assert partner.needs_partner != []
+  assert !picks.worth_posting(partner)
+  let scored = fn(change) {
+    let assert Some(f) =
+      breakin.score(query(["sdvosb"]), candidate(with(notice(), change)))
+    f
+  }
+  // SAM.gov registration takes weeks; a year out is an announcement.
+  assert !picks.worth_posting(
+    scored(fn(c) { Contract(..c, deadline: "2026-11-20") }),
+  )
+  assert !picks.worth_posting(
+    scored(fn(c) { Contract(..c, deadline: "2027-11-20") }),
+  )
+  assert !picks.worth_posting(scored(fn(c) { Contract(..c, set_aside: "") }))
+  assert !picks.worth_posting(
+    scored(fn(c) { Contract(..c, kind: "Sources Sought") }),
+  )
+  assert picks.on_topic(good, ["janitorial"])
+  assert !picks.on_topic(good, ["janitorial", "hospital"])
+  assert !picks.on_topic(good, [])
+}
+
+pub fn a_bluesky_draft_fits_and_says_nothing_about_money_test() {
+  let assert Some(found) = breakin.score(query(["sdvosb"]), candidate(notice()))
+  let link = picks.link("https://vindor.io", "n1", Some("bluesky"))
+  assert link == "https://vindor.io/notices/n1?from=bluesky"
+  assert picks.link("https://vindor.io", "a b", None)
+    == "https://vindor.io/notices/a%20b"
+  let post = picks.bluesky(notice(), Some(found), link)
+  assert post
+    == "Open now: Janitorial Services, Pikes Peak National Cemetery (Colorado Springs, CO). SDVOSB set-aside. The notice summary doesn't mention past performance. 16 days left to bid.\n\nThe reasons, and who has won work like it:\n"
+    <> link
+  assert string.length(post) <= picks.max_post
+
+  // A long title gives way to the facts; the post still fits.
+  let long =
+    with(notice(), fn(c) {
+      Contract(
+        ..c,
+        title: "S201--CUSTODIAL AND JANITORIAL SERVICES INCLUDING FLOOR CARE, WINDOW WASHING, CARPET CLEANING AND TRASH REMOVAL FOR THE ADMINISTRATION BUILDING AND ALL OUTBUILDINGS AT THE NATIONAL CEMETERY FOR A BASE YEAR AND FOUR OPTION YEARS",
+      )
+    })
+  let assert Some(found_long) =
+    breakin.score(query(["sdvosb"]), candidate(long))
+  let post = picks.bluesky(long, Some(found_long), link)
+  assert string.length(post) <= picks.max_post
+  assert string.starts_with(post, "Open now: Custodial and Janitorial")
+  assert string.contains(post, "SDVOSB set-aside.")
+  assert string.contains(post, "16 days left to bid.")
+
+  // A closed notice still has a post: what it is and the link.
+  let closed = picks.bluesky(notice(), None, "https://vindor.io/notices/n1")
+  assert closed
+    == "Janitorial Services, Pikes Peak National Cemetery (Colorado Springs, CO). SDVOSB set-aside.\n\nhttps://vindor.io/notices/n1"
+
+  let reply =
+    picks.reddit(
+      notice(),
+      found,
+      picks.link("https://vindor.io", "n1", Some("reddit")),
+    )
+  assert string.contains(
+    reply,
+    "**Janitorial Services, Pikes Peak National Cemetery** (Colorado Springs, CO), Department of Veterans Affairs.",
+  )
+  assert string.contains(reply, "- Reserved for businesses like yours")
+  assert string.contains(reply, "- Closes Dec 1, 2026 (16 days left)")
+  assert !string.contains(reply, "- Title matches")
+  assert string.contains(
+    reply,
+    "The notice on SAM.gov: https://sam.gov/opp/n1/view",
+  )
+  assert string.contains(reply, "https://vindor.io/notices/n1?from=reddit")
+  list.each([post, closed, reply], fn(text) {
+    let lower = string.lowercase(text)
+    assert !string.contains(lower, "$")
+    assert !string.contains(lower, "price")
+    assert !string.contains(lower, "sold for")
+    assert !string.contains(lower, "awarded for")
+  })
+}
+
+pub fn drafts_come_only_from_notices_worth_posting_test() {
+  let #(_, conn, model) = database("picks")
+  // The sample closes in 2099: open-ended, so nothing to post about.
+  let none = finder.find(conn, model, search("janitorial", []), today)
+  assert picks.drafts(
+      none,
+      trade: "janitorial",
+      state: None,
+      count: 3,
+      site: "https://vindor.io",
+    )
+    == "No small-business set-aside naming \"janitorial\" in its title is open with 14+ days left."
+  db.put_contract(
+    conn,
+    Contract(
+      ..work(
+        "jan-soon",
+        "Janitorial Services, Federal Courthouse",
+        "561720",
+        "The contractor shall clean offices, restrooms and floors five days a week. Offers are due by the date in this notice and shall follow the instructions in the attached solicitation documents exactly as written.",
+      ),
+      deadline: "2026-12-20",
+    ),
+    "h",
+    "2026-11-10",
+  )
+  let assert 8 = store.sync(conn, None)
+  let params =
+    finder.Params(
+      q: "janitorial",
+      naics: [],
+      state: None,
+      certifications: ["small"],
+      limit: 200,
+    )
+  let results = finder.find(conn, model, params, today)
+  let text =
+    picks.drafts(
+      results,
+      trade: "janitorial",
+      state: Some("TX"),
+      count: 3,
+      site: "https://vindor.io",
+    )
+  assert string.contains(text, "Janitorial Services, Federal Courthouse")
+  assert string.contains(text, "--- Bluesky (")
+  assert string.contains(text, " of 300 characters) ---")
+  assert string.contains(
+    text,
+    "https://vindor.io/notices/jan-soon?from=bluesky",
+  )
+  assert string.contains(text, "--- Reddit reply ---")
+  assert string.contains(text, "https://vindor.io/notices/jan-soon?from=reddit")
+  assert !string.contains(text, "jan-1")
+  assert string.starts_with(
+    picks.drafts(
+      results,
+      trade: "janitorial",
+      state: Some("CO"),
+      count: 3,
+      site: "https://vindor.io",
+    ),
+    "No small-business set-aside naming \"janitorial\"",
+  )
+  // The counts for a numbers post: open / reserved / no track record asked.
+  // Two of the three summaries are too short to say what they leave out.
+  assert picks.count_line("janitorial", results)
+    == "janitorial: 3 / 3 / 1   (counted: Janitorial Services)"
+}
+
+// --- where visitors and members came from ---------------------------------------
+
+pub fn a_source_tag_is_a_short_plain_word_test() {
+  assert sources.clean(" Reddit ") == Ok("reddit")
+  assert sources.clean("blue-sky2") == Ok("blue-sky2")
+  assert sources.clean("") == Error(Nil)
+  assert sources.clean("<script>") == Error(Nil)
+  assert sources.clean("has space") == Error(Nil)
+  assert sources.clean("aaaaaaaaaaaaaaaaaaaaaaaaa") == Error(Nil)
+}
+
+pub fn arrivals_and_first_sign_ins_are_counted_by_source_test() {
+  let #(_, conn, _) = database("sources")
+  assert sources.report(conn) == []
+  assert string.contains(sources.table([]), "(nothing recorded yet)")
+  let assert Ok(Nil) = sources.record_landing(conn, "reddit", "2026-11-14")
+  let assert Ok(Nil) = sources.record_landing(conn, "reddit", "2026-11-14")
+  let assert Ok(Nil) = sources.record_landing(conn, "reddit", "2026-11-15")
+  let assert Ok(Nil) = sources.record_landing(conn, "bluesky", "2026-11-15")
+  let assert Ok(Nil) =
+    sources.record_signup(conn, "did:plc:a", "bluesky", "2026-11-15T10:00:00Z")
+  // Only a member's first sign-in counts.
+  let assert Ok(Nil) =
+    sources.record_signup(conn, "did:plc:a", "reddit", "2026-11-16T10:00:00Z")
+  let assert Ok(Nil) =
+    sources.record_signup(
+      conn,
+      "did:plc:b",
+      sources.direct,
+      "2026-11-16T10:00:00Z",
+    )
+  assert sources.report(conn)
+    == [
+      sources.Row(source: "bluesky", landings: 1, members: 1, posts: 0),
+      sources.Row(source: "direct", landings: 0, members: 1, posts: 0),
+      sources.Row(source: "reddit", landings: 3, members: 0, posts: 0),
+    ]
+  assert sources.table(sources.report(conn))
+    == "source          arrivals  members   posts\nbluesky         1         1         0\ndirect          0         1         0\nreddit          3         0         0"
+}
+
+pub fn a_tagged_link_is_counted_and_remembered_test() {
+  let #(path, conn, model) = database("arrivals")
+  let _ = sqlight.close(conn)
+  let ctx = context(path, model)
+  let hit = fn(target, headers) {
+    let req =
+      list.fold(
+        headers,
+        simulate.request(http.Get, target),
+        fn(req, h: #(String, String)) { simulate.header(req, h.0, h.1) },
+      )
+    router.handle(req, ctx)
+  }
+  let cookie = fn(res: wisp.Response) {
+    list.filter(res.headers, fn(h) { h.0 == "set-cookie" })
+    |> list.map(fn(h) { h.1 })
+    |> string.join("; ")
+  }
+  // The first tagged arrival sets the cookie, and the reply is not one a
+  // shared cache may keep.
+  let first = hit("/notices/jan-1?from=reddit", [])
+  assert first.status == 200
+  // wisp writes a plain cookie's value in base64: this one is "reddit".
+  assert string.contains(cookie(first), "vindor_from=cmVkZGl0;")
+  assert list.key_find(first.headers, "cache-control")
+    == Ok("private, max-age=0")
+  // A visitor who already has a source keeps it, and is still counted.
+  let again = hit("/find?from=bluesky", [#("cookie", "vindor_from=cmVkZGl0")])
+  assert again.status == 200
+  assert cookie(again) == ""
+  // Not counted: a tag that isn't one, a page that isn't there, data for
+  // programs, and a link with no tag.
+  assert cookie(hit("/notices/jan-1?from=%3Cscript%3E", [])) == ""
+  assert cookie(hit("/notices/nothing?from=reddit", [])) == ""
+  assert cookie(
+      hit("/xrpc/io.vindor.breakin.findNotices?q=janitorial&from=reddit", []),
+    )
+    == ""
+  let plain = hit("/notices/jan-1", [])
+  assert cookie(plain) == ""
+  assert list.key_find(plain.headers, "cache-control")
+    == Ok("public, max-age=300")
+
+  let assert Ok(conn) = db.open(path)
+  assert sources.report(conn)
+    == [
+      sources.Row(source: "bluesky", landings: 1, members: 0, posts: 0),
+      sources.Row(source: "reddit", landings: 1, members: 0, posts: 0),
+    ]
+}
+
+pub fn a_notice_page_offers_a_post_and_a_link_to_pass_on_test() {
+  let #(path, conn, model) = database("share")
+  let _ = sqlight.close(conn)
+  let #(status, page) = get(context(path, model), "/notices/jan-1")
+  assert status == 200
+  assert string.contains(page, "Know someone who should bid on this?")
+  assert string.contains(
+    page,
+    "href=\"https://bsky.app/intent/compose?text=Open%20now%3A%20Janitorial%20Services",
+  )
+  // The post's link says where it was posted; the link to copy does not.
+  assert string.contains(
+    page,
+    "%2Fnotices%2Fjan-1%3Ffrom%3Dbluesky\">Post on Bluesky</a>",
+  )
+  assert string.contains(page, "/notices/jan-1\"></label>")
+  assert !string.contains(page, "<script")
 }

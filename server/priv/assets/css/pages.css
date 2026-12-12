@@ -31,4 +31,8 @@
 .page form.find button, .page a.button { min-height: var(--ui-control-md); padding: 0 var(--ui-space-md); border: 0; border-radius: var(--ui-radius-sm); background: var(--ui-accent); color: var(--ui-accent-ink); font: inherit; font-weight: var(--ui-weight-medium); cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; }
 .page form.find fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--ui-space-xs) var(--ui-space-md); }
 .page form.find legend { font-size: var(--ui-text-sm); color: var(--ui-muted); padding: 0; margin-bottom: var(--ui-space-xs); }
+.page .share { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-sm); margin: var(--ui-space-md) 0; font-size: var(--ui-text-sm); }
+.page .share label { display: inline-flex; align-items: center; gap: var(--ui-space-xs); flex: 1 1 16rem; }
+.page .share input { flex: 1 1 10rem; min-height: var(--ui-control-md); padding: 0 var(--ui-space-sm); border: 1px solid var(--ui-border); border-radius: var(--ui-radius-sm); background: var(--ui-surface); color: var(--ui-ink); font: inherit; }
+.page a.button.quiet { background: transparent; color: var(--ui-ink); border: 1px solid var(--ui-border-strong); }
 .page .page-foot { margin-top: calc(var(--ui-space-xl) * 2); font-size: var(--ui-text-sm); color: var(--ui-muted); }

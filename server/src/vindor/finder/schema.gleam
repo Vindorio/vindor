@@ -34,4 +34,13 @@ create index if not exists award_notices_solicitation
   on award_notices (solicitation);
 create table if not exists naics_titles (
   code text primary key, title text not null) without rowid;
+-- Which posts bring members (`vindor/finder/sources`): a count per day and
+-- source tag, and the source each member first signed in from. Nothing
+-- about a visitor is kept.
+create table if not exists landings (
+  day text not null, source text not null, hits integer not null,
+  primary key (day, source)) without rowid;
+create table if not exists signups (
+  did text primary key, source text not null, signed_up_at text not null
+) without rowid;
 "
