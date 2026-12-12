@@ -1,6 +1,6 @@
 # The finder and the contract graph run on Vindor
 
-Status: C1 built 2026-12-11 (all 5 steps, on local `main`, not deployed); C2 started, step 1 of 5 done · Epics: `T372` (C1, the finder), then `T373`
+Status: C1 built 2026-12-11 (all 5 steps, on local `main`, not deployed); C2 started, steps 1 and 2 of 5 done · Epics: `T372` (C1, the finder), then `T373`
 (C2, the graph and retiring the old repo), after `T371` · Roadmap: `docs/roadmap.md`
 
 This is stage C of the move from vindor-atproto, the last one. Two to three weeks.
@@ -110,6 +110,13 @@ answer, the vectors are published, and find.vindor.io points at this app.
 1. **Decide the storage.** Nothing else in C2 starts first. **Done 2026-12-11**: see "Decided"
    below.
 2. Awards, subawards and mentor agreements: the fetch scripts and an ingest into SQLite.
+   **Built 2026-12-11**: the three fetch scripts and `filter-awards.py` (which no longer
+   writes a dollar column), `scripts/build-graph.py` behind `make graph`, the tables in
+   `server/priv/graph/`, `vindor/graph` to read the file, the graph's counts in `/api/status`,
+   and `scripts/pull-graph.sh` for a host to fetch a finished file. Built from the files on
+   the owner's computer: 653 MB in 143 s (858,609 awards, 998,193 subawards under 83,513
+   prime awards, 112,355 companies, 3,005 offices, 987,901 descriptions, 1,944 mentor
+   agreements). Nothing reads it yet; that is step 3.
 3. Company and graph searches (the `gov.*` queries) and the company page.
 4. Evidence vectors and the published `/vectors`, with the how-to for rebuilding them.
 5. Retire the old site: find.vindor.io answers from this app, with the old addresses
@@ -143,13 +150,17 @@ timing it. C2 step 1.
    notices database stays 25 MB and the graph can be replaced whole.
 2. **Built on the owner's computer, shipped finished.** A month of raw award transactions is
    1.8 GB before it is cut down, and the host has 1 GB of memory. The host opens the file
-   read-only. How the file reaches the host (a public download the host fetches, most likely)
-   is settled in step 2; it is public data either way.
+   read-only. The host fetches it: `make graph-pack` writes `graph.db.gz` and its sha256,
+   and a server started with `VINDOR_GRAPH_URL` and `VINDOR_GRAPH_SHA256` downloads it,
+   checks it and swaps it in (`scripts/pull-graph.sh`). Where the packed file is published is
+   chosen when it ships (step 5); it is public data either way.
 3. **Every row, trimmed columns, no money.** No dollar column is loaded, stored or shown:
    awards, subawards and reasons count and date things. Each company's name is stored once
    (`companies`), each office once (`offices`), each distinct description once (`texts`).
-   Indexes skip empty values. Estimate: about 0.75 GB before vectors; step 2 records the real
-   figure.
+   Indexes skip empty values. Estimate: about 0.75 GB before vectors. **Real figure (step
+   2): 653 MB.** The first build was 1,059 MB, because every index repeated USAspending's
+   45-character award keys; awards and prime awards with subawards now have short numeric
+   ids, and a prime award's details are stored once (`sub_awards`), not on each subaward.
 4. **Search is "find by words and industry, then rank by meaning", not a scan.** At the
    measured 19 µs a vector, a plain scan is about 80 ms for the 4,273 notice vectors and 18 s
    here. So a search first
@@ -163,7 +174,8 @@ timing it. C2 step 1.
    dimension would be 983 MB. Ranking 5,000 candidates does not need the extra precision;
    step 4 checks that the order of results does not change.
 6. **The host's disk has to grow before the file ships.** `graph.db` with vectors is about
-   1 GB, and replacing it needs the old and the new file side by side for a moment. The volume
+   0.9 GB (653 MB plus 253 MB of vectors), and replacing it needs the old file, the new one
+   and the packed download side by side for a moment. The volume
    is 2 GB; the old repo's notes put the Hobby plan's cap at 5 GB. That is a production change and waits for the owner's yes.
    Memory is fine: SQLite reads pages as it needs them.
 7. **The slice stays the one already downloaded.** The files on disk hold awards from October

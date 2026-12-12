@@ -31,6 +31,7 @@ import vindor/config
 import vindor/db
 import vindor/finder/naics
 import vindor/finder/store as finder_store
+import vindor/graph
 import vindor/health
 import vindor/ingest
 import vindor/jev
@@ -63,6 +64,18 @@ pub fn main() -> Nil {
   must("load the NAICS index", naics.ensure(conn, priv))
   let indexed = finder_store.sync(conn, None)
   io.println("indexed " <> int.to_string(indexed) <> " notice titles")
+  io.println(case graph.status(graph.path()) {
+    option.Some(g) ->
+      "contract graph: "
+      <> int.to_string(g.awards)
+      <> " awards, "
+      <> int.to_string(g.sub_edges)
+      <> " subawards, "
+      <> int.to_string(g.companies)
+      <> " companies, built "
+      <> g.built_at
+    option.None -> "contract graph: not loaded (" <> graph.path() <> ")"
+  })
   let embed_started = timestamp.system_time()
   let embedded = db.embed_missing(conn, model)
   let embed_ms =
@@ -144,6 +157,23 @@ pub fn main() -> Nil {
     False -> Nil
   }
 
+  // A host too small to build the contract graph fetches a finished one.
+  // It does not hold up the start: until the file is in place the graph's
+  // pages and queries say it is not loaded.
+  case config.get("VINDOR_GRAPH_URL") {
+    Ok(_) -> {
+      let scripts = config.get("VINDOR_SCRIPTS") |> result.unwrap("../scripts")
+      process.spawn(fn() {
+        case graph.pull(scripts <> "/pull-graph.sh") {
+          Ok(_) -> Nil
+          Error(why) -> io.println_error("contract graph: not fetched: " <> why)
+        }
+      })
+      Nil
+    }
+    Error(Nil) -> Nil
+  }
+
   let outreach = case config.get("VINDOR_OUTREACH_DATABASE_URL") {
     Ok(url) ->
       case unsubscribe.connect(url) {
@@ -213,6 +243,7 @@ pub fn main() -> Nil {
       outreach:,
       atproto: atproto_auth,
       pds: going.pds,
+      graph: graph.path(),
     )
   let assert Ok(_) =
     wisp_mist.handler(router.handle(_, ctx), secret)

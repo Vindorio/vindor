@@ -55,6 +55,7 @@ import vindor/clock
 import vindor/db
 import vindor/finder/http as finder_http
 import vindor/finder/sources
+import vindor/graph
 import vindor/health
 import vindor/jev
 import vindor/mailer
@@ -85,6 +86,8 @@ pub type Context {
     /// How to write to a member's own server: `going.pds`, or a stand-in
     /// in a test.
     pds: fn(atproto.Auth) -> going.Pds,
+    /// Where the contract graph file is (`vindor/graph`). It need not exist.
+    graph: String,
   )
 }
 
@@ -386,6 +389,7 @@ fn status(conn: sqlight.Connection, ctx: Context) -> Response {
     #("vectors", json.int(db.count(conn, "vectors"))),
     #("cached_answers", json.int(db.count(conn, "jev_cache"))),
     #("readonly", json.bool(ctx.readonly)),
+    #("graph", graph.status_json(graph.status(ctx.graph))),
   ])
   |> ok
 }

@@ -2,6 +2,9 @@ build/
 *.db
 *.db-shm
 *.db-wal
+*.db.part
+*.db.download
+*.db.sha256
 server/priv/static/
 server/priv/model/
 .env

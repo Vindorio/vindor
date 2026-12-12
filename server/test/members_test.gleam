@@ -51,6 +51,7 @@ fn context(name: String, readonly: Bool) -> router.Context {
     outreach: None,
     atproto: Some(account.auth(None, 3000, "a secret only the tests know")),
     pds: fn(_) { fake_pds() },
+    graph: "build/no-graph.db",
   )
 }
 

@@ -97,6 +97,7 @@ fn context(readonly: Bool) -> router.Context {
     outreach: option.None,
     atproto: option.None,
     pds: going.pds,
+    graph: "build/no-graph.db",
   )
 }
 

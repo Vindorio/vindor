@@ -609,6 +609,7 @@ fn context(path: String, model: Model) -> router.Context {
     outreach: None,
     atproto: None,
     pds: going.pds,
+    graph: "build/no-graph.db",
   )
 }
 

@@ -26,7 +26,7 @@ DB = server/vindor.db
 # Where a checkout of ui_system is, for `make ui-css` and `make vendor-ui`.
 UI_SYSTEM ?= $(HOME)/github/_gleam/ui_system
 
-.PHONY: run model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest replay backfill import-log picks numbers sources
+.PHONY: run model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest replay backfill import-log picks numbers sources graph graph-pack
 
 run: $(MODEL) $(BUNDLE)
 	cd server && $(GLEAM) run
@@ -113,6 +113,21 @@ numbers: $(MODEL)
 # Which posted links brought visitors and members (the ?from= tag on a link).
 sources:
 	cd server && $(GLEAM) run -m vindor/finder/sources
+
+# Build server/graph.db, the contract graph: who won what, who subbed to
+# whom, who mentors whom. Reads the award, subaward and mentor files in DATA
+# (scripts/fetch-awards.sh, fetch-subawards.sh, fetch-mentors.sh). A few
+# minutes; a running server reads the new file on its next request.
+DATA ?= data
+graph:
+	python3 -I scripts/build-graph.py --data "$(DATA)" --out server/graph.db
+
+# Pack server/graph.db for a host that fetches it (scripts/pull-graph.sh):
+# data/graph.db.gz, and the sha256 the host is given with its address.
+graph-pack:
+	mkdir -p data
+	gzip -c server/graph.db > data/graph.db.gz
+	@sha256sum data/graph.db.gz
 
 # Load data/notices.jsonl into the database: new, changed and closed notices,
 # and the award notices in data/awards.jsonl.

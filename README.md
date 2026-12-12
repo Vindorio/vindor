@@ -493,6 +493,12 @@ scripts/fetch-model.sh         get blink-8M, checked against its sha256
 scripts/set-key.sh             make key
 scripts/refresh-contracts.py   make data (a sample), and --all for make pull
 scripts/pull-notices.sh        make pull
+scripts/fetch-awards.sh, fetch-subawards.sh, fetch-mentors.sh, filter-awards.py
+                               download what the contract graph is built from
+scripts/build-graph.py         make graph: those files -> server/graph.db
+scripts/pull-graph.sh          a host fetches a finished graph.db
+server/priv/graph/             the graph's tables and indexes
+server/src/vindor/graph.gleam  open graph.db read-only; what it holds
 server/src/vindor/atproto/        AT Protocol: identity, OAuth + DPoP, sessions, PDS writes, the
                                Jetstream reader, the event log, the records folded from it
                                and the teaming board (board.gleam) read out of those
@@ -641,6 +647,36 @@ button. **On the public copy** (`VINDOR_READONLY=1`) sign-in is on once `VINDOR_
 set. A visitor sees the sample business and can change nothing. A signed-in member sees the
 sample until they save a profile of their own; after that their matches are for it, and it is
 the only thing they can write. The sample is never published to anyone's repository.
+
+## The contract graph
+
+Who won what, who subbed to whom, who mentors whom: awards and subawards from USAspending and
+SBA's list of mentor-protégé agreements, in a SQLite file of its own, `server/graph.db`
+(`VINDOR_GRAPH_DB`). Vindor runs without it; `/api/status` says `"graph": null` until it is
+there. The searches and the company page that read it are the next step
+(`docs/prd/finder-and-graph.md`, stage C2).
+
+```
+scripts/fetch-awards.sh 2021-10 2026-10      # a month at a time; resumes where it stopped
+scripts/fetch-subawards.sh 2021-10 2026-10
+scripts/fetch-mentors.sh
+make graph                                   # data/ -> server/graph.db
+```
+
+`make graph DATA=/somewhere/else` reads the files from another folder. With five years of
+files (3.6 GB of CSV) the build takes about two and a half minutes and the file is 653 MB:
+858,609 awards, 998,193 subawards, 112,355 companies, 1,944 mentor agreements. A running
+server reads the new file on its next request.
+
+**No money is in it.** `scripts/filter-awards.py` uses an award's size once, to decide whether
+the row is kept (the download is too big to keep whole), and writes no dollar column. The build
+reads none from the subaward files, and no phone number or street address from SBA's sheet.
+The tables are in `server/priv/graph/schema.sql`.
+
+**A host too small to build it fetches it.** `make graph-pack` writes `data/graph.db.gz` and
+prints its sha256. Put the file at any address the host can reach and set `VINDOR_GRAPH_URL`
+and `VINDOR_GRAPH_SHA256`: the server runs `scripts/pull-graph.sh` when it starts, and the file
+in use is replaced only by a download that matches.
 
 ## Licence
 

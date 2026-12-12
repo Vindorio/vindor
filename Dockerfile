@@ -8,6 +8,8 @@
 #
 # Everything the app writes lives on a volume at /data: the database, stats.db
 # and the SAM.gov files. On an empty volume the server builds them itself.
+# The contract graph (graph.db) is the exception: it is built elsewhere and
+# fetched at start when VINDOR_GRAPH_URL and VINDOR_GRAPH_SHA256 are set.
 #
 #     docker build -t vindor-site .
 #     docker run -p 8080:8080 -e PORT=8080 -v vindor-data:/data vindor-site
@@ -58,6 +60,7 @@ RUN ln -s /data/sam /app/data
 ENV VINDOR_HOST=0.0.0.0 \
     VINDOR_DB=/data/app.db \
     VINDOR_STATS_DB=/data/stats.db \
+    VINDOR_GRAPH_DB=/data/graph.db \
     VINDOR_SCRIPTS=/app/scripts \
     VINDOR_NOTICES=/app/data/notices.jsonl \
     VINDOR_DAILY_REFRESH=1 \
