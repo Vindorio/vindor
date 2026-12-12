@@ -70,6 +70,7 @@ import vindor/matcher
 import vindor/members
 import vindor/model2vec.{type Model}
 import vindor/monitor
+import vindor/portal_moved
 import vindor/pursuit
 import vindor/stats/api as stats_api
 import vindor/unsubscribe
@@ -213,14 +214,25 @@ pub fn handle(req: Request, ctx: Context) -> Response {
 
 /// An address of the old site (find.vindor.io) answers with where the same
 /// thing lives now, so links people saved and search engines hold still work.
+///
+/// The same for addresses of the old Rails portal (`vindor/portal_moved`).
 fn moved(req: Request, next: fn() -> Response) -> Response {
   case req.method, finder_http.moved(req) {
-    http.Get, option.Some(to) ->
-      wisp.response(301)
-      |> wisp.set_header("location", to)
-      |> wisp.string_body("Moved to " <> to)
-    _, _ -> next()
+    http.Get, option.Some(to) -> redirect(to)
+    _, _ ->
+      case portal_moved.answer(req.method, wisp.path_segments(req)) {
+        option.Some(portal_moved.MovedTo(to)) -> redirect(to)
+        option.Some(portal_moved.Gone) ->
+          wisp.response(410) |> wisp.string_body("Gone")
+        option.None -> next()
+      }
   }
+}
+
+fn redirect(to: String) -> Response {
+  wisp.response(301)
+  |> wisp.set_header("location", to)
+  |> wisp.string_body("Moved to " <> to)
 }
 
 /// Links we post carry `?from=reddit` and the like. Count the arrival on a
@@ -306,8 +318,16 @@ fn unsubscribe_link(req: Request, token: String, ctx: Context) -> Response {
   case req.method {
     http.Get | http.Post -> {
       drain(req)
-      let #(status, page) =
-        unsubscribe.page(unsubscribe.unsubscribe(ctx.outreach, token))
+      let local = {
+        use conn <- sqlight.with_connection(ctx.db_path)
+        unsubscribe.unsubscribe_local(conn, token)
+      }
+      let outcome = case local {
+        Ok(True) -> unsubscribe.Unsubscribed
+        // Not copied over yet: the portal's database, while it exists.
+        Ok(False) | Error(_) -> unsubscribe.unsubscribe(ctx.outreach, token)
+      }
+      let #(status, page) = unsubscribe.page(outcome)
       wisp.html_response(page, status)
     }
     _ -> wisp.method_not_allowed([http.Get, http.Post])

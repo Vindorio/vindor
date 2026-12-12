@@ -291,3 +291,90 @@ pub fn refresh_summary_names_each_step_test() {
     ])
     == "pull ok (wrote 6123 notices); ingest failed (skipped)"
 }
+
+// --- the cutover: Vindor's own unsubscribe tokens, old portal addresses -------
+
+pub fn imported_tokens_unsubscribe_without_the_portal_test() {
+  let ctx = context(False)
+  let token = "Zx3_kQ-9aB0cD1eF2gH3iJ4kL5mN6oP7qR8sT9uV0wX"
+  let other = "Ab3_kQ-9aB0cD1eF2gH3iJ4kL5mN6oP7qR8sT9uV0wY"
+  let assert Ok(conn) = db.open(test_db)
+  // The test database lasts between runs: start these two tables empty.
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "delete from unsubscribe_tokens; delete from email_suppressions;",
+      conn,
+    )
+  let assert Ok(#(2, 1)) =
+    unsubscribe.import_rows(
+      conn,
+      tokens: [
+        #(token, " Person@Example.COM ", "cold_outreach"),
+        #(other, "other@example.com", "warm"),
+        #("not a token", "x@example.com", "warm"),
+      ],
+      suppressions: [
+        #("already@example.com", "bounced", "resend", "2026-12-01T00:00:00Z"),
+        #("", "unsubscribed", "", "2026-12-01T00:00:00Z"),
+      ],
+    )
+  // Running it again adds nothing twice.
+  let assert Ok(_) =
+    unsubscribe.import_rows(
+      conn,
+      tokens: [#(token, "person@example.com", "cold_outreach")],
+      suppressions: [
+        #("already@example.com", "bounced", "resend", "2026-12-01T00:00:00Z"),
+      ],
+    )
+  let assert Ok([2]) =
+    sqlight.query(
+      "select count(*) from unsubscribe_tokens",
+      on: conn,
+      with: [],
+      expecting: decode.at([0], decode.int),
+    )
+  assert unsubscribe.suppressed(conn, "ALREADY@example.com")
+  assert !unsubscribe.suppressed(conn, "person@example.com")
+  // No address is stored, only hashes.
+  let assert Ok(stored) =
+    sqlight.query(
+      "select count(*) from unsubscribe_tokens where email_hash like '%@%'",
+      on: conn,
+      with: [],
+      expecting: decode.at([0], decode.int),
+    )
+  assert stored == [0]
+  // The link works with no portal database at all (`outreach: None`).
+  let res =
+    router.handle(simulate.request(http.Get, "/unsubscribe/" <> token), ctx)
+  assert res.status == 200
+  assert string.contains(simulate.read_body(res), "You're unsubscribed.")
+  assert unsubscribe.suppressed(conn, "person@example.com")
+  // One-click POST too, and a second click is still fine.
+  let res =
+    router.handle(simulate.request(http.Post, "/unsubscribe/" <> token), ctx)
+  assert res.status == 200
+  let _ = sqlight.close(conn)
+}
+
+pub fn old_portal_addresses_move_test() {
+  let ctx = context(False)
+  let go = fn(method, path) {
+    let res = router.handle(simulate.request(method, path), ctx)
+    #(res.status, list.key_find(res.headers, "location"))
+  }
+  assert go(http.Get, "/dashboard") == #(301, Ok("/"))
+  assert go(http.Get, "/contracts/123") == #(301, Ok("/find"))
+  assert go(http.Get, "/contracts/123/pursuit") == #(301, Ok("/find"))
+  assert go(http.Get, "/reset-password?token=secret") == #(301, Ok("/"))
+  assert go(http.Get, "/invite/abc") == #(301, Ok("/"))
+  assert go(http.Get, "/organization/members") == #(301, Ok("/"))
+  assert go(http.Post, "/webhooks/stripe") == #(410, Error(Nil))
+  assert go(http.Post, "/webhooks/tango") == #(410, Error(Nil))
+  assert go(http.Post, "/checkout/sessions") == #(410, Error(Nil))
+  // Not moved: the app's own pages and the cold-mail tracking links.
+  assert go(http.Get, "/find").0 == 200
+  // (The front page itself needs the built client, which tests don't have.)
+  assert go(http.Get, "/?src=b12-ABCDEF123456").1 == Error(Nil)
+}

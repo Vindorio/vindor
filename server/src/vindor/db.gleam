@@ -16,6 +16,7 @@ import vindor/atproto/log as atproto_log
 import vindor/atproto/sessions as atproto_sessions
 import vindor/finder/schema as finder_schema
 import vindor/model2vec.{type Model}
+import vindor/unsubscribe
 import vindor/vectors
 
 pub type Contract {
@@ -159,6 +160,8 @@ pub fn migrate(conn: Connection) -> Result(Nil, sqlight.Error) {
   use _ <- result.try(sqlight.exec(atproto_board.schema, conn))
   // The finder's facts about notices, its word indexes and the NAICS tables.
   use _ <- result.try(sqlight.exec(finder_schema.sql, conn))
+  // Unsubscribe tokens copied from the old portal, and the do-not-email list.
+  use _ <- result.try(sqlight.exec(unsubscribe.schema, conn))
   // The board is built from the log. When its tables or checks have
   // changed since this database last saw them, build it again.
   use _ <- result.try(

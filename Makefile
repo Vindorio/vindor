@@ -26,7 +26,7 @@ DB = server/vindor.db
 # Where a checkout of ui_system is, for `make ui-css` and `make vendor-ui`.
 UI_SYSTEM ?= $(HOME)/github/_gleam/ui_system
 
-.PHONY: run model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest replay backfill import-log picks numbers sources graph graph-vectors graph-check graph-pack browser-check
+.PHONY: import-unsubscribes run model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest replay backfill import-log picks numbers sources graph graph-vectors graph-check graph-pack browser-check
 
 run: $(MODEL) $(BUNDLE)
 	cd server && $(GLEAM) run
@@ -103,6 +103,11 @@ replay:
 # or gone to the event log. Public data; nobody signs in.
 backfill:
 	cd server && $(GLEAM) run -m vindor/atproto/backfill
+
+# Copy the old portal's unsubscribe tokens and do-not-email list into
+# vindor.db (hashes of addresses only). Reads VINDOR_OUTREACH_DATABASE_URL.
+import-unsubscribes:
+	cd server && $(GLEAM) run -m vindor/unsubscribe_import
 
 # Append a file of older events (one JSON object a line) to the event log.
 import-log:

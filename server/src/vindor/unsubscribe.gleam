@@ -17,19 +17,33 @@
 //// A user's token used to turn their digest off instead; there is no digest
 //// and no password-reset email any more, so their address is suppressed too.
 ////
-//// The database is the outreach sender's Postgres, `VINDOR_OUTREACH_DATABASE_URL`.
+//// Two places hold tokens, asked in this order:
+////
+//// 1. Vindor's own SQLite tables (`schema` below), filled once from the
+////    portal by `make import-unsubscribes` (`vindor/unsubscribe_import`).
+////    They keep no address: each token maps to the SHA-256 of its lower-cased
+////    address, and the do-not-email list is a list of those hashes. A future
+////    sender checks an address by hashing it. This is what keeps the links
+////    working after the portal's Postgres is deleted (`docs/prd/cutover.md`).
+//// 2. The outreach sender's Postgres, `VINDOR_OUTREACH_DATABASE_URL`, while it
+////    still exists, for tokens the import has not seen.
+////
 //// An unknown token gets a neutral page, and a database that can't be
 //// reached gets a "try again" page: never a 500.
 
 import exception
+import gleam/bit_array
+import gleam/crypto
 import gleam/dynamic/decode
 import gleam/erlang/process
 import gleam/int
 import gleam/io
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/result
 import gleam/string
 import pog
+import sqlight
 
 pub type Outcome {
   /// The token was known; its address is now (or was already) suppressed.
@@ -38,6 +52,155 @@ pub type Outcome {
   Unknown
   /// The database could not be asked.
   Unavailable
+}
+
+/// Vindor's own copy of the tokens and the do-not-email list. No address is
+/// stored, only `email_hash` (see `hash_email`).
+pub const schema = "
+create table if not exists unsubscribe_tokens (
+  token text primary key,
+  email_hash text not null,
+  source text not null
+) strict, without rowid;
+
+create table if not exists email_suppressions (
+  email_hash text primary key,
+  reason text not null,
+  source text not null,
+  suppressed_at text not null
+) strict, without rowid;
+"
+
+/// The SHA-256 of an address, lower-cased and trimmed, as hex. Empty for an
+/// empty address.
+pub fn hash_email(email: String) -> String {
+  case string.lowercase(string.trim(email)) {
+    "" -> ""
+    clean ->
+      crypto.hash(crypto.Sha256, bit_array.from_string(clean))
+      |> bit_array.base16_encode
+      |> string.lowercase
+  }
+}
+
+/// Whether an address is on the do-not-email list.
+pub fn suppressed(conn: sqlight.Connection, email: String) -> Bool {
+  sqlight.query(
+    "select 1 from email_suppressions where email_hash = ?",
+    on: conn,
+    with: [sqlight.text(hash_email(email))],
+    expecting: decode.at([0], decode.int),
+  )
+  |> result.map(fn(rows) { rows != [] })
+  |> result.unwrap(False)
+}
+
+/// Looks the token up in Vindor's own tables and, when it is there, puts its
+/// address on the do-not-email list. `Ok(True)` when the token was known.
+pub fn unsubscribe_local(
+  conn: sqlight.Connection,
+  token: String,
+) -> Result(Bool, sqlight.Error) {
+  use <- bool_guard(!valid_token(token), Ok(False))
+  use rows <- result.map(sqlight.query(
+    "insert into email_suppressions (email_hash, reason, source, suppressed_at)
+     select email_hash, 'unsubscribed', source,
+            strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+       from unsubscribe_tokens where token = ? and email_hash <> ''
+     on conflict (email_hash) do nothing;
+     ",
+    on: conn,
+    with: [sqlight.text(token)],
+    expecting: decode.success(Nil),
+  ))
+  let _ = rows
+  known(conn, token)
+}
+
+fn known(conn: sqlight.Connection, token: String) -> Bool {
+  sqlight.query(
+    "select 1 from unsubscribe_tokens where token = ?",
+    on: conn,
+    with: [sqlight.text(token)],
+    expecting: decode.at([0], decode.int),
+  )
+  |> result.map(fn(rows) { rows != [] })
+  |> result.unwrap(False)
+}
+
+/// Adds tokens (`#(token, email, source)`) and existing suppressions
+/// (`#(email, reason, source, suppressed_at)`) to Vindor's own tables, keeping
+/// only address hashes. Running it again adds nothing twice. Answers how many
+/// tokens and suppressions it was given that had an address.
+pub fn import_rows(
+  conn: sqlight.Connection,
+  tokens tokens: List(#(String, String, String)),
+  suppressions suppressions: List(#(String, String, String, String)),
+) -> Result(#(Int, Int), sqlight.Error) {
+  use _ <- result.try(sqlight.exec("begin", conn))
+  let outcome = {
+    use t <- result.try(
+      list.try_fold(tokens, 0, fn(count, row) {
+        let #(token, email, source) = row
+        case valid_token(token) {
+          False -> Ok(count)
+          True -> {
+            use _ <- result.map(sqlight.query(
+              "insert into unsubscribe_tokens (token, email_hash, source)
+               values (?, ?, ?) on conflict (token) do nothing",
+              on: conn,
+              with: [
+                sqlight.text(token),
+                sqlight.text(hash_email(email)),
+                sqlight.text(source),
+              ],
+              expecting: decode.success(Nil),
+            ))
+            count + 1
+          }
+        }
+      }),
+    )
+    use s <- result.map(
+      list.try_fold(suppressions, 0, fn(count, row) {
+        let #(email, reason, source, at) = row
+        case hash_email(email) {
+          "" -> Ok(count)
+          hash -> {
+            use _ <- result.map(sqlight.query(
+              "insert into email_suppressions
+                 (email_hash, reason, source, suppressed_at)
+               values (?, ?, ?, ?) on conflict (email_hash) do nothing",
+              on: conn,
+              with: [
+                sqlight.text(hash),
+                sqlight.text(reason),
+                sqlight.text(source),
+                sqlight.text(at),
+              ],
+              expecting: decode.success(Nil),
+            ))
+            count + 1
+          }
+        }
+      }),
+    )
+    #(t, s)
+  }
+  case outcome {
+    Ok(counts) -> sqlight.exec("commit", conn) |> result.replace(counts)
+    Error(e) -> {
+      let _ = sqlight.exec("rollback", conn)
+      Error(e)
+    }
+  }
+}
+
+fn bool_guard(condition: Bool, value: a, next: fn() -> a) -> a {
+  case condition {
+    True -> value
+    False -> next()
+  }
 }
 
 /// Start a small connection pool for `url`, in a process of its own so a
