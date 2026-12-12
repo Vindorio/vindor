@@ -177,7 +177,7 @@ answer, the vectors are published, and find.vindor.io points at this app.
    **Built 2026-12-11, the half that changes nothing live:** the old addresses answer 301
    with the new ones (`/notice/<id>`, `/trade/<code>`, `/for-you`, `/join`, and the front page
    of a host named `find.…`), and the old repo's README says it is history (committed there,
-   not pushed). **Left, each on the owner's yes:** grow the host's volume, ship the graph file,
+   not pushed). **Left, each on the owner's yes:** ship the graph file (the 2 GB volume is enough, see below),
    point find.vindor.io at `vindor-site`, turn off the four old services, archive the old repo.
 
 ## Decided: how SQLite holds the graph
@@ -233,11 +233,15 @@ timing it. C2 step 1.
 5. **Vectors are one byte a dimension** (256 bytes each, 246 MB), in `graph.db`. Four bytes a
    dimension would be 983 MB. Ranking 5,000 candidates does not need the extra precision.
    **Measured in step 4:** the top 10 is 97% the same as with four bytes.
-6. **The host's disk has to grow before the file ships.** `graph.db` with vectors is
-   897 MB (640 MB plus 256 MB of vectors) and packs to 381 MB. Replacing it needs the old
-   file, the new one and the packed download side by side for a moment: about 2.2 GB. The volume
-   is 2 GB; the old repo's notes put the Hobby plan's cap at 5 GB. That is a production change and waits for the owner's yes.
-   Memory is fine: SQLite reads pages as it needs them.
+6. **The host's disk stays at 2 GB** (the owner, 2026-12-11: a bigger volume costs money).
+   `graph.db` with vectors is 897 MB (640 MB plus 256 MB of vectors) and packs to 381 MB.
+   The fetch (`scripts/pull-graph.sh`) writes nothing but the graph: the download is
+   unpacked and its sha256 taken as it streams by, so no packed copy is kept. With room for
+   two graphs the new one is swapped in at the end; without it (this host) the old one is
+   removed first, and the graph's pages say "not loaded" for the minute the download takes.
+   **Measured with the real file:** 896 MB on disk at the most, for a first fetch and for a
+   replacement. The price of no spare room: a download that fails leaves no graph until a
+   later start fetches one. Memory is fine: SQLite reads pages as it needs them.
 7. **The slice stays the one already downloaded.** The files on disk hold awards from October
    2021 on that the old fetch script kept by size. That rule only chooses which rows are
    downloaded; nothing about the size is kept.

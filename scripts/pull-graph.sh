@@ -9,9 +9,14 @@
 #                         and how the next start knows it has this one already)
 #   VINDOR_GRAPH_DB       where it goes (default graph.db, beside the server)
 #
-# The file in use is replaced in one step at the end, so a download that
-# fails or does not match leaves it as it was. For a moment the disk holds
-# the old file, the new one and the download.
+# Disk: nothing but the graph itself is written. The download is unpacked
+# and its sha256 taken as it streams by, so no packed copy is kept.
+#
+# With room for two graphs, the new one is written beside the one in use and
+# swapped in at the end, so a download that fails or does not match leaves
+# the old one as it was. Without that room (a 2 GB volume and a 0.9 GB graph)
+# the old one is removed first: the graph's pages say "not loaded" for the
+# minute the download takes, and if it fails, until a later start succeeds.
 set -euo pipefail
 
 url=${VINDOR_GRAPH_URL:?set VINDOR_GRAPH_URL}
@@ -24,28 +29,62 @@ if [[ -f "$out" && -f "$out.sha256" && "$(cat "$out.sha256")" == "$want" ]]; the
   exit 0
 fi
 
-download="$out.download"
 part="$out.part"
-trap 'rm -f "$download" "$part"' EXIT
+pipe="$out.pipe"
+sum="$out.sum"
+trap 'rm -f "$part" "$pipe" "$sum"' EXIT
+rm -f "$part" "$pipe" "$sum" "$out.download"
 
-echo "contract graph: downloading"
-curl -sfL --retry 3 "$url" -o "$download"
-got=$(sha256sum "$download" | cut -d' ' -f1)
-if [[ "$got" != "$want" ]]; then
-  echo "contract graph: the download's sha256 is $got, not $want; keeping what is here" >&2
+# Say what is left after a failure: the old graph, or none.
+fail() {
+  if [[ -f "$out" ]]; then
+    echo "contract graph: $1; keeping what is here" >&2
+  else
+    echo "contract graph: $1; there is no graph until a later start fetches one" >&2
+  fi
   exit 1
+}
+
+# Bytes free where the graph goes. (VINDOR_GRAPH_FREE_BYTES stands in for the
+# disk in the tests.)
+free_bytes() {
+  if [[ -n "${VINDOR_GRAPH_FREE_BYTES:-}" ]]; then
+    printf '%s\n' "$VINDOR_GRAPH_FREE_BYTES"
+  else
+    df -Pk "$(dirname -- "$out")" | awk 'NR == 2 { printf "%.0f\n", $4 * 1024 }'
+  fi
+}
+
+# Room for a second graph a fifth larger than this one, or this one goes first.
+if [[ -f "$out" ]]; then
+  have=$(stat -c %s "$out")
+  free=$(free_bytes)
+  if (( free < have + have / 5 )); then
+    echo "contract graph: $free bytes free, not room for a second copy; removing the one here first"
+    rm -f "$out" "$out.sha256"
+  fi
 fi
 
-if [[ "${url%%\?*}" == *.gz ]]; then
-  gunzip -c "$download" > "$part"
-  rm -f "$download"
-else
-  mv "$download" "$part"
+unpack() {
+  if [[ "${url%%\?*}" == *.gz ]]; then gunzip -c; else cat; fi
+}
+
+echo "contract graph: downloading"
+mkfifo "$pipe"
+sha256sum < "$pipe" | cut -d' ' -f1 > "$sum" &
+summing=$!
+if ! curl -sfL --retry 3 "$url" | tee "$pipe" | unpack > "$part"; then
+  wait "$summing" || true
+  fail "the download failed"
+fi
+wait "$summing"
+got=$(cat "$sum")
+if [[ "$got" != "$want" ]]; then
+  fail "the download's sha256 is $got, not $want"
 fi
 
 if [[ "$(head -c 15 "$part")" != "SQLite format 3" ]]; then
-  echo "contract graph: the download is not a SQLite file; keeping what is here" >&2
-  exit 1
+  fail "the download is not a SQLite file"
 fi
 
 mv "$part" "$out"

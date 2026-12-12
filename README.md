@@ -768,7 +768,9 @@ download them and how to make the same ones from the public files and the open m
 **A host too small to build it fetches it.** `make graph-pack` writes `data/graph.db.gz`
 (381 MB) and prints its sha256. Put the file at any address the host can reach and set `VINDOR_GRAPH_URL`
 and `VINDOR_GRAPH_SHA256`: the server runs `scripts/pull-graph.sh` when it starts, and the file
-in use is replaced only by a download that matches.
+in use is replaced only by a download that matches. The fetch needs no more disk than the
+graph itself (0.9 GB): nothing packed is kept, and on a disk without room for two graphs the
+old one is removed before the new one is fetched.
 
 ## Licence
 

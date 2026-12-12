@@ -279,11 +279,27 @@ pub fn the_award_cut_keeps_the_bigger_awards_and_no_dollar_column_test() {
 
 /// The hosted copy fetches a finished graph (`scripts/pull-graph.sh`).
 fn pull(name: String, from: String, sha: String, out: String) {
+  pull_with(name, from, sha, out, "")
+}
+
+/// The same on a disk with no room to spare.
+fn pull_on_a_full_disk(name: String, from: String, sha: String, out: String) {
+  pull_with(name, from, sha, out, "export VINDOR_GRAPH_FREE_BYTES=0\n")
+}
+
+fn pull_with(
+  name: String,
+  from: String,
+  sha: String,
+  out: String,
+  more: String,
+) {
   let script = "build/graph-pull-" <> name <> ".sh"
   let assert Ok(Nil) =
     simplifile.write(
       script,
-      "export VINDOR_GRAPH_URL=\"file://$PWD/"
+      more
+        <> "export VINDOR_GRAPH_URL=\"file://$PWD/"
         <> from
         <> "\"\nexport VINDOR_GRAPH_SHA256="
         <> sha
@@ -343,4 +359,72 @@ pub fn a_host_fetches_a_packed_graph_and_keeps_it_on_a_bad_download_test() {
   assert string.contains(why, "not a SQLite file")
   let assert Some(status) = graph.status(out)
   assert status.awards == 3
+  // Nothing but the graph and its sha is left on the disk.
+  list.each([".part", ".pipe", ".sum", ".download"], fn(suffix) {
+    assert simplifile.is_file(out <> suffix) == Ok(False)
+  })
+}
+
+/// A 2 GB volume cannot hold two 0.9 GB graphs. There the old one goes
+/// first, so a new graph needs no more disk than the old one used.
+pub fn a_host_with_no_room_for_two_graphs_replaces_the_old_one_test() {
+  let built = build("pull-small")
+  let out = "build/graph-pulled-small.db"
+  list.each(["", ".sha256", ".part", ".pipe", ".sum"], fn(suffix) {
+    simplifile.delete(out <> suffix)
+  })
+  let packed = "build/graph-pull-small-src.db.gz"
+  let pack = "build/graph-pack-small.sh"
+  let sha_of = fn(script) {
+    let assert Ok(Nil) = simplifile.write(pack, script)
+    let assert Ok(sha) = run_script(pack)
+    string.trim(sha)
+  }
+  let sha =
+    sha_of(
+      "gzip -c "
+      <> built
+      <> " > "
+      <> packed
+      <> "\nsha256sum "
+      <> packed
+      <> " | cut -d' ' -f1\n",
+    )
+
+  // Nothing here yet: no room is needed beyond the graph itself.
+  let assert Ok(said) = pull_on_a_full_disk("small-first", packed, sha, out)
+  assert string.contains(said, "in place")
+  assert !string.contains(said, "removing")
+
+  // The same graph again is not fetched again, so nothing is removed.
+  let assert Ok(said) = pull_on_a_full_disk("small-again", packed, sha, out)
+  assert string.contains(said, "already have")
+  let assert Some(_) = graph.status(out)
+
+  // A new graph: the old one is removed, then the new one is in place.
+  let repacked = "build/graph-pull-small-src2.db.gz"
+  let sha2 =
+    sha_of(
+      "gzip -9 -c "
+      <> built
+      <> " > "
+      <> repacked
+      <> "\nsha256sum "
+      <> repacked
+      <> " | cut -d' ' -f1\n",
+    )
+  let assert Ok(said) = pull_on_a_full_disk("small-new", repacked, sha2, out)
+  assert string.contains(said, "removing the one here first")
+  assert string.contains(said, "in place")
+  let assert Some(status) = graph.status(out)
+  assert status.awards == 3
+
+  // The cost of no room: a bad download leaves no graph, and says so.
+  let wrong = string.repeat("0", 64)
+  let assert Error(why) = pull_on_a_full_disk("small-wrong", packed, wrong, out)
+  assert string.contains(why, "there is no graph until a later start")
+  assert graph.status(out) == None
+  list.each([".part", ".pipe", ".sum", ".sha256"], fn(suffix) {
+    assert simplifile.is_file(out <> suffix) == Ok(False)
+  })
 }
