@@ -1,6 +1,6 @@
 # The finder and the contract graph run on Vindor
 
-Status: C1 built 2026-12-11 (all 5 steps, on local `main`, not deployed); C2 started, steps 1 to 3 of 5 done · Epics: `T372` (C1, the finder), then `T373`
+Status: C1 built 2026-12-11 (all 5 steps, on local `main`, not deployed); C2: steps 1 to 4 of 5 done, and the code half of step 5 · Epics: `T372` (C1, the finder), then `T373`
 (C2, the graph and retiring the old repo), after `T371` · Roadmap: `docs/roadmap.md`
 
 This is stage C of the move from vindor-atproto, the last one. Two to three weeks.
@@ -97,10 +97,16 @@ answers the old site does, and a search engine can crawl them.
      `priceSummary`.
    - Every `/xrpc/` answer, errors included, sends `access-control-allow-origin: *`.
 
-**C1 is built, not deployed.** vindor.io still runs the 2026-12-09 build. Deploying is a
-production step for the owner to approve: a push of `main`, then the daily job writes
-`awards.jsonl` on its next run. No new variables are needed; `VINDOR_PUBLIC_URL` should be set
-so sitemaps and shared links say `https://vindor.io`.
+**C1 is built, not deployed.** The hosted copy (Railway service `vindor-site`) still runs the
+2026-12-09 build. Deploying is a production step for the owner to approve: a push of `main`,
+then the daily job writes `awards.jsonl` on its next run. No new variables are needed;
+`VINDOR_PUBLIC_URL` should be set so sitemaps and shared links carry the site's public address.
+
+**The hosted copy has no address of its own yet** (checked 2026-12-11). `vindor-site` answers
+only at `vindor-site-production.up.railway.app`. `vindor.io` and `www.vindor.io` are the Rails
+portal (service `vindor`). `find.vindor.io` is set on the old `finder` service and has no DNS
+record, so it reaches nothing. Which address this app takes is the owner's call; step 5
+assumes `find.vindor.io`.
 
 ## C2: the contract graph runs here, and the old repo retires (`T373`)
 
@@ -133,9 +139,15 @@ answer, the vectors are published, and find.vindor.io points at this app.
    purpose: `role=sub` takes words as well as a notice, and `suggestNaics` leads with the
    codes the finder takes the words to mean, because codes counted from awards alone named
    furniture makers for "office cleaning".
-4. Evidence vectors and the published `/vectors`, with the how-to for rebuilding them. The
-   vectors are in `graph.db` (step 3). Left: publishing them, and checking the order of
-   results against four-byte vectors.
+4. Evidence vectors and the published `/vectors`, with the how-to for rebuilding them.
+   **Built 2026-12-11.** `/vectors/notice.jsonl` and `/vectors/evidence.jsonl`: the recipe on
+   the first line, then a key and a vector a line, 1,000 notices or 5,000 descriptions a page,
+   the next page in a `Link` header. An evidence vector is keyed by the md5 of its
+   description, so the file names no company and no award. `docs/vectors.md` is the how-to.
+   **Checked** on the real graph: the documented loop fetched all 4,273 notice vectors in 5
+   pages; a published evidence line matched the stored bytes and the md5 of its description;
+   a page of 5,000 takes 0.26 s. **One byte against four:** of the ten descriptions the bytes
+   rank closest, 97% are also in the ten that four-byte vectors pick (both question sets).
 5. Retire the old site: find.vindor.io answers from this app, with the old addresses
    redirected; the old Kafka log is exported and kept (done in stage B); the four old services
    are turned off on the owner's word; the old repo gets a banner that points here.
@@ -196,8 +208,8 @@ timing it. C2 step 1.
    **Measured in step 3:** against comparing every description, a search finds 98% of the
    exact closest 10 for plain words and 95% for a pasted description, in 0.1 to 0.4 s.
 5. **Vectors are one byte a dimension** (256 bytes each, 246 MB), in `graph.db`. Four bytes a
-   dimension would be 983 MB. Ranking 5,000 candidates does not need the extra precision;
-   step 4 checks that the order of results does not change.
+   dimension would be 983 MB. Ranking 5,000 candidates does not need the extra precision.
+   **Measured in step 4:** the top 10 is 97% the same as with four bytes.
 6. **The host's disk has to grow before the file ships.** `graph.db` with vectors is
    897 MB (640 MB plus 256 MB of vectors) and packs to 381 MB. Replacing it needs the old
    file, the new one and the packed download side by side for a moment: about 2.2 GB. The volume

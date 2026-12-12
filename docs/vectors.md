@@ -32,9 +32,10 @@ link: </vectors/evidence.jsonl?after=5001>; rel="next"
 To fetch all of them, follow that header until an answer has none:
 
 ```
+site=http://127.0.0.1:3000          # or the address of any running Vindor
 url=/vectors/evidence.jsonl
 while [ -n "$url" ]; do
-  curl -s -D headers.txt "https://vindor.io$url" | tail -n +2 >> evidence.jsonl
+  curl -s -D headers.txt "$site$url" | tail -n +2 >> evidence.jsonl
   url=$(grep -i '^link:' headers.txt | sed -E 's/.*<([^>]+)>.*/\1/')
 done
 ```
@@ -89,9 +90,12 @@ That is `server/src/vindor/model2vec.gleam`. A text with no known word piece has
 Every vector has length 1, so the closeness of two is their dot product: 1 is the same
 direction, 0 is unrelated. With a byte vector, divide the dot product by 127.
 
-**What the bytes cost.** Checked on the owner's computer with `make graph-check`, which
-embeds the closest 50 descriptions for a search afresh at full precision and compares the
-order: see `docs/prd/finder-and-graph.md`, stage C2 step 4, for the measured figure.
+**What the bytes cost.** A byte holds less than a four-byte float, so near-ties can swap
+places. Measured on 2026-12-11 with `make graph-check`, which takes a search's closest 50
+descriptions, embeds each afresh at full precision, and compares the two orders: of the ten
+the bytes rank closest, 97% are also in the full-precision ten (80 plain-word searches over
+689,436 award descriptions; the same 97% for 60 pasted descriptions over 274,105 subaward
+descriptions). The file is 256 MB of vectors in place of 983 MB.
 
 ## Rebuild them yourself
 
