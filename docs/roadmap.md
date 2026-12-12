@@ -27,7 +27,7 @@ moves here in three stages. When stage C is done the old repo is archived.
 | Stage | What | PRD | Epic | State |
 |---|---|---|---|---|
 | A | The protocol client: sign in, write a record, read it back | `docs/prd/atproto.md` | `T369` | One step left: the round trip with a real account |
-| A | One repo, named Vindor, open source under Apache-2.0 | this page | `T370` | In progress |
+| A | One repo, named Vindor, open source under Apache-2.0 | this page | `T370` | Code, licence and history are ready. **Going public is on hold** (owner, 2026-12-11). Stage B does not wait for it |
 | B | Members sign in on the public site and find each other | `docs/prd/members.md` | `T371` | Planned, about a week |
 | C1 | The first-timer finder runs here | `docs/prd/finder-and-graph.md` | `T372` | Planned |
 | C2 | The contract graph runs here, and the old repo retires | `docs/prd/finder-and-graph.md` | `T373` | Planned; C1 and C2 together two to three weeks |
@@ -64,6 +64,25 @@ Each gets its PRD read again, or written, before work starts.
 | Jev reads the event log | `docs/prd/atproto.md`, "Later" | none | A daily check-in over what is new |
 | Change feed and private watches | none | none | Built on the open stream. Watches are private and stored on Vindor |
 | Trends | none | none | Counts over time per prime, office, industry or set-aside |
+
+## Built on our own libraries
+
+Four Gleam packages by the same author, all Apache-2.0. A package is added to `gleam.toml` with
+the first epic that calls it, not before.
+
+| Package | What it is | Where Vindor uses it | State |
+|---|---|---|---|
+| ui_system | Lustre components | The whole client (`client/vendor/ui_system`) | In use |
+| waggle | Agent runs as BEAM processes: a pure `apply`, an event log, replay, `race`, `gather` | The model tiers (`T366`): tier 1, 2 and 3 are a `race` that keeps the first answer that is sure enough. A run per pursuit for Jev's guidance (`T338`). A run per member for the daily check-in over the event log. `gather` for the lead board's Jev calls | Planned |
+| scream | Polite fetching, HTML and XML parsing, CSS selectors, page to Markdown | State and local bids (`T342`, proven in the `sled-spike` branch). The company link's domain check (`T170`). Any page that is scraped rather than published | Planned |
+| uei_did | Checks that a business controls its record | The company link and entities (`T170`, `T306`) | Planned |
+
+- **waggle's log is a SQLite table.** A waggle log is any pair of read and write functions, so
+  runs keep their events in the same database as everything else. No log files.
+- **waggle is not for** the Jetstream reader (a supervised socket) or the fold from
+  `atproto_events` to `records` (already a fold with replay over one table).
+- **scream is not for** the SAM.gov file, USAspending or data.texas.gov. Those are published
+  CSV and JSON.
 
 ## Decisions that hold
 

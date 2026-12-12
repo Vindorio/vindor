@@ -82,13 +82,16 @@ Later, a fourth: the event-log reader that hands new events to Jev.
 
 ## Later (not on the board yet)
 
-- **Jev reads the event log.** A daily check-in over new records and government events.
+- **Jev reads the event log.** A daily check-in over new records and government events. Built
+  as one waggle run per member (decided 2026-12-11): new rows in `atproto_events` are appended
+  to the run, Jev is asked in a process of its own, and the run's log is a SQLite table.
 - **Businesses own their identity and the files for the contracts they want.** The notes ask
   whether connections are only for contact and awareness, or whether a business can take its
   identity with it. `docs/prd/entities.md` (`T306`, a `did:plc` per business that the business can claim) is
   the starting point, with `docs/prd/open-stream-and-company-link.md` (`T170`). Both PRDs were
   carried over from the old repo and wait until stage C is done.
 - **Public data only.** Collection stops at what is publicly available. Data that is scraped
-  rather than published goes through an LLM (and maybe Jev) before it is stored.
+  rather than published is fetched with scream (it names itself, waits between requests and
+  reads robots.txt) and goes through an LLM (and maybe Jev) before it is stored.
 - **The best, cheapest model for each step, chosen by our own evals.** Already `T366` and
   `docs/prd/model-evals.md`.

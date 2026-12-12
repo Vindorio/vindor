@@ -82,6 +82,12 @@ notices database today is 25 MB. To settle in step 1 of C2, by measuring:
 - **Whether the host's disk and memory hold it.** If not, the graph is built elsewhere and the
   finished file is shipped.
 
+## Libraries
+
+Nothing in this stage scrapes: SAM.gov, USAspending and the SBA publish files, and the fetch
+scripts read those. If a page ever has to be read instead of a file, it goes through scream
+(`docs/roadmap.md`, "Built on our own libraries").
+
 ## Not in this stage
 
 - The open stream, the company link and entities. They start after this

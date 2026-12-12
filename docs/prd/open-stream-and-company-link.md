@@ -162,7 +162,7 @@ carries that company's record wherever they appear.
 | 3 | `atproto-74w.3` | Stream: spec framing (DAG-CBOR). Decide after 1 and 2 |
 | 4 | `atproto-74w.4` | Link: show a member's claimed company and its track-record line |
 | 5 | `atproto-74w.5` | Link: the verification record, the Jetstream collection, the table, trusted verifiers, the Verify action |
-| 6 | `atproto-74w.6` | Link: the SAM.gov web-address lookup for the domain check |
+| 6 | `atproto-74w.6` | Link: the SAM.gov web-address lookup for the domain check. In Vindor the business's own site is read with scream, and the check itself is `uei_did.check` (2026-12-11) |
 
 Order: 1 then 2 then 3; 4 then 5 then 6. The two parts don't depend on each other.
 

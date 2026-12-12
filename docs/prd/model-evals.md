@@ -16,6 +16,11 @@ so each choice is measured on labelled data before it goes into the app.
 | Tier 2: items where tier 1 is unsettled | A small model on this computer | Free per call |
 | Tier 3: items tier 2 can't settle, and the written reason for the review queue | A hosted LLM | The only tier that writes prose; costs the most |
 
+The engine is a [waggle](https://hex.pm/packages/waggle) run (decided 2026-12-11): each
+answer is an event, `apply` folds events into state, and the tiers are a `waggle.race` that
+keeps the first answer at or above the threshold E4 picks. The run's log is a SQLite table.
+waggle is added to `server/gleam.toml` when this is built, not before.
+
 Tasks a model decides today: same-entity name match (Stats), route for a profile and a
 contract (prime, team, pass), and the lead board's yes/no notice questions.
 

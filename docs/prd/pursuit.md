@@ -104,7 +104,9 @@ constant `local`, so epic 5 can add accounts without rebuilding them.
   that asking a model the decision gives coin flips. Jev will answer narrow questions about
   the notice text (for example: does it require a site visit, bonding, past-performance
   references), and code will turn the answers into the next step and a checklist. Checked
-  against `make eval`.
+  against `make eval`. Each pursuit is a waggle run (decided 2026-12-11): stage changes,
+  Jev's answers and your decisions are its events, kept in a SQLite table, and the history
+  is read back from the run.
 - **3, makegov pipeline.** A Gleam Tango client (key in a header, the quota read from the
   response headers, paging, retries), the opportunity feed with an upsert path (today's
   ingest assumes a complete file and closes whatever is missing), the incumbent brief, and
