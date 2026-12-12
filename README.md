@@ -499,6 +499,10 @@ scripts/build-graph.py         make graph: those files -> server/graph.db
 scripts/pull-graph.sh          a host fetches a finished graph.db
 server/priv/graph/             the graph's tables and indexes
 server/src/vindor/graph.gleam  open graph.db read-only; what it holds
+server/src/vindor/graph/       search (evidence and scores), companies (the queries), http and
+                               page (the io.vindor.gov.* queries and /company/<uei>), embed
+                               (make graph-vectors), check (make graph-check)
+lexicons/io/vindor/gov/        the graph queries, as other programs see them
 server/src/vindor/atproto/        AT Protocol: identity, OAuth + DPoP, sessions, PDS writes, the
                                Jetstream reader, the event log, the records folded from it
                                and the teaming board (board.gleam) read out of those
@@ -610,14 +614,15 @@ queries are described in `lexicons/io/vindor/`.
 All three queries send `access-control-allow-origin: *`, so a page on any site may read them.
 They take GET only. An error is `{"error": …, "message": …}`.
 
-The same search is a plain page at **`/find`**: a form, no script, no sign-in. Three kinds of
-page hang off it, all drawn by the server so a search engine can read them:
+The same search is a plain page at **`/find`**: a form, no script, no sign-in. These pages
+hang off it, all drawn by the server so a search engine can read them:
 
 | Page | What is on it |
 |---|---|
 | `/find` | The form, and industries with at least five open notices to browse. `/find?q=…` adds the results |
 | `/notices/<id>` | One notice: when it closes, who can bid, why a first-timer has a shot and what to watch, the members going for it, who has won work like it (names and dates from SAM.gov's award notices, no amounts, no street addresses), and what you need to bid |
 | `/trades/<naics>` | One industry's open notices that are reserved for small business and not promised to one company |
+| `/company/<uei>` | One company from the contract graph (see "The contract graph"). Not in the sitemaps, and marked `noindex` |
 
 `/robots.txt`, `/sitemap.xml`, `/sitemaps/notices-1.xml` and `/sitemaps/trades.xml` tell search
 engines what to read: only open notices reserved for small business, and industries with at
@@ -652,26 +657,56 @@ the only thing they can write. The sample is never published to anyone's reposit
 
 Who won what, who subbed to whom, who mentors whom: awards and subawards from USAspending and
 SBA's list of mentor-protégé agreements, in a SQLite file of its own, `server/graph.db`
-(`VINDOR_GRAPH_DB`). Vindor runs without it; `/api/status` says `"graph": null` until it is
-there. The searches and the company page that read it are the next step
-(`docs/prd/finder-and-graph.md`, stage C2).
+(`VINDOR_GRAPH_DB`). Vindor runs without it: `/api/status` says `"graph": null`, the queries
+below answer 503 `GraphNotLoaded`, and every other page works as before.
 
 ```
 scripts/fetch-awards.sh 2021-10 2026-10      # a month at a time; resumes where it stopped
 scripts/fetch-subawards.sh 2021-10 2026-10
 scripts/fetch-mentors.sh
 make graph                                   # data/ -> server/graph.db
+make graph-vectors                           # a vector for each description
 ```
 
 `make graph DATA=/somewhere/else` reads the files from another folder. With five years of
-files (3.6 GB of CSV) the build takes about two and a half minutes and the file is 653 MB:
-858,609 awards, 998,193 subawards, 112,355 companies, 1,944 mentor agreements. A running
-server reads the new file on its next request.
+files (3.6 GB of CSV) the two steps take about five minutes and the file is about 0.9 GB:
+858,609 awards, 998,193 subawards, 112,355 companies, 1,944 mentor agreements, 960,074
+vectors. A running server reads the new file on its next request.
 
 **No money is in it.** `scripts/filter-awards.py` uses an award's size once, to decide whether
 the row is kept (the download is too big to keep whole), and writes no dollar column. The build
 reads none from the subaward files, and no phone number or street address from SBA's sheet.
-The tables are in `server/priv/graph/schema.sql`.
+The tables are in `server/priv/graph/schema.sql`. Reasons count things and date them ("236
+subawards reported", "21% of them went to small businesses", "Last subaward 2026-10-05").
+
+### Searching it
+
+Every search works the same way (`server/src/vindor/graph/search.gleam`). The words become a
+vector. The closest award and subaward descriptions are the evidence. A company's score is the
+mean of its three closest pieces, so one lucky match doesn't outrank a steady record, and each
+result carries its evidence. Companies are keyed by UEI, never by name.
+
+| Query | What it answers |
+|---|---|
+| `GET /xrpc/io.vindor.gov.searchCompanies?q=…&role=…` | `role=prime`: primes that subcontract out work like this. `winner`: companies that win it as primes. `sub`: companies hired as subs for it. `notice=<id>` searches by what a notice is for, in place of `q` |
+| `GET /xrpc/io.vindor.gov.findRecompetes?q=…` | Prime contracts like this that end 6 to 18 months from now: the incumbent, its most-used subs, the office, and open notices that may be the follow-on |
+| `GET /xrpc/io.vindor.gov.findOffices?q=…` | Offices with the most awards like this, and how open they are: the share set aside, won by small firms and won by firms new to the office, the median number of offers, the notices open now. Shares are of awards |
+| `GET /xrpc/io.vindor.gov.findMentors?q=…` | SBA-approved mentors whose own contracts read like this, with their protégés |
+| `GET /xrpc/io.vindor.gov.suggestNaics?q=…` | The industry codes that fit, each with how many close open notices and awards are filed under it |
+| `GET /xrpc/io.vindor.gov.getCompany?uei=…` | One company: its links (who it subs to and for, its mentor or protégés, its parent, the offices that buy from it), its newest prime contracts, the open notices closest to its work, and companies like it |
+
+They take `limit` (1 to 50, default 20), answer any site, and are described in
+`lexicons/io/vindor/gov/`. With a graph loaded, three things elsewhere fill in:
+`searchPartners` returns `primes`, a notice's page gains "Who does this kind of work", and
+**`/company/<uei>`** is a company's page (plain HTML, not offered to search engines).
+
+**What a search does not look at.** The graph holds 960,074 descriptions, too many to compare
+one by one each time. A search gathers candidates (descriptions that share a word with it, and
+descriptions filed under the industries its words mean), then ranks those by meaning. Checked
+against comparing every description, on the old repo's eval questions: 80 plain-word searches
+found 98% of the exact closest 10 and 96% of the closest 50; 60 subaward descriptions used as
+searches found 95% and 90%. A search takes 0.1 to 0.4 seconds. To run the check yourself:
+`make graph-check ROLE=award QUERIES=file`, one search a line.
 
 **A host too small to build it fetches it.** `make graph-pack` writes `data/graph.db.gz` and
 prints its sha256. Put the file at any address the host can reach and set `VINDOR_GRAPH_URL`

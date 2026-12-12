@@ -1,0 +1,114 @@
+{
+  "lexicon": 1,
+  "id": "io.vindor.gov.getCompany",
+  "defs": {
+    "main": {
+      "type": "query",
+      "description": "One company by UEI: its links in the contract graph, its newest prime contracts, the open notices closest to its work, and companies whose work reads like its own.",
+      "parameters": {
+        "type": "params",
+        "required": [
+          "uei"
+        ],
+        "properties": {
+          "uei": {
+            "type": "string",
+            "maxLength": 12
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "uei",
+            "name",
+            "awardsWon",
+            "subawardsGiven",
+            "subawardsReceived",
+            "edges",
+            "awards",
+            "closeOpenNotices",
+            "similar"
+          ],
+          "properties": {
+            "uei": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "small": {
+              "type": "boolean"
+            },
+            "parent": {
+              "type": "string"
+            },
+            "edges": {
+              "type": "array",
+              "items": {
+                "type": "ref",
+                "ref": "io.vindor.gov.defs#edge"
+              }
+            },
+            "awards": {
+              "type": "array",
+              "items": {
+                "type": "ref",
+                "ref": "io.vindor.gov.defs#evidence"
+              }
+            },
+            "closeOpenNotices": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "notice",
+                  "title",
+                  "closeness"
+                ],
+                "properties": {
+                  "notice": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "closeness": {
+                    "type": "integer"
+                  }
+                }
+              }
+            },
+            "similar": {
+              "type": "array",
+              "items": {
+                "type": "ref",
+                "ref": "io.vindor.gov.defs#company"
+              }
+            },
+            "awardsWon": {
+              "type": "integer",
+              "description": "Prime contracts won, in the years the graph holds."
+            },
+            "subawardsGiven": {
+              "type": "integer"
+            },
+            "subawardsReceived": {
+              "type": "integer"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "name": "GraphNotLoaded"
+        },
+        {
+          "name": "NotFound"
+        }
+      ]
+    }
+  }
+}

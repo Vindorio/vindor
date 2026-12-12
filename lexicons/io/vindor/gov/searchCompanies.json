@@ -1,0 +1,71 @@
+{
+  "lexicon": 1,
+  "id": "io.vindor.gov.searchCompanies",
+  "defs": {
+    "main": {
+      "type": "query",
+      "description": "Companies whose public award or subaward record reads like the search. role=prime: primes that subcontract out work like this (what a would-be sub wants). role=winner: companies that win it as primes. role=sub: companies hired as subs for it. Search by words (q) or by a notice's own meaning (notice). Public; no auth.",
+      "parameters": {
+        "type": "params",
+        "required": [],
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "What the company does, in plain words or a pasted capability statement.",
+            "maxLength": 2000
+          },
+          "notice": {
+            "type": "string",
+            "description": "A SAM.gov notice id: search by what that notice is for, instead of q."
+          },
+          "role": {
+            "type": "string",
+            "knownValues": [
+              "prime",
+              "winner",
+              "sub"
+            ],
+            "default": "prime"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "role",
+            "companies"
+          ],
+          "properties": {
+            "role": {
+              "type": "string"
+            },
+            "companies": {
+              "type": "array",
+              "items": {
+                "type": "ref",
+                "ref": "io.vindor.gov.defs#company"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "name": "GraphNotLoaded",
+          "description": "This copy of Vindor has no contract graph."
+        },
+        {
+          "name": "NotFound"
+        }
+      ]
+    }
+  }
+}

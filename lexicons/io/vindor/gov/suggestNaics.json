@@ -1,0 +1,65 @@
+{
+  "lexicon": 1,
+  "id": "io.vindor.gov.suggestNaics",
+  "defs": {
+    "main": {
+      "type": "query",
+      "description": "NAICS industry codes that fit the search. First the codes the words name that an open notice or award backs, then codes the closest open notices share; codes from awards alone only when there is nothing else. Each comes with how many close open notices and awards are filed under it.",
+      "parameters": {
+        "type": "params",
+        "required": [
+          "q"
+        ],
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "What the company does, in plain words or a pasted capability statement.",
+            "maxLength": 2000
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "industries"
+          ],
+          "properties": {
+            "industries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "code",
+                  "title",
+                  "closeNotices",
+                  "closeAwards"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "closeNotices": {
+                    "type": "integer"
+                  },
+                  "closeAwards": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "name": "GraphNotLoaded"
+        }
+      ]
+    }
+  }
+}

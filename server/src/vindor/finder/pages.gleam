@@ -38,6 +38,9 @@ pub type NoticePage {
     /// Recent awards for work like it, and whether each came from the same
     /// office.
     awards: List(#(Award, Bool)),
+    /// Who does this kind of work, from the contract graph, already as
+    /// HTML (`vindor/graph/page.doers`). "" without a graph.
+    doers: String,
     /// The searcher's state and certifications, carried in the query string.
     context: List(#(String, String)),
     /// Where this site lives, e.g. "https://vindor.io". Canonical links
@@ -97,6 +100,7 @@ pub fn notice(page: NoticePage) -> String {
       going(page.posts),
       share(page),
       won(page.awards),
+      page.doers,
       checklist(c.set_aside),
       description(c.description, c.link),
     ]),
@@ -638,12 +642,12 @@ fn query_string(params: List(#(String, String))) -> String {
   }
 }
 
-fn esc(value: String) -> String {
+pub fn esc(value: String) -> String {
   wisp.escape_html(value)
 }
 
 /// Title, summary and link-preview tags, then the page.
-fn layout(
+pub fn layout(
   title title: String,
   description description: String,
   canonical canonical: Option(String),

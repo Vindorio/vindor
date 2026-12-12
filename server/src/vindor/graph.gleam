@@ -74,8 +74,8 @@ pub type Status {
     companies: Int,
     offices: Int,
     texts: Int,
-    /// Descriptions that have a vector. Fewer than `texts` until
-    /// `make graph-vectors` has run.
+    /// Descriptions that have a vector: 0 until `make graph-vectors` has
+    /// run, then every one used as evidence.
     vectors: Int,
     mentor_agreements: Int,
     /// The date of SBA's list, or "" when none was loaded.
@@ -101,14 +101,7 @@ pub fn status(path: String) -> Option(Status) {
       companies: number("companies"),
       offices: number("offices"),
       texts: number("texts"),
-      vectors: sqlight.query(
-        "select count(*) from vectors",
-        on: conn,
-        with: [],
-        expecting: decode.at([0], decode.int),
-      )
-        |> result.unwrap([0])
-        |> int.sum,
+      vectors: number("vectors"),
       mentor_agreements: number("mentor_agreements"),
       mentors_snapshot: text("mentors_snapshot"),
       awards_from: text("awards_from"),

@@ -1,0 +1,126 @@
+{
+  "lexicon": 1,
+  "id": "io.vindor.gov.findRecompetes",
+  "defs": {
+    "main": {
+      "type": "query",
+      "description": "Prime contracts like the search that end 6 to 18 months from now: the incumbent, the subs reported on it most often, the office, and open notices that may be the follow-on (confirmed when the notice cites the award's number; likely when the office is the same and the meaning very close).",
+      "parameters": {
+        "type": "params",
+        "required": [
+          "q"
+        ],
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "What the company does, in plain words or a pasted capability statement.",
+            "maxLength": 2000
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "recompetes"
+          ],
+          "properties": {
+            "recompetes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "awardKey",
+                  "piid",
+                  "description",
+                  "incumbent",
+                  "endDate",
+                  "closeness",
+                  "subs",
+                  "notices"
+                ],
+                "properties": {
+                  "awardKey": {
+                    "type": "string"
+                  },
+                  "piid": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "incumbent": {
+                    "type": "string"
+                  },
+                  "incumbentUei": {
+                    "type": "string"
+                  },
+                  "officeCode": {
+                    "type": "string"
+                  },
+                  "office": {
+                    "type": "string"
+                  },
+                  "agency": {
+                    "type": "string"
+                  },
+                  "endDate": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "closeness": {
+                    "type": "integer"
+                  },
+                  "subs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "notices": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "notice",
+                        "title",
+                        "confidence"
+                      ],
+                      "properties": {
+                        "notice": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "confidence": {
+                          "type": "string",
+                          "knownValues": [
+                            "confirmed",
+                            "likely"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "name": "GraphNotLoaded"
+        }
+      ]
+    }
+  }
+}

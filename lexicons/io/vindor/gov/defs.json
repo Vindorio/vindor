@@ -1,0 +1,150 @@
+{
+  "lexicon": 1,
+  "id": "io.vindor.gov.defs",
+  "defs": {
+    "evidence": {
+      "type": "object",
+      "required": [
+        "ref",
+        "text",
+        "closeness"
+      ],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "description": "The subaward's id or the award's key, as USAspending gives it."
+        },
+        "text": {
+          "type": "string",
+          "description": "The description as reported."
+        },
+        "closeness": {
+          "type": "integer",
+          "description": "0-100: how close the text is in meaning to the search.",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "office": {
+          "type": "string",
+          "description": "The buying office's name."
+        }
+      },
+      "description": "A subaward or award whose description is close to the search: the reason a company is listed. No amounts: Vindor keeps no prices."
+    },
+    "company": {
+      "type": "object",
+      "required": [
+        "uei",
+        "name",
+        "score",
+        "evidence",
+        "reasons"
+      ],
+      "properties": {
+        "uei": {
+          "type": "string",
+          "description": "SAM Unique Entity ID: the key; names are never used to join."
+        },
+        "name": {
+          "type": "string"
+        },
+        "score": {
+          "type": "integer",
+          "description": "0-100: mean closeness of the company's three closest pieces of evidence, discounted when it has fewer.",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "#evidence"
+          }
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What the public record counts and dates for this company. Never an amount."
+        },
+        "small": {
+          "type": "boolean",
+          "description": "Reported as a small business on an award or subaward."
+        },
+        "parent": {
+          "type": "string",
+          "description": "The parent company's name, when the record names one."
+        }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "required": [
+        "kind",
+        "direction",
+        "otherKind",
+        "other",
+        "otherName",
+        "confidence",
+        "count"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "knownValues": [
+            "bought-by",
+            "subbed-to",
+            "mentor-of",
+            "parent-of"
+          ],
+          "description": "subbed-to: a prime gave a subaward to a sub. mentor-of: an SBA-approved mentor-protégé agreement. parent-of: the record names one company as the other's parent. bought-by: an office awarded the company prime contracts."
+        },
+        "direction": {
+          "type": "string",
+          "knownValues": [
+            "out",
+            "in"
+          ],
+          "description": "out: the company in question is the prime, the mentor or the parent. in: it is the sub, the protégé, the one owned, or the one an office buys from."
+        },
+        "otherKind": {
+          "type": "string",
+          "knownValues": [
+            "company",
+            "office"
+          ]
+        },
+        "other": {
+          "type": "string",
+          "description": "A UEI when otherKind is company, an office code when it is office."
+        },
+        "otherName": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "string",
+          "description": "confirmed: a government record names both sides. Every edge is confirmed today; likely and claimed are for links members make later.",
+          "knownValues": [
+            "confirmed",
+            "likely",
+            "claimed"
+          ]
+        },
+        "count": {
+          "type": "integer",
+          "description": "How many subawards or awards the link stands for."
+        },
+        "lastDate": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      "description": "One link in the contract graph."
+    }
+  }
+}

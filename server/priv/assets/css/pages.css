@@ -1,4 +1,4 @@
-/* The plain public pages: /find, /notices/<id>, /trades/<code>. No script. */
+/* The plain public pages: /find, /notices/<id>, /trades/<code>, /company/<uei>. No script. */
 
 .page { max-width: 46rem; margin: 0 auto; padding: var(--ui-space-lg) var(--ui-space-md) calc(var(--ui-space-xl) * 2); }
 .page-head { display: flex; gap: var(--ui-space-md); align-items: baseline; }
@@ -20,6 +20,9 @@
 .page ul.why li::marker { content: "+ "; }
 .page ul.watch li::marker { content: "! "; }
 .page ul.watch { color: var(--ui-muted); }
+.page ul.people { list-style: none; margin: var(--ui-space-xs) 0 var(--ui-space-md); padding: 0; }
+.page ul.people li { padding: var(--ui-space-xs) 0; border-bottom: 1px solid var(--ui-border); }
+.page ul.people span { display: block; font-size: var(--ui-text-sm); color: var(--ui-muted); }
 .page li + li { margin-top: var(--ui-space-xs); }
 .page ol.steps { padding-left: var(--ui-space-lg); }
 .page .description { white-space: pre-line; }

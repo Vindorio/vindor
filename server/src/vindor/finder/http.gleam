@@ -19,6 +19,7 @@ import vindor/finder/awards
 import vindor/finder/pages
 import vindor/finder/partners
 import vindor/finder/seo
+import vindor/graph/http as graph_http
 import vindor/model2vec.{type Model}
 import wisp.{type Request, type Response}
 
@@ -66,7 +67,13 @@ pub fn find_page(req: Request, conn: Connection, model: Model) -> Response {
 
 /// GET /notices/:id: one notice, why a first-timer has a shot, who is going
 /// for it and who has won work like it.
-pub fn notice_page(req: Request, conn: Connection, id: String) -> Response {
+pub fn notice_page(
+  req: Request,
+  conn: Connection,
+  model: Model,
+  graph: String,
+  id: String,
+) -> Response {
   let params = params(req, 25)
   case finder.detail(conn, id, params, clock.today()) {
     Error(Nil) -> wisp.html_response(pages.missing(), 404)
@@ -76,6 +83,7 @@ pub fn notice_page(req: Request, conn: Connection, id: String) -> Response {
         found:,
         posts: board.posts(conn, Some(id)),
         awards: awards.similar(conn, notice.contract, 6),
+        doers: graph_http.doers(conn, model, graph, notice),
         context: list.filter(wisp.get_query(req), fn(kv) {
           { kv.0 == "state" || kv.0 == "certifications" } && kv.1 != ""
         }),
@@ -128,13 +136,17 @@ pub fn handle(
   method: String,
   conn: Connection,
   model: Model,
+  graph: String,
 ) -> Response {
   // These are public answers built from public data, so a page on any
   // site may read them.
   use <- cors
   case req.method, method {
     http.Get, "io.vindor.breakin.findNotices" -> find_notices(req, conn, model)
-    http.Get, "io.vindor.teaming.searchPartners" -> search_partners(req, conn)
+    http.Get, "io.vindor.teaming.searchPartners" ->
+      search_partners(req, conn, model, graph)
+    http.Get, "io.vindor.gov." <> query ->
+      graph_http.handle(req, query, conn, model, graph)
     http.Get, "io.vindor.teaming.getNotice" -> get_notice(req, conn)
     http.Options, _ ->
       wisp.response(204)
@@ -143,6 +155,7 @@ pub fn handle(
     _, "io.vindor.breakin.findNotices"
     | _, "io.vindor.teaming.searchPartners"
     | _, "io.vindor.teaming.getNotice"
+    | _, "io.vindor.gov." <> _
     -> error(405, "InvalidRequest", "these are queries: use GET")
     _, _ -> error(404, "MethodNotImplemented", "unknown method")
   }
@@ -152,22 +165,32 @@ fn cors(next: fn() -> Response) -> Response {
   next() |> wisp.set_header("access-control-allow-origin", "*")
 }
 
-fn search_partners(req: Request, conn: Connection) -> Response {
+fn search_partners(
+  req: Request,
+  conn: Connection,
+  model: Model,
+  graph: String,
+) -> Response {
   let query = wisp.get_query(req)
-  partners.search(
-    conn,
-    partners.Params(
-      notice: first(query, "notice"),
-      naics: all(query, "naics"),
-      states: all(query, "states"),
-      seeking: first(query, "seeking") |> option.map(string.lowercase),
-      certifications: all(query, "certifications") |> list.map(string.lowercase),
-      q: first(query, "q"),
-      limit: limit(query, 25),
-    ),
-    clock.now(),
-  )
-  |> partners.found_json
+  let found =
+    partners.search(
+      conn,
+      partners.Params(
+        notice: first(query, "notice"),
+        naics: all(query, "naics"),
+        states: all(query, "states"),
+        seeking: first(query, "seeking") |> option.map(string.lowercase),
+        certifications: all(query, "certifications")
+          |> list.map(string.lowercase),
+        q: first(query, "q"),
+        limit: limit(query, 25),
+      ),
+      clock.now(),
+    )
+  // Primes that sub out this kind of work, from public subaward reports.
+  let primes =
+    graph_http.primes_for(conn, model, graph, found.notice, first(query, "q"))
+  partners.found_json(found, primes)
   |> json.to_string
   |> wisp.json_response(200)
 }

@@ -114,6 +114,32 @@ pub fn find(
   )
 }
 
+/// The industries a search's words mean (NAICS code and title, at most
+/// four), without running the search. The contract graph's searches use
+/// them to gather candidates.
+pub fn industries_of(
+  conn: Connection,
+  model: Model,
+  q: String,
+  today: String,
+) -> List(#(String, String)) {
+  case search_terms(q) {
+    [] -> []
+    terms -> {
+      let all =
+        store.title_matches(conn, naics.all_words(terms))
+        |> list.map(fn(row) { row.0 })
+      industries(
+        conn,
+        terms,
+        all,
+        nearest(conn, model, q, today),
+        store.open_index(conn, today),
+      )
+    }
+  }
+}
+
 /// One notice as a first-timer would see it. `Error` when there is no such
 /// notice. The `Found` is `None` when the notice can no longer be answered.
 pub fn detail(

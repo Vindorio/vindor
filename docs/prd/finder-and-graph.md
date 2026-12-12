@@ -1,6 +1,6 @@
 # The finder and the contract graph run on Vindor
 
-Status: C1 built 2026-12-11 (all 5 steps, on local `main`, not deployed); C2 started, steps 1 and 2 of 5 done · Epics: `T372` (C1, the finder), then `T373`
+Status: C1 built 2026-12-11 (all 5 steps, on local `main`, not deployed); C2 started, steps 1 to 3 of 5 done · Epics: `T372` (C1, the finder), then `T373`
 (C2, the graph and retiring the old repo), after `T371` · Roadmap: `docs/roadmap.md`
 
 This is stage C of the move from vindor-atproto, the last one. Two to three weeks.
@@ -118,7 +118,24 @@ answer, the vectors are published, and find.vindor.io points at this app.
    prime awards, 112,355 companies, 3,005 offices, 987,901 descriptions, 1,944 mentor
    agreements). Nothing reads it yet; that is step 3.
 3. Company and graph searches (the `gov.*` queries) and the company page.
-4. Evidence vectors and the published `/vectors`, with the how-to for rebuilding them.
+   **Built 2026-12-11**: `vindor/graph/search` (evidence, candidates, scores),
+   `vindor/graph/companies` (primes, winners, subs, recompetes, offices, mentors, industry
+   codes, a company's links), the six `io.vindor.gov.*` queries with their lexicons, the page
+   at `/company/<uei>`, "Who does this kind of work" on a notice's page, and `primes` in
+   `searchPartners`. No answer holds an amount: shares are of awards and subawards, and a
+   recompete's subs are the ones reported most often. The descriptions' vectors (step 4's
+   first half) were built here too, since nothing ranks without them: `make graph-vectors`,
+   960,074 vectors, a byte a dimension. A search takes 0.1 to 0.4 s on the owner's computer.
+   **Checked** against comparing every description, on the old repo's eval questions
+   (`make graph-check`): 80 plain-word searches found 98% of the exact closest 10 and 96% of
+   the closest 50; 60 subaward descriptions used as searches found 95% and 90%. The old site
+   was not reachable to compare answers side by side. Two things differ from the old repo on
+   purpose: `role=sub` takes words as well as a notice, and `suggestNaics` leads with the
+   codes the finder takes the words to mean, because codes counted from awards alone named
+   furniture makers for "office cleaning".
+4. Evidence vectors and the published `/vectors`, with the how-to for rebuilding them. The
+   vectors are in `graph.db` (step 3). Left: publishing them, and checking the order of
+   results against four-byte vectors.
 5. Retire the old site: find.vindor.io answers from this app, with the old addresses
    redirected; the old Kafka log is exported and kept (done in stage B); the four old services
    are turned off on the owner's word; the old repo gets a banner that points here.
@@ -168,8 +185,9 @@ timing it. C2 step 1.
    the industries the words mean (the NAICS index from C1), capped at 5,000. Then it ranks
    those by closeness of meaning, about 100 ms. What this gives up: a description that shares
    no word stem with the search and sits outside those industries is not found. The old
-   repo's own eval pointed the same way (words and meaning fused beat meaning alone). Step 3
-   checks the answers against the old site's on the same questions.
+   repo's own eval pointed the same way (words and meaning fused beat meaning alone).
+   **Measured in step 3:** against comparing every description, a search finds 98% of the
+   exact closest 10 for plain words and 95% for a pasted description, in 0.1 to 0.4 s.
 5. **Vectors are one byte a dimension** (256 bytes each, 246 MB), in `graph.db`. Four bytes a
    dimension would be 983 MB. Ranking 5,000 candidates does not need the extra precision;
    step 4 checks that the order of results does not change.

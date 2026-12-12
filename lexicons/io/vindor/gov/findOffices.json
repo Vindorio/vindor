@@ -1,0 +1,91 @@
+{
+  "lexicon": 1,
+  "id": "io.vindor.gov.findOffices",
+  "defs": {
+    "main": {
+      "type": "query",
+      "description": "Buying offices with the most awards like the search, and how open they are: the share set aside, the share won by small firms, the share won by firms new to the office, the median number of offers, and how many notices the office has open now. Shares are of awards, never of dollars.",
+      "parameters": {
+        "type": "params",
+        "required": [
+          "q"
+        ],
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "What the company does, in plain words or a pasted capability statement.",
+            "maxLength": 2000
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "offices"
+          ],
+          "properties": {
+            "offices": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "code",
+                  "name",
+                  "matchingAwards",
+                  "openNotices"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "description": "The awarding office's code."
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "agency": {
+                    "type": "string"
+                  },
+                  "matchingAwards": {
+                    "type": "integer"
+                  },
+                  "setAsidePercent": {
+                    "type": "integer",
+                    "description": "Of the matching awards that say: the percent set aside."
+                  },
+                  "smallPercent": {
+                    "type": "integer",
+                    "description": "Of the matching awards that say: the percent won by a small business."
+                  },
+                  "newcomerPercent": {
+                    "type": "integer",
+                    "description": "The percent that were the winner's first award from this office, in the years the graph holds (October 2021 on)."
+                  },
+                  "medianOffers": {
+                    "type": "integer",
+                    "description": "The median number of offers on the matching awards."
+                  },
+                  "openNotices": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "name": "GraphNotLoaded"
+        }
+      ]
+    }
+  }
+}

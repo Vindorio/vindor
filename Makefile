@@ -26,7 +26,7 @@ DB = server/vindor.db
 # Where a checkout of ui_system is, for `make ui-css` and `make vendor-ui`.
 UI_SYSTEM ?= $(HOME)/github/_gleam/ui_system
 
-.PHONY: run model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest replay backfill import-log picks numbers sources graph graph-pack
+.PHONY: run model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest replay backfill import-log picks numbers sources graph graph-vectors graph-check graph-pack
 
 run: $(MODEL) $(BUNDLE)
 	cd server && $(GLEAM) run
@@ -121,6 +121,20 @@ sources:
 DATA ?= data
 graph:
 	python3 -I scripts/build-graph.py --data "$(DATA)" --out server/graph.db
+
+# Give each description in server/graph.db its vector, so the company and
+# graph searches can rank by meaning. A few minutes; picks up where it
+# stopped. Run it after every make graph.
+graph-vectors: $(MODEL)
+	cd server && $(GLEAM) run -m vindor/graph/embed
+
+# How much a graph search misses by not comparing every description: runs
+# each line of QUERIES both ways and says how many of the exact closest the
+# search found. ROLE is award (what companies won) or sub (what was subbed).
+# Loads every vector into memory, about 250 MB.
+ROLE ?= award
+graph-check: $(MODEL)
+	cd server && VINDOR_CHECK_ROLE="$(ROLE)" VINDOR_CHECK_FILE="$(abspath $(QUERIES))" $(GLEAM) run -m vindor/graph/check
 
 # Pack server/graph.db for a host that fetches it (scripts/pull-graph.sh):
 # data/graph.db.gz, and the sha256 the host is given with its address.

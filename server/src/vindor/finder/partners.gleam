@@ -354,9 +354,9 @@ fn article(role: String) -> String {
 
 // --- JSON (shapes from lexicons/io/vindor/teaming) --------------------------------
 
-/// The answer to searchPartners. `primes` is in the lexicon and stays
-/// empty until public subaward data is in.
-pub fn found_json(found: Found) -> Json {
+/// The answer to searchPartners. `primes` are companies that subcontract
+/// this kind of work, from the contract graph; none without one.
+pub fn found_json(found: Found, primes: List(Json)) -> Json {
   json.object(
     list.flatten([
       case found.notice {
@@ -365,7 +365,7 @@ pub fn found_json(found: Found) -> Json {
       },
       [
         #("members", json.array(found.members, scored_json)),
-        #("primes", json.preprocessed_array([])),
+        #("primes", json.preprocessed_array(primes)),
       ],
     ]),
   )

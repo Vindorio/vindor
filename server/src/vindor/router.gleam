@@ -20,6 +20,8 @@
 //// GET  /trades/:code                    one industry's notices open to small businesses
 //// GET  /robots.txt, /sitemap.xml, /sitemaps/*   for search engines
 //// GET  /xrpc/io.vindor.breakin.findNotices      the finder, for other programs
+//// GET  /xrpc/io.vindor.gov.*          the contract graph's queries: see `vindor/graph/http`
+//// GET  /company/:uei                    a company, as public contract records show it
 //// GET  /api/stats/…                     the Stats screens: see `vindor/stats/api`
 //// POST /api/stats/verdict/<id>/<answer> an answer about names that match
 //// GET or POST /unsubscribe/<token>      an email's unsubscribe link: see `vindor/unsubscribe`
@@ -56,6 +58,7 @@ import vindor/db
 import vindor/finder/http as finder_http
 import vindor/finder/sources
 import vindor/graph
+import vindor/graph/http as graph_http
 import vindor/health
 import vindor/jev
 import vindor/mailer
@@ -169,7 +172,7 @@ pub fn handle(req: Request, ctx: Context) -> Response {
     ["health"] -> health_now(ctx)
     ["notices", id] -> {
       use conn <- sqlight.with_connection(ctx.db_path)
-      finder_http.notice_page(req, conn, id)
+      finder_http.notice_page(req, conn, ctx.model, ctx.graph, id)
     }
     ["find"] -> {
       use conn <- sqlight.with_connection(ctx.db_path)
@@ -179,6 +182,10 @@ pub fn handle(req: Request, ctx: Context) -> Response {
       use conn <- sqlight.with_connection(ctx.db_path)
       finder_http.trade_page(req, conn, code)
     }
+    ["company", uei] -> {
+      use conn <- sqlight.with_connection(ctx.db_path)
+      graph_http.company_page(conn, ctx.model, ctx.graph, uei)
+    }
     ["robots.txt"] | ["sitemap.xml"] | ["sitemaps", _] -> {
       use conn <- sqlight.with_connection(ctx.db_path)
       finder_http.seo(req, wisp.path_segments(req), conn)
@@ -186,7 +193,7 @@ pub fn handle(req: Request, ctx: Context) -> Response {
     }
     ["xrpc", method] -> {
       use conn <- sqlight.with_connection(ctx.db_path)
-      finder_http.handle(req, method, conn, ctx.model)
+      finder_http.handle(req, method, conn, ctx.model, ctx.graph)
     }
     ["alert", "preview"] -> alert_preview(ctx)
     ["api", "stats", ..rest] -> stats_api.handle(req, rest)
