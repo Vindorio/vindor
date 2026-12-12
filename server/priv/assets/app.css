@@ -46,9 +46,10 @@
   --btn-ink: var(--ui-base-0);
 }
 
-/* atproto sign-in in the top bar (vindor/atproto/account) */
+/* Sign in and Create account in the top bar (vindor/atproto/account): each
+   a form of one button. */
 .signin { display: flex; gap: 0.5rem; align-items: center; min-width: 0; }
-.signin .ui-input { width: 12rem; min-width: 0; }
+.signin .ui-button { white-space: nowrap; }
 /* A long handle is cut short; its title holds all of it. */
 .handle { display: block; max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* What an account action said, on a line of its own under the bar. */

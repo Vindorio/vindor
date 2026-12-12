@@ -3,11 +3,13 @@
 
 import gleam/bit_array
 import gleam/dynamic/decode
+import gleam/http
 import gleam/http/request
 import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
+import simplifile
 import sqlight
 import vindor/atproto/account
 import vindor/atproto/dpop
@@ -19,6 +21,7 @@ import vindor/atproto/repo
 import vindor/atproto/teaming
 import vindor/atproto/vault
 import vindor/db
+import wisp/simulate
 
 const did = "did:plc:abc123"
 
@@ -312,6 +315,55 @@ pub fn identity_documents_come_from_the_configured_directory_test() {
       handle: "acme.vindor.test",
       pds: "https://pds.example",
     ))
+}
+
+/// Vindor accounts only: after the token exchange, the account's identity
+/// document must name the configured account server, or the sign-in is
+/// refused with words a person can act on.
+pub fn a_sign_in_from_another_server_is_refused_test() {
+  let rookery = "http://localhost:2583"
+  let ours = identity.Identity(did:, handle: "acme.vindor.test", pds: rookery)
+  assert oauth.lives_on(ours, sub: did, pds: rookery <> "/") == Ok(ours)
+  // An account on any other server, Bluesky's included.
+  let elsewhere =
+    identity.Identity(
+      did:,
+      handle: "acme.bsky.social",
+      pds: "https://morel.us-east.host.bsky.network",
+    )
+  assert oauth.lives_on(elsewhere, sub: did, pds: rookery)
+    == Error(oauth.not_ours)
+  assert string.contains(oauth.not_ours, "isn't a Vindor account")
+  assert !string.contains(string.lowercase(oauth.not_ours), "bluesky")
+  // A document for some other account than the one vouched for.
+  let assert Error(message) =
+    oauth.lives_on(ours, sub: "did:plc:someone-else", pds: rookery)
+  assert message == "The sign-in was for a different account."
+}
+
+/// Sign-in starts at the configured server, with no handle. A server this
+/// copy is not configured with is never asked: the visitor goes back where
+/// they were with a plain message.
+pub fn a_sign_in_starts_only_at_the_configured_server_test() {
+  let path = "build/signin-start.db"
+  list.each(["", "-wal", "-shm"], fn(suffix) {
+    let _ = simplifile.delete(path <> suffix)
+  })
+  let assert Ok(conn) = db.open(path)
+  let assert Ok(Nil) = db.migrate(conn)
+  let auth =
+    account.Auth(
+      ..account.auth(None, 3000, "a secret only the tests know"),
+      pds: "http://localhost:9",
+    )
+  let response =
+    simulate.request(http.Get, "/oauth/login?return_to=/pursuits")
+    |> account.oauth_routes(["login"], conn, auth)
+  let _ = sqlight.close(conn)
+  assert response.status == 303
+  let assert Ok(location) = list.key_find(response.headers, "location")
+  assert string.starts_with(location, "/pursuits?signin_error=")
+  assert string.contains(location, "sign-in%20server")
 }
 
 /// After sign-in we only ever send the browser back to a path on this site.

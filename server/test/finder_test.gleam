@@ -1279,22 +1279,15 @@ pub fn a_tagged_link_is_counted_and_remembered_test() {
     ]
 }
 
-pub fn a_notice_page_offers_a_post_and_a_link_to_pass_on_test() {
+pub fn a_notice_page_offers_a_link_to_pass_on_test() {
   let #(path, conn, model) = database("share")
   let _ = sqlight.close(conn)
   let #(status, page) = get(context(path, model), "/notices/jan-1")
   assert status == 200
   assert string.contains(page, "Know someone who should bid on this?")
-  assert string.contains(
-    page,
-    "href=\"https://bsky.app/intent/compose?text=Open%20now%3A%20Janitorial%20Services",
-  )
-  // The post's link says where it was posted; the link to copy does not.
-  assert string.contains(
-    page,
-    "%2Fnotices%2Fjan-1%3Ffrom%3Dbluesky\">Post on Bluesky</a>",
-  )
+  // The link to copy carries no tag of where it was posted.
   assert string.contains(page, "/notices/jan-1\"></label>")
+  assert !string.contains(page, "bsky.app")
   assert !string.contains(page, "<script")
 }
 

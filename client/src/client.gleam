@@ -1110,8 +1110,9 @@ fn header(model: Model) -> Element(Msg) {
   )
 }
 
-/// Sign in with an atproto account (Bluesky or any PDS), publish your
-/// profile to it, sign out. Left out on a copy that has sign-in off.
+/// Sign in with a Vindor account, or create one, on Vindor's own account
+/// server's page (email and password there, nothing typed here); publish
+/// your profile to it, sign out. Left out on a copy that has sign-in off.
 fn account(model: Model) -> List(Element(Msg)) {
   use <- bool.guard(!model.signin, [])
   case model.me {
@@ -1134,32 +1135,36 @@ fn account(model: Model) -> List(Element(Msg)) {
       ]),
     ]
     None -> [
-      html.form(
-        [
-          class("signin"),
-          attribute.method("get"),
-          attribute.action("/oauth/login"),
-        ],
-        [
-          input.input([
-            input.small(),
-            attribute.name("handle"),
-            attribute.placeholder("you.bsky.social"),
-            attribute.aria_label("Your Bluesky handle"),
-            attribute.required(True),
-          ]),
-          html.input([
-            attribute.type_("hidden"),
-            attribute.name("return_to"),
-            attribute.value(route.to_path(model.route)),
-          ]),
-          button.submit([button.outline(), button.small()], [
-            html.text("Sign in with Bluesky"),
-          ]),
-        ],
-      ),
+      signin_form(model, "Sign in", [], [button.outline(), button.small()]),
+      signin_form(model, "Create account", [#("prompt", "create")], [
+        button.small(),
+      ]),
     ]
   }
+}
+
+/// A button that starts a sign-in at the account server: a plain form, so
+/// it works before the script has loaded.
+fn signin_form(
+  model: Model,
+  label: String,
+  fields: List(#(String, String)),
+  look: List(attribute.Attribute(Msg)),
+) -> Element(Msg) {
+  let hidden = fn(field: #(String, String)) {
+    html.input([
+      attribute.type_("hidden"),
+      attribute.name(field.0),
+      attribute.value(field.1),
+    ])
+  }
+  html.form(
+    [class("signin"), attribute.method("get"), attribute.action("/oauth/login")],
+    list.append(
+      list.map([#("return_to", route.to_path(model.route)), ..fields], hidden),
+      [button.submit(look, [html.text(label)])],
+    ),
+  )
 }
 
 fn not_found(path: String) -> Element(Msg) {

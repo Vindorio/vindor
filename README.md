@@ -17,8 +17,9 @@ It does six things, and has a Monitor screen to watch the first three:
    `docs/prd/pursuit.md`.
 5. **Stats.** Six questions about government contracting, answered from open public data,
    with every source checked. See [Stats](#stats) and `docs/prd/stats.md`.
-6. **Your own account.** Sign in with a Bluesky (AT Protocol) account and publish your
-   business profile as a record in your own repository. See
+6. **Your own account.** Create a Vindor account (an AT Protocol account on Vindor's own
+   account server, rookery) and publish your business profile as a record in your own
+   repository. See
    [The AT Protocol](#the-at-protocol) and `docs/prd/atproto.md`.
 
 The server is Gleam on Erlang (wisp, mist, SQLite). The page is a
@@ -577,9 +578,14 @@ Jetstream sending it back. Those need a real account.
 
 ## The AT Protocol
 
-Sign in from the top bar with a Bluesky handle, or a handle on any other AT Protocol server.
-Vindor is an OAuth client: your password never comes here, and the tokens it gets stay on the
-server, encrypted. "Publish profile" then writes your profile to your own repository as an
+Members' accounts live on Vindor's own account server,
+rookery (`VINDOR_PDS_URL`, a Gleam project of its own): an AT Protocol personal
+data server, with a portable `did:plc` identity for each account. "Sign in" and "Create
+account" in the top bar open rookery's own page, where you sign in, or make an account, with
+your email and a password. Vindor is an OAuth client: your password never comes here, and the
+tokens it gets stay on the server, encrypted. Only Vindor accounts sign in: after the token
+exchange, the account's identity document must name `VINDOR_PDS_URL` as its server, and an
+account from any other server is refused with a plain message. "Publish profile" then writes your profile to your own repository as an
 `io.vindor.teaming.profile` record. It is public, and it is yours: delete it with any
 AT Protocol tool and it is gone from Vindor too.
 
@@ -622,7 +628,7 @@ it back.
 
 | Endpoint | What it does |
 |---|---|
-| `GET /oauth/login?handle=…` | Start a sign-in |
+| `GET /oauth/login` | Start a sign-in on rookery's page; `?prompt=create` asks it for its sign-up form |
 | `POST /oauth/logout` | Sign out |
 | `GET /api/me` | Who is signed in |
 | `POST /api/me/profile` | Publish your profile to your repository |

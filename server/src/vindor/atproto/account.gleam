@@ -1,7 +1,10 @@
-//// Sign in with an atproto account (Bluesky or any PDS), and act as it.
+//// Sign in with a Vindor account, and act as it. Accounts live on Vindor's
+//// own account server, rookery (`VINDOR_PDS_URL`); an account from any
+//// other server is refused after the token exchange.
 ////
 //// GET  /oauth/client-metadata.json   the client document (hosted mode)
-//// GET  /oauth/login?handle=…         start a sign-in, redirect to the PDS
+//// GET  /oauth/login                  start a sign-in at rookery's page
+//// GET  /oauth/login?prompt=create    the same, asking it for its sign-up form
 //// GET  /oauth/callback               finish it, set the session cookie
 //// POST /oauth/logout                 forget the session
 //// GET  /api/me                       who is signed in
@@ -13,6 +16,7 @@
 //// The browser only ever holds a signed cookie with a session id. Tokens
 //// and keys stay on the server, sealed (`vindor/atproto/sessions`).
 
+import envoy
 import gleam/http
 import gleam/json
 import gleam/list
@@ -24,7 +28,6 @@ import gleam/time/timestamp
 import gleam/uri
 import sqlight.{type Connection}
 import vindor/atproto/board
-import vindor/atproto/identity
 import vindor/atproto/log
 import vindor/atproto/note
 import vindor/atproto/oauth.{type Session}
@@ -33,14 +36,15 @@ import vindor/atproto/sessions
 import vindor/atproto/teaming
 import vindor/atproto/vault.{type Vault}
 import vindor/clock
+import vindor/config
 import vindor/db
 import vindor/finder/sources
 import wisp.{type Request, type Response}
 
-/// What sign-in needs: who we are to the authorization server, and the key
-/// that seals what we store.
+/// What sign-in needs: who we are to the authorization server, the key
+/// that seals what we store, and the account server members sign in at.
 pub type Auth {
-  Auth(config: oauth.Config, vault: Vault)
+  Auth(config: oauth.Config, vault: Vault, pds: String)
 }
 
 const cookie = "vindor_session"
@@ -50,11 +54,12 @@ const cookie_age = 2_592_000
 
 /// `public_url` (VINDOR_OAUTH_URL) is where this server can be reached from
 /// the internet. Without it, the spec's localhost development client is
-/// used, which needs no hosting.
+/// used, which needs no hosting. The account server is `VINDOR_PDS_URL`.
 pub fn auth(public_url: Option(String), port: Int, secret: String) -> Auth {
   Auth(
     config: oauth.config(public_url, port, oauth.default_scope()),
     vault: vault.from_secret(secret),
+    pds: config.pds_url(envoy.get),
   )
 }
 
@@ -86,26 +91,26 @@ pub fn oauth_routes(
   }
 }
 
-/// GET /oauth/login?handle=…&return_to=/…
+/// GET /oauth/login?return_to=/…[&prompt=create]
+///
+/// There is no handle to type: the person signs in, or creates an account,
+/// on the account server's own page, with their email and password.
 fn login(req: Request, conn: Connection, auth: Auth) -> Response {
   let query = wisp.get_query(req)
   let return_to =
     list.key_find(query, "return_to")
     |> result.try(local_path)
     |> result.unwrap("/")
+  let prompt = case list.key_find(query, "prompt") {
+    Ok("create") -> Some("create")
+    _ -> None
+  }
   let started = {
-    use handle <- result.try(
-      list.key_find(query, "handle")
-      |> result.try(identity.normalize_handle)
-      |> result.replace_error(
-        "That doesn't look like a handle. It should look like you.bsky.social.",
-      ),
-    )
     use #(url, pending) <- result.try(
-      oauth.begin(auth.config, handle, return_to)
+      oauth.begin_at(auth.config, auth.pds, prompt, return_to)
       |> result.map_error(fn(reason) {
         note.warning("auth", "sign-in could not start", [
-          #("handle", handle),
+          #("pds", auth.pds),
           #("reason", reason),
         ])
         reason
@@ -115,7 +120,13 @@ fn login(req: Request, conn: Connection, auth: Auth) -> Response {
       sessions.save_pending(conn, auth.vault, pending)
       |> result.replace_error("We couldn't start the sign-in. Try again."),
     )
-    note.info("auth", "sign-in started", [#("did", pending.did)])
+    note.info("auth", "sign-in started", [
+      #("pds", auth.pds),
+      #("create", case prompt {
+        Some(_) -> "yes"
+        None -> "no"
+      }),
+    ])
     Ok(url)
   }
   case started {
