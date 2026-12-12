@@ -26,7 +26,10 @@ create table if not exists atproto_events (
   received_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   time_us integer not null, kind text not null, did text not null,
   collection text not null default '', rkey text not null default '',
-  op text not null default '', raw text not null);
+  op text not null default '', raw text not null,
+  -- How the event got here: 'jetstream' (the reader), 'import' (a file of
+  -- an older log) or 'backfill' (read from the account's own server).
+  via text not null default 'jetstream');
 -- Jetstream is resumed a few seconds early, so the same event can arrive
 -- twice; the second copy is dropped here.
 create unique index if not exists atproto_events_once
@@ -50,6 +53,27 @@ pub type StoredRecord {
   )
 }
 
+/// Create the tables, and bring a database from before `via` up to date.
+pub fn migrate(conn: Connection) -> Result(Nil, sqlight.Error) {
+  use _ <- result.try(sqlight.exec(schema, conn))
+  use have <- result.try(sqlight.query(
+    "select count(*) from pragma_table_info('atproto_events')
+     where name = 'via'",
+    on: conn,
+    with: [],
+    expecting: decode.at([0], decode.int),
+  ))
+  case have {
+    [0] ->
+      sqlight.exec(
+        "alter table atproto_events
+         add column via text not null default 'jetstream'",
+        conn,
+      )
+    _ -> Ok(Nil)
+  }
+}
+
 /// Append one raw Jetstream event to the log and fold it into `records`.
 /// Returns False when the event was already in the log.
 pub fn append(
@@ -57,11 +81,22 @@ pub fn append(
   event: Event,
   raw: String,
 ) -> Result(Bool, sqlight.Error) {
+  append_from(conn, event, raw, "jetstream")
+}
+
+/// The same, for an event that did not come from the reader: `via` is
+/// "import" or "backfill". Such an event never moves the reader's cursor.
+pub fn append_from(
+  conn: Connection,
+  event: Event,
+  raw: String,
+  via: String,
+) -> Result(Bool, sqlight.Error) {
   let #(kind, collection, rkey, op) = describe(event)
   use rows <- result.try(sqlight.query(
     "insert or ignore into atproto_events
-       (time_us, kind, did, collection, rkey, op, raw)
-     values (?, ?, ?, ?, ?, ?, ?) returning seq",
+       (time_us, kind, did, collection, rkey, op, raw, via)
+     values (?, ?, ?, ?, ?, ?, ?, ?) returning seq",
     on: conn,
     with: [
       sqlight.int(event.time_us),
@@ -71,6 +106,7 @@ pub fn append(
       sqlight.text(rkey),
       sqlight.text(op),
       sqlight.text(raw),
+      sqlight.text(via),
     ],
     expecting: decode.at([0], decode.int),
   ))
@@ -236,10 +272,12 @@ pub fn replay(conn: Connection) -> Result(Int, sqlight.Error) {
   }
 }
 
-/// Where to resume Jetstream: the newest `time_us` in the log.
+/// Where to resume Jetstream: the newest `time_us` the reader itself
+/// received. Imported and backfilled events do not count: they say nothing
+/// about how far the reader got.
 pub fn cursor(conn: Connection) -> Option(Int) {
   sqlight.query(
-    "select max(time_us) from atproto_events",
+    "select max(time_us) from atproto_events where via = 'jetstream'",
     on: conn,
     with: [],
     expecting: decode.at([0], decode.optional(decode.int)),
@@ -257,6 +295,26 @@ pub fn known_dids(conn: Connection) -> List(String) {
     on: conn,
     with: [],
     expecting: decode.at([0], decode.string),
+  )
+  |> result.unwrap([])
+}
+
+/// The records we hold for one account in one collection: each key with
+/// its cid.
+pub fn held(
+  conn: Connection,
+  did: String,
+  collection: String,
+) -> List(#(String, String)) {
+  sqlight.query(
+    "select rkey, cid from records where did = ? and collection = ?",
+    on: conn,
+    with: [sqlight.text(did), sqlight.text(collection)],
+    expecting: {
+      use rkey <- decode.field(0, decode.string)
+      use cid <- decode.field(1, decode.string)
+      decode.success(#(rkey, cid))
+    },
   )
   |> result.unwrap([])
 }
@@ -333,4 +391,4 @@ fn describe(event: Event) -> #(String, String, String, String) {
 }
 
 @external(erlang, "vindor_atproto_ffi", "encode_json")
-fn encode_json(value: Dynamic) -> String
+pub fn encode_json(value: Dynamic) -> String

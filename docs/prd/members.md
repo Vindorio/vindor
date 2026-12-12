@@ -1,6 +1,6 @@
 # Members sign in on Vindor and find each other
 
-Status: in progress since 2026-12-11. Steps 1 to 3 are built and tested here; turning it on for the
+Status: in progress since 2026-12-11. Steps 1 to 4 are built and tested here; turning it on for the
 public site (two variables and a deploy) waits for the owner · Epic: `T371` · Roadmap:
 `docs/roadmap.md`
 
@@ -73,6 +73,17 @@ The old repo had all of this working on Postgres. This stage brings it over on S
    to `atproto_events` (the unique index makes a second import harmless). Then a backfill
    command asks each known account's own server for its current `io.vindor.teaming.*` records,
    so anything the log missed is caught and anything since deleted is dropped.
+   *Built 2026-12-11:* `make backfill` (`vindor/atproto/backfill.gleam`) asks a relay which
+   accounts have records of our types (`com.atproto.sync.listReposByCollection`), then each
+   account's own server for them (`com.atproto.repo.listRecords`), and appends what is new,
+   changed or gone to the log. It needs no list of accounts and no access to the old site.
+   `make import-log FILE=…` (`vindor/atproto/old_log.gleam`) appends a file of older events,
+   bare or in the old finder's envelope. Each logged event now says how it came (`via`:
+   jetstream, import or backfill), and only Jetstream's own events move the reader's cursor.
+   *Found the same day:* both public relays list no account with any `io.vindor.teaming.*`
+   record. The old site left no member records on the network, so there is nobody to bring
+   over, and the old `at.record.v1` topic need not be exported for this. Run `make backfill`
+   on the public copy after it goes live, and again whenever the reader has been down.
 5. **A public page per notice, and a reader that says when it is unwell.** The notice page
    lists the members going for it and is readable without JavaScript. A health check fails when
    the Jetstream reader is down or has been silent too long, and a watchdog restarts a reader

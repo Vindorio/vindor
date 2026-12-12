@@ -153,7 +153,7 @@ commit;
 pub fn migrate(conn: Connection) -> Result(Nil, sqlight.Error) {
   use _ <- result.try(sqlight.exec(schema, conn))
   // The atproto event log, the records folded from it, and sign-ins.
-  use _ <- result.try(sqlight.exec(atproto_log.schema, conn))
+  use _ <- result.try(atproto_log.migrate(conn))
   use _ <- result.try(sqlight.exec(atproto_sessions.schema, conn))
   use _ <- result.try(sqlight.exec(atproto_board.schema, conn))
   // The board is built from the log. When its tables or checks have

@@ -26,7 +26,7 @@ DB = server/vindor.db
 # Where a checkout of ui_system is, for `make ui-css` and `make vendor-ui`.
 UI_SYSTEM ?= $(HOME)/github/_gleam/ui_system
 
-.PHONY: run model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest replay
+.PHONY: run model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest replay backfill import-log
 
 run: $(MODEL) $(BUNDLE)
 	cd server && $(GLEAM) run
@@ -89,6 +89,16 @@ pull:
 # teaming board) and build it again from the log. The log is not touched.
 replay:
 	cd server && $(GLEAM) run -m vindor/atproto/replay
+
+# Ask the network what members' records are now: a relay for the accounts,
+# each account's own server for the records. Appends what is new, changed
+# or gone to the event log. Public data; nobody signs in.
+backfill:
+	cd server && $(GLEAM) run -m vindor/atproto/backfill
+
+# Append a file of older events (one JSON object a line) to the event log.
+import-log:
+	cd server && VINDOR_IMPORT_FILE="$(abspath $(FILE))" $(GLEAM) run -m vindor/atproto/old_log
 
 # Load data/notices.jsonl into the database: new, changed and closed notices.
 ingest: $(MODEL)

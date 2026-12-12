@@ -56,6 +56,8 @@ make        # http://127.0.0.1:3000
 | `make leads-go` | Ask Jev and print the board: about 780 requests, about $0.05 |
 | `make stats-data` | Fetch the open data behind the Stats pages into `server/stats.db` |
 | `make replay` | Rebuild the atproto records and the teaming board from the event log |
+| `make backfill` | Ask the network what members' records are now, and log what is new, changed or gone. Public data; nobody signs in |
+| `make import-log FILE=…` | Append a file of older Jetstream events to the event log |
 | `make stats-suggest` | Ask Jev whether each matching name is distinctive: 9 questions, about $0.0001. One reason behind each card's suggestion |
 
 ### The Jev key
@@ -506,8 +508,7 @@ client/vendor/ui_system/       a copy of ui_system (make vendor-ui)
 - On the public copy each signed-in member has a profile of their own, and that is all a
   member can change there: pursuits, the alert and Jev stay with a copy on your own computer.
   The rest of the members work is in `docs/prd/members.md`.
-- A notice has no public page of its own yet, and members who joined on the old site are not
-  listed until their records are imported (same PRD, steps 4 and 5).
+- A notice has no public page of its own yet (same PRD, step 5).
 - A pursuit's facts are typed in by hand, and Jev reads a notice once, when tracking
   starts. Guidance at each stage, the makegov pipeline and notifications for tracked
   notices are the next epics in `docs/prd/pursuit.md`.
@@ -531,6 +532,12 @@ is deactivated or taken down is hidden, and shown again if it comes back.
 
 `make replay` throws away `records` and the board and builds them again from the log. The
 log itself is never changed.
+
+The reader only sees what happens while it runs. `make backfill` fills the gaps: a relay
+(`VINDOR_RELAY`, by default `https://relay1.us-west.bsky.network`) says which accounts have
+records of Vindor's types, and each account's own server lists them. What is new, changed or
+gone is appended to the log, marked as a backfill. A server that does not answer changes
+nothing. `VINDOR_BACKFILL_DIDS` names a file of extra accounts to ask, one DID a line.
 
 Once there is a member, matching and the partner search choose among the members. The 12
 made-up businesses a fresh copy starts with are used only while there is none.

@@ -415,6 +415,19 @@ pub fn posts(conn: Connection, notice: Option(String)) -> List(Post) {
   |> option.values
 }
 
+/// The handle we show for an account, if we know one.
+pub fn handle(conn: Connection, did: String) -> Option(String) {
+  sqlight.query(
+    "select handle from net_accounts where did = ?",
+    on: conn,
+    with: [sqlight.text(did)],
+    expecting: decode.at([0], decode.optional(decode.string)),
+  )
+  |> result.unwrap([])
+  |> list.first
+  |> result.unwrap(None)
+}
+
 /// The at:// URIs of one account's posts on one notice, newest first.
 /// Looked up before a write, so it does not ask whether the account is
 /// active.
