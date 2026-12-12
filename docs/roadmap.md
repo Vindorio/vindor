@@ -1,6 +1,6 @@
 # Roadmap
 
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-12
 
 The one page that says where Vindor is going and what is being worked on. Each piece of work has
 a PRD in `docs/prd/`. Ids like `T370` are epics on the owner's task board.
@@ -9,8 +9,9 @@ a PRD in `docs/prd/`. Ids like `T370` are epics on the owner's task board.
 
 1. **A free finder for first-time contractors:** the contracts a newcomer has a real shot at, and
    a way to team up for the rest.
-2. **Members who own their records:** a business signs in with an AT Protocol account. What it
-   posts is a public record in its own repository, and Vindor is one reader of it.
+2. **Members who own their records, on Vindor's own network:** a business creates its account
+   on rookery, the AT Protocol account server Vindor runs. What it posts is a public record in
+   its own repository, which it can take elsewhere, and Vindor is one reader of it.
 3. **Open search over the contract graph:** who wins what, who subs it out, who mentors whom,
    searched in plain words, with the vectors published so anyone can rebuild it.
 4. **An open stream and a company link:** the government events published for anyone on the
@@ -39,7 +40,8 @@ arm, the ArcadeDB trial, the Grafana setup.
 
 | Work | PRD | Epic | Left to do |
 |---|---|---|---|
-| Stage A of the move | above | `T369`, `T370` | See the table above |
+| Rookery: Vindor's own account server | `~/github/_gleam/rookery/docs/prd/pds.md` | `T374` to `T377` | Decided 2026-12-12: members live on Vindor's own network, not on accounts from Bluesky or other servers. Rookery is finished as a standalone server first. `T374` (signed repositories) is in progress |
+| Stage A of the move | above | `T369`, `T370` | See the table above. The last step of `T369` (sign in with a Bluesky account) is replaced by `T378` |
 | Pursuits: track a notice to its result | `docs/prd/pursuit.md` | `T337` | In review |
 | Procurement stats | `docs/prd/stats.md` | `T319`, `T333`, `T335` | One step on `T319`; `T333` in review; `T335` in progress |
 | Each model tier chosen by an eval | `docs/prd/model-evals.md` | `T366` | The name-match eval has run (`docs/eval-report.md`); the other tiers have not |
@@ -49,6 +51,7 @@ arm, the ArcadeDB trial, the Grafana setup.
 | Work | PRD | Epic | Notes |
 |---|---|---|---|
 | Stage B, then C1, then C2 | above | `T371`, `T372`, `T373` | In that order |
+| Vindor runs on its own network | `docs/prd/own-network.md` (to be written) | `T378` | After rookery. Sign up and sign in on rookery; the reader follows rookery's stream; "Sign in with Bluesky" goes. Hosting rookery is a new Railway service, about $2.70 a month, on the owner's yes |
 | Jev guides each pursuit stage | `docs/prd/pursuit.md` | `T338` | |
 | Notices from Tango, and who holds the work now | `docs/prd/pursuit.md` | `T339` | Needs a Tango key |
 | Notifications follow your pursuits | `docs/prd/pursuit.md` | `T340` | |
@@ -59,6 +62,7 @@ Each gets its PRD read again, or written, before work starts.
 
 | Work | PRD | Epic | What is already decided |
 |---|---|---|---|
+| The open data platform | `docs/prd/open-data-platform.md` (to be written) | `T379` | Added by the owner 2026-12-12, to run after rookery. Scope not written yet: its first step is the PRD. The open stream below, the published vectors and the Stats data are the parts that exist or are planned |
 | Open government-data stream and company link | `docs/prd/open-stream-and-company-link.md` | `T170` | After stage C. The stream is built on the event log |
 | Entities: a DID for every business | `docs/prd/entities.md` | `T306` | After the company link. The business can claim its record |
 | Jev reads the event log | `docs/prd/atproto.md`, "Later" | none | A daily check-in over what is new |

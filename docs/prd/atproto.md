@@ -3,6 +3,10 @@
 Status: M1 has one step left, the sign-in round trip with a real account (written 2026-12-11,
 updated 2026-12-11) · Epic: `T369` · What comes after: `docs/roadmap.md`
 
+> **2026-12-12:** the owner decided members live on Vindor's own account server, rookery
+> (`T374` to `T378`), with Vindor accounts only. Sign-in with accounts from other servers, and
+> the Jetstream reader, are replaced in `T378`. What is described below is what runs until then.
+
 ## Why
 
 From the owner's handwritten notes (emailed 2026-12-11):
