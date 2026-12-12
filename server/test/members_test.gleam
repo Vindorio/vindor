@@ -18,6 +18,8 @@ import vindor/atproto/log
 import vindor/atproto/repo
 import vindor/config
 import vindor/db
+import vindor/ingest
+import vindor/matcher
 import vindor/members
 import vindor/router
 import vindor/vectors
@@ -188,6 +190,77 @@ pub fn matches_are_for_the_members_own_profile_test() {
       ctx,
     ))
   assert string.contains(body, "\"name\":\"" <> sample_name(ctx) <> "\"")
+}
+
+/// A notice in the database that no ingest has closed yet.
+fn a_listed_notice(id: String, deadline: String) -> db.Contract {
+  db.Contract(
+    id:,
+    title: "Structured cabling and fiber for building " <> id,
+    agency: "GENERAL SERVICES ADMINISTRATION",
+    office: "PBS",
+    kind: "Solicitation",
+    naics: "238210",
+    set_aside: "SBA",
+    set_aside_label: "Total Small Business Set-Aside",
+    state: "VA",
+    deadline:,
+    link: "https://sam.gov/" <> id,
+    description: "Install structured cabling and fiber optic lines.",
+  )
+}
+
+/// Matches, Search and the count leave out a notice whose deadline has
+/// passed, though no ingest has marked it closed.
+pub fn a_notice_past_its_deadline_is_not_matched_or_found_test() {
+  let ctx = context("past-due", False)
+  let assert Ok(conn) = db.open(ctx.db_path)
+  // Listed in 1999: both were open then, and this ingest takes the sample out.
+  ingest.apply(
+    conn,
+    [
+      a_listed_notice("closed-in-2000", "2000-01-01"),
+      a_listed_notice("open-until-2099", "2099-01-01"),
+    ],
+    "1999-12-01T06:00:00Z",
+  )
+  let _ = db.embed_missing(conn, ctx.model)
+  let assert Ok(profile) = db.profile(conn)
+  let shortlist = fn(today) {
+    let #(found, pool) =
+      matcher.candidates(
+        conn,
+        profile,
+        ctx.model,
+        matcher.Options(
+          db_path: ctx.db_path,
+          key: None,
+          limit: 40,
+          only: None,
+          today:,
+        ),
+      )
+    #(
+      list.map(found, fn(c) { c.contract.id }) |> list.sort(string.compare),
+      pool,
+    )
+  }
+  assert shortlist("1999-12-15") == #(["closed-in-2000", "open-until-2099"], 2)
+  assert shortlist("2000-01-01") == #(["closed-in-2000", "open-until-2099"], 2)
+  assert shortlist("2000-01-02") == #(["open-until-2099"], 1)
+  let _ = sqlight.close(conn)
+
+  // Through the site, on today's date.
+  let get = fn(path) {
+    simulate.read_body(router.handle(simulate.request(http.Get, path), ctx))
+  }
+  assert string.contains(get("/api/status"), "\"contracts\":1,")
+  let matches = get("/api/matches?limit=40")
+  assert string.contains(matches, "open-until-2099")
+  assert !string.contains(matches, "closed-in-2000")
+  let found = get("/api/search?q=fiber%20cabling&kind=contract")
+  assert string.contains(found, "open-until-2099")
+  assert !string.contains(found, "closed-in-2000")
 }
 
 pub fn a_member_can_write_nothing_else_test() {
@@ -457,7 +530,7 @@ pub fn the_partner_pool_is_the_members_once_there_are_any_test() {
 /// A notice this copy knows about.
 fn a_notice(ctx: router.Context) -> String {
   let assert Ok(conn) = db.open(ctx.db_path)
-  let assert [contract, ..] = db.contracts(conn)
+  let assert [contract, ..] = db.every_contract(conn)
   let _ = sqlight.close(conn)
   contract.id
 }

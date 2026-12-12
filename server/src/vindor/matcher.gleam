@@ -157,6 +157,9 @@ pub type Options {
     /// Look only at these contracts (the alert passes the new ones). `None`
     /// means every open contract.
     only: Option(List(String)),
+    /// Today's date (YYYY-MM-DD): a notice past its deadline is not a
+    /// candidate.
+    today: String,
   )
 }
 
@@ -193,16 +196,16 @@ pub fn candidates(
   // Rank every open contract by similarity without loading its text: an
   // id and a NAICS code each, and the vectors as SQLite stores them.
   let index = case options.only {
-    None -> db.contract_index(conn)
+    None -> db.contract_index(conn, options.today)
     Some(ids) -> {
       let wanted = set.from_list(ids)
-      db.contract_index(conn)
+      db.contract_index(conn, options.today)
       |> list.filter(fn(row) { set.contains(wanted, row.0) })
     }
   }
   let pool = list.length(index)
   let naics_of = dict.from_list(index)
-  let blobs = db.contract_blobs(conn)
+  let blobs = db.contract_blobs(conn, options.today)
   let closest =
     vectors.scores(profile_vector, blobs)
     |> list.filter_map(fn(hit) {

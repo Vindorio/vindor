@@ -324,8 +324,13 @@ fn notice(id: String, deadline: String, description: String) -> db.Contract {
   )
 }
 
+/// The notices open on the first day of these tests.
 fn open_ids(conn: sqlight.Connection) -> List(String) {
-  db.contract_index(conn)
+  open_ids_on(conn, "2026-12-01")
+}
+
+fn open_ids_on(conn: sqlight.Connection, today: String) -> List(String) {
+  db.contract_index(conn, today)
   |> list.map(fn(row) { row.0 })
   |> list.sort(string.compare)
 }
@@ -387,6 +392,24 @@ pub fn ingest_adds_changes_and_closes_test() {
   assert third.added == 0
   assert third.changed == 0
   assert third.withdrawn == 0
+}
+
+/// A notice stays `active` until an ingest runs. Its deadline closes it
+/// on the day, ingest or not.
+pub fn a_notice_past_its_deadline_is_not_open_test() {
+  use conn <- memory
+  ingest.apply(
+    conn,
+    [notice("soon", "2026-12-05", "one"), notice("later", "2026-12-20", "two")],
+    "2026-12-01T06:00:00Z",
+  )
+  assert open_ids_on(conn, "2026-12-05") == ["later", "soon"]
+  assert db.open_contracts(conn, "2026-12-05") == 2
+  // The next day, with no ingest in between.
+  assert open_ids_on(conn, "2026-12-06") == ["later"]
+  assert db.open_contracts(conn, "2026-12-06") == 1
+  // It is still known, for a pursuit or a post that names it.
+  assert list.length(db.contracts_by_ids(conn, ["soon"])) == 1
 }
 
 pub fn ingest_closes_nothing_when_too_many_go_missing_test() {

@@ -418,6 +418,9 @@ read at the source) is listed on `/stats/review` with how it ended up:
   `scripts/refresh-contracts.py`: it uses a copy of the file in a checkout of the earlier
   vindor-atproto repo when `VINDOR_LEGACY_REPO` points at one, or downloads it (about 200 MB),
   and keeps notices due at least 4 days out.
+  A notice is open while SAM.gov lists it and its deadline has not passed. The sample's
+  deadlines are real, so it thins out with time (the last closes in 2031): when Matches says
+  "No open notices", `make data` fetches a new sample and `make pull` today's full list.
 - `server/priv/seed/partners.jsonl`: 12 made-up businesses.
   The first one, Ridgeline IT Solutions, is your profile until you edit it.
 

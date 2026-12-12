@@ -418,7 +418,7 @@ fn status(conn: sqlight.Connection, ctx: Context) -> Response {
     ),
     #("jev_model", json.string(jev.model)),
     #("recipe", json.string(vectors.recipe)),
-    #("contracts", json.int(db.open_contracts(conn))),
+    #("contracts", json.int(db.open_contracts(conn, clock.today()))),
     #("partners", json.int(db.count(conn, "partners"))),
     #("vectors", json.int(db.count(conn, "vectors"))),
     #("cached_answers", json.int(db.count(conn, "jev_cache"))),
@@ -517,6 +517,7 @@ fn matches(
             key: ctx.jev_key(),
             limit:,
             only: option.None,
+            today: clock.today(),
           ),
         )
       json.object([
@@ -552,7 +553,12 @@ fn search(req: Request, conn: sqlight.Connection, ctx: Context) -> Response {
     Ok(vector) -> {
       let hits = case kind {
         "partner" -> vectors.nearest(vector, db.vectors_of(conn, kind), 20)
-        _ -> vectors.nearest_blobs(vector, db.contract_blobs(conn), 20)
+        _ ->
+          vectors.nearest_blobs(
+            vector,
+            db.contract_blobs(conn, clock.today()),
+            20,
+          )
       }
       let results = case kind {
         "partner" -> {
@@ -824,6 +830,7 @@ fn track(conn: sqlight.Connection, id: String, ctx: Context) -> Response {
                 key: ctx.jev_key(),
                 limit: 1,
                 only: option.None,
+                today: clock.today(),
               ),
             )
           let _ = pursuit.save_reading(conn, id, pursuit.reading_of(read, now))

@@ -769,7 +769,8 @@ pub fn main() -> Nil {
   let assert Ok(conn) = db.open(db_path)
   let assert Ok(Nil) = db.migrate(conn)
   let key = jev.env_key()
-  let options = matcher.Options(db_path:, key:, limit:, only: None)
+  let options =
+    matcher.Options(db_path:, key:, limit:, only: None, today: clock.today())
 
   // Whose board: the saved profile, or another firm's from a JSON file. A
   // board for another firm is saved under that firm's name.

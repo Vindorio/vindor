@@ -22,6 +22,7 @@ import gleam/time/duration
 import gleam/time/timestamp.{type Timestamp}
 import sqlight.{type Connection}
 import vindor/atproto/jetstream_live
+import vindor/clock
 import vindor/db.{type Check, Check}
 import vindor/model2vec.{type Model}
 import vindor/vectors
@@ -153,7 +154,7 @@ fn database(conn: Connection) -> #(String, String) {
   case db.setting(conn, "health_probe", "") {
     "1" -> #(
       "ok",
-      int.to_string(db.open_contracts(conn))
+      int.to_string(db.open_contracts(conn, clock.today()))
         <> " open contracts, "
         <> int.to_string(db.count(conn, "events"))
         <> " events",

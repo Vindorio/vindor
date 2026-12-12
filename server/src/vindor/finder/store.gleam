@@ -176,7 +176,7 @@ const columns = "c.id, c.title, c.agency, c.office, c.kind, c.naics,
 /// Notices that can still be answered: listed by SAM.gov and not past their
 /// deadline. `?` is today's date.
 /// An open notice, for a query that names `contracts` as `c`. Binds today.
-pub const open = "c.active = 1 and c.deadline >= ?"
+pub const open = db.is_open
 
 fn notice_row() -> decode.Decoder(Notice) {
   let text = decode.optional(decode.string)

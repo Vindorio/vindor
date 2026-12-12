@@ -125,9 +125,11 @@ with "Who does this kind of work", a company page and an industry page, at 1280 
 - The finder's pink button had pink words on it (1.9 to 1). They are dark ink now (5.3 to 1).
 - A notice title with no spaces made every card on a phone wider than the screen.
 
-Still open: the app's Matches and Search count a notice as open while `active = 1`, so a
-copy that has not ingested lately shows notices whose deadline has passed. The finder
-already leaves those out.
+Also found, and fixed the same day: the app's Matches, Search and counts called a notice open
+while `active = 1`, and only the ingest clears that, so a copy that had not ingested lately
+listed notices past their deadline (2,244 of 6,531 on a copy three days old). "Open" now has
+one definition, the finder's (`db.is_open`: listed, and the deadline has not passed), and
+the matcher, the search and the counts take today's date like the finder does.
 
 ## C2: the contract graph runs here, and the old repo retires (`T373`)
 

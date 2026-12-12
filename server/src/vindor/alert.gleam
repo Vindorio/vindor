@@ -223,7 +223,13 @@ pub fn build(
         conn,
         profile,
         model,
-        matcher.Options(db_path:, key:, limit: pool(conn), only: Some(ids)),
+        matcher.Options(
+          db_path:,
+          key:,
+          limit: pool(conn),
+          only: Some(ids),
+          today:,
+        ),
       )
   }
   let fresh = pick(judged, cutoff, max_items(conn))
@@ -914,7 +920,7 @@ pub fn status_json(conn: Connection, config: Config, today: String) -> Json {
     #("waiting", json.int(list.length(candidate_ids(conn, today)))),
     #("tracked", json.int(list.length(pursuit.ids(conn)))),
     #("emailed", json.int(db.count(conn, "alert_items"))),
-    #("open", json.int(db.open_contracts(conn))),
+    #("open", json.int(db.open_contracts(conn, today))),
     #("min_rank", json.float(min_rank(conn))),
     #("max_items", json.int(max_items(conn))),
     #("pool", json.int(pool(conn))),

@@ -339,15 +339,14 @@ fn insert_partner(conn: Connection, p: Partner) -> Nil {
 
 // --- reads ------------------------------------------------------------------
 
-pub fn contracts(conn: Connection) -> List(Contract) {
-  sqlight.query(
-    "select * from contracts where active = 1 order by deadline",
-    on: conn,
-    with: [],
-    expecting: contract_row(),
-  )
-  |> result.unwrap([])
-}
+/// A notice that can still be answered: SAM.gov lists it and its deadline
+/// has not passed. For a query that names `contracts` as `c`; the `?` is
+/// today's date (YYYY-MM-DD).
+///
+/// `active` alone is not enough. Only the ingest clears it, so between two
+/// ingests, and on a copy that never ingests, a notice stays `active` after
+/// its deadline.
+pub const is_open = "c.active = 1 and c.deadline >= ?"
 
 /// The partners to match and search over: the members on the network, or,
 /// while there are none, the made-up sample a fresh copy starts with. Real
@@ -1025,11 +1024,14 @@ pub fn set_active(conn: Connection, id: String, active: Bool) -> Nil {
 
 /// #(id, naics) of every open notice: enough to rank them without loading
 /// their text.
-pub fn contract_index(conn: Connection) -> List(#(String, String)) {
+pub fn contract_index(
+  conn: Connection,
+  today: String,
+) -> List(#(String, String)) {
   sqlight.query(
-    "select id, naics from contracts where active = 1",
+    "select c.id, c.naics from contracts c where " <> is_open,
     on: conn,
-    with: [],
+    with: [sqlight.text(today)],
     expecting: {
       use id <- decode.field(0, decode.string)
       use naics <- decode.field(1, decode.string)
@@ -1070,13 +1072,17 @@ pub fn every_contract(conn: Connection) -> List(Contract) {
 
 /// The stored vectors of every open contract, still as blobs, for
 /// `vectors.scores`.
-pub fn contract_blobs(conn: Connection) -> List(#(String, BitArray)) {
+pub fn contract_blobs(
+  conn: Connection,
+  today: String,
+) -> List(#(String, BitArray)) {
   sqlight.query(
     "select v.id, v.vec from vectors v
      join contracts c on c.id = v.id
-     where v.kind = 'contract' and v.recipe = ? and c.active = 1",
+     where v.kind = 'contract' and v.recipe = ?1 and c.active = 1
+       and c.deadline >= ?2",
     on: conn,
-    with: [sqlight.text(vectors.recipe)],
+    with: [sqlight.text(vectors.recipe), sqlight.text(today)],
     expecting: {
       use id <- decode.field(0, decode.string)
       use vec <- decode.field(1, decode.bit_array)
@@ -1086,8 +1092,10 @@ pub fn contract_blobs(conn: Connection) -> List(#(String, BitArray)) {
   |> result.unwrap([])
 }
 
-pub fn open_contracts(conn: Connection) -> Int {
-  scalar(conn, "select count(*) from contracts where active = 1", [])
+pub fn open_contracts(conn: Connection, today: String) -> Int {
+  scalar(conn, "select count(*) from contracts c where " <> is_open, [
+    sqlight.text(today),
+  ])
 }
 
 /// Open contracts and partners with no vector in the current recipe.

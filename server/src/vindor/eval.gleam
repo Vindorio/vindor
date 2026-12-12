@@ -26,6 +26,7 @@ import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import simplifile
+import vindor/clock
 import vindor/config
 import vindor/db
 import vindor/jev
@@ -78,7 +79,13 @@ pub fn main() -> Nil {
           profile,
           contract,
           model,
-          matcher.Options(db_path:, key:, limit: 1, only: None),
+          matcher.Options(
+            db_path:,
+            key:,
+            limit: 1,
+            only: None,
+            today: clock.today(),
+          ),
         )
       }
       let jev = case key {

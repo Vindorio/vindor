@@ -214,7 +214,9 @@ class Walk:
     def app_screens(self):
         self.go("/")
         self.shows("What to go after")
-        self.b.wait_for("closest contracts")
+        self.b.wait_for(
+            "No open notices" if self.status().get("contracts") == 0 else "closest contracts"
+        )
         for tab, words in [
             ("Search", "Search by meaning"),
             ("Pursuits", "The notices you follow"),
@@ -240,6 +242,9 @@ class Walk:
 
     def going(self):
         self.signed_in()
+        # The sample's deadlines are real dates, and they pass.
+        if self.status().get("contracts") == 0:
+            raise Skip("the sample has no open notices: run make data")
         self.b.wait_for("I'm going for this")
         self.b.click(text="I'm going for this")
         self.shows("What you bring", "Public. Saved in your own atproto repository")
@@ -249,6 +254,8 @@ class Walk:
 
     def take_down(self):
         self.signed_in()
+        if "Take down" not in self.b.text():
+            raise Skip("nothing was posted")
         self.b.click(text="Take down")
         self.b.wait_for("Take down", gone=True)
 

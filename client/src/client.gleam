@@ -1232,6 +1232,14 @@ fn matches_view(model: Model) -> Element(Msg) {
             }),
           ])
         Failed(why) -> failure(why)
+        // Nothing to rank: say why, not "0 closest contracts".
+        Loaded(Matches(matches: [], ..)) ->
+          html.p([class("muted no-open")], [
+            html.text(
+              "No open notices. Every notice this copy holds is past its "
+              <> "deadline or no longer listed.",
+            ),
+          ])
         Loaded(m) ->
           stack.stack([], [
             stack.stack([stack.packed()], [
