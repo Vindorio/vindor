@@ -1008,6 +1008,7 @@ fn view(model: Model) -> Element(Msg) {
   html.div([class("app"), theme.corners(theme.Square)], [
     header(model),
     html.div([attribute.classes([#("page", True), #("wide", wide)])], [
+      account_note(model),
       case model.route {
         route.Matches -> matches_view(model)
         route.Search -> search_view(model)
@@ -1019,8 +1020,51 @@ fn view(model: Model) -> Element(Msg) {
         route.Stats(_) -> element.map(stats.view(model.stats), StatsMsg)
         route.NotFound(path) -> not_found(path)
       },
+      status_line(model),
     ]),
   ])
+}
+
+/// What an account action said last ("Published at://…", or why it could
+/// not): a line under the bar, where a long message has room.
+fn account_note(model: Model) -> Element(Msg) {
+  case model.account_note {
+    "" -> element.none()
+    text ->
+      html.div([class("account-strip"), attribute.role("status")], [
+        html.p([class("muted account-note")], [html.text(text)]),
+      ])
+  }
+}
+
+/// Whether Jev is answering and how much there is to match: at the foot of
+/// every screen. In the bar these two pushed the tabs out of sight.
+fn status_line(model: Model) -> Element(Msg) {
+  case model.status {
+    None -> element.none()
+    Some(s) ->
+      html.footer([class("app-foot")], [
+        case s.jev {
+          "live" ->
+            badge.badge([badge.outline(), role.success()], [
+              badge.indicator([badge.live()]),
+              html.text("Jev live"),
+            ])
+          _ ->
+            badge.badge([badge.outline(), role.base()], [
+              html.text("Jev off: rules"),
+            ])
+        },
+        html.span([class("muted status-counts")], [
+          html.text(
+            thousands(s.contracts)
+            <> " contracts · "
+            <> thousands(s.partners)
+            <> " partners",
+          ),
+        ]),
+      ])
+  }
 }
 
 fn header(model: Model) -> Element(Msg) {
@@ -1051,44 +1095,18 @@ fn header(model: Model) -> Element(Msg) {
       link(route.Monitor, "Monitor", model.route == route.Monitor),
       link(route.Stats(route.Overview), "Stats", in_stats),
     ],
-    trailing: list.append(
-      [
-        // A plain page the server draws, so it opens outside the app.
-        html.a(
-          [
-            class("muted finder-link"),
-            attribute.href("/find"),
-            attribute.target("_blank"),
-          ],
-          [html.text("First-timer finder")],
-        ),
-        ..account(model)
-      ],
-      case model.status {
-        Some(s) -> [
-          case s.jev {
-            "live" ->
-              badge.badge([badge.outline(), role.success()], [
-                badge.indicator([badge.live()]),
-                html.text("Jev live"),
-              ])
-            _ ->
-              badge.badge([badge.outline(), role.base()], [
-                html.text("Jev off: rules"),
-              ])
-          },
-          html.span([class("muted status-counts")], [
-            html.text(
-              thousands(s.contracts)
-              <> " contracts · "
-              <> thousands(s.partners)
-              <> " partners",
-            ),
-          ]),
-        ]
-        None -> []
-      },
-    ),
+    trailing: [
+      // A plain page the server draws, so it opens outside the app.
+      html.a(
+        [
+          class("muted finder-link"),
+          attribute.href("/find"),
+          attribute.target("_blank"),
+        ],
+        [html.text("First-timer finder")],
+      ),
+      ..account(model)
+    ],
   )
 }
 
@@ -1096,17 +1114,12 @@ fn header(model: Model) -> Element(Msg) {
 /// profile to it, sign out. Left out on a copy that has sign-in off.
 fn account(model: Model) -> List(Element(Msg)) {
   use <- bool.guard(!model.signin, [])
-  let note = case model.account_note {
-    "" -> element.none()
-    text ->
-      html.span([class("muted account-note"), attribute.role("status")], [
-        html.text(text),
-      ])
-  }
   case model.me {
     Some(me) -> [
       badge.badge([badge.outline(), role.success()], [
-        html.text("@" <> me.handle),
+        html.span([class("handle"), attribute.title("@" <> me.handle)], [
+          html.text("@" <> me.handle),
+        ]),
       ]),
       button.button(
         [
@@ -1119,7 +1132,6 @@ fn account(model: Model) -> List(Element(Msg)) {
       html.form([attribute.method("post"), attribute.action("/oauth/logout")], [
         button.submit([button.ghost(), button.small()], [html.text("Sign out")]),
       ]),
-      note,
     ]
     None -> [
       html.form(
@@ -1146,7 +1158,6 @@ fn account(model: Model) -> List(Element(Msg)) {
           ]),
         ],
       ),
-      note,
     ]
   }
 }
@@ -1213,7 +1224,13 @@ fn matches_view(model: Model) -> Element(Msg) {
       case model.matches {
         NotAsked -> element.none()
         Loading ->
-          html.p([class("muted")], [html.text("Jev is reading each notice…")])
+          html.p([class("muted")], [
+            // Without a key the rules rank; say Jev only when Jev is asked.
+            html.text(case model.status {
+              Some(Status(jev: "live", ..)) -> "Jev is reading each notice…"
+              _ -> "Finding the closest notices…"
+            }),
+          ])
         Failed(why) -> failure(why)
         Loaded(m) ->
           stack.stack([], [

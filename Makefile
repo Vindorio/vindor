@@ -26,7 +26,7 @@ DB = server/vindor.db
 # Where a checkout of ui_system is, for `make ui-css` and `make vendor-ui`.
 UI_SYSTEM ?= $(HOME)/github/_gleam/ui_system
 
-.PHONY: run model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest replay backfill import-log picks numbers sources graph graph-vectors graph-check graph-pack
+.PHONY: run model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest replay backfill import-log picks numbers sources graph graph-vectors graph-check graph-pack browser-check
 
 run: $(MODEL) $(BUNDLE)
 	cd server && $(GLEAM) run
@@ -57,6 +57,14 @@ vendor-ui:
 test: $(MODEL)
 	cd server && $(GLEAM) test
 	cd client && $(GLEAM) test
+
+# Walk the site in a headless browser, signed out and as a made-up member,
+# at a desktop and a phone width. Needs chromium and chromedriver. It starts
+# its own dev server (`gleam dev`: a fresh sample database under
+# server/build/browser, a stand-in for a member's own server) and stops it.
+# Pictures of every step: server/build/browser/shots. ARGS="--only 390" etc.
+browser-check: $(MODEL) $(BUNDLE)
+	VINDOR_DEV_CMD="$(GLEAM) dev" scripts/browser-check.py $(ARGS)
 
 # Score the rules, and Jev when there is a key, against priv/eval/golden.jsonl.
 eval: $(MODEL)

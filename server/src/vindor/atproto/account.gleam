@@ -240,10 +240,14 @@ fn me_fields(session: Option(Session)) -> List(#(String, json.Json)) {
 
 /// POST /api/me/profile: write your profile to your own repo. `profile` is
 /// the one to publish, or why there is none: the router knows whose it is.
+/// `put` writes to the member's server (`going.Pds.put`), so a test or the
+/// dev server can stand in for it.
 pub fn publish_profile(
   req: Request,
   conn: Connection,
   auth: Auth,
+  put: fn(Session, String, String, json.Json) ->
+    Result(#(repo.Written, Session), String),
   profile: Result(db.Profile, String),
 ) -> Response {
   case current(req, conn, auth), profile {
@@ -265,9 +269,7 @@ pub fn publish_profile(
           first_contract: p.first_contract,
           now:,
         )
-      case
-        repo.put(auth.config, session, teaming.nsid_profile, "self", record)
-      {
+      case put(session, teaming.nsid_profile, "self", record) {
         Error(reason) -> error(502, reason)
         Ok(#(written, session)) -> {
           // The session may hold refreshed tokens; losing them signs the

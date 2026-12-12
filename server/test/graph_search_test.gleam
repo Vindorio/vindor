@@ -133,7 +133,8 @@ pub fn a_search_names_who_wins_who_subs_out_and_who_is_hired_test() {
     companies.winners(ctx, meaning(ctx, "janitorial services"), 10)
   assert acme.uei == "AAAAAAAAAAA1"
   assert acme.name == "Acme Cleaning Services LLC"
-  assert acme.small == Some(True)
+  // Small on its 2025 award, not on its 2026 one: the newest one counts.
+  assert acme.small == Some(False)
   assert acme.score > 50
   assert acme.reasons
     == ["1 prime contract", "Buying offices: 1", "Last action 2026-02-01"]

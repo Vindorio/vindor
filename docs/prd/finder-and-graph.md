@@ -108,6 +108,27 @@ portal (service `vindor`). `find.vindor.io` is set on the old `finder` service a
 record, so it reaches nothing. Which address this app takes is the owner's call; step 5
 assumes `find.vindor.io`.
 
+**Seen in a browser** (`make browser-check`, 2026-12-11): the finder's form, a notice page
+with "Who does this kind of work", a company page and an industry page, at 1280 px and at
+390 px, with no page error. Looking at the real pages found five things, all fixed:
+
+- "Small business" was wrong for large firms: a company counted as small if any award in
+  five years said so (56,684 of 112,355 companies). It is now what its newest award that
+  says anything says (53,322).
+- A company's "Newest prime contracts" were ordered by one date and showed another, and
+  repeated one description for every task order. Now one line a description, dated and
+  ordered by its newest action.
+- A company's "Open contracts closest to its work" compared notices with the middle of the
+  company's work, which is a little like everything (a physicians contract on a janitor's
+  page). The middle now only shortlists 40; each is scored against the company's own
+  descriptions, by the mean of the three closest, and has to be very close (0.55).
+- The finder's pink button had pink words on it (1.9 to 1). They are dark ink now (5.3 to 1).
+- A notice title with no spaces made every card on a phone wider than the screen.
+
+Still open: the app's Matches and Search count a notice as open while `active = 1`, so a
+copy that has not ingested lately shows notices whose deadline has passed. The finder
+already leaves those out.
+
 ## C2: the contract graph runs here, and the old repo retires (`T373`)
 
 Done when a company's page here shows its awards, its subs and its mentors, the graph queries

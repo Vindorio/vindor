@@ -12,3 +12,4 @@ data/
 .lustre/
 node_modules/
 .claude/worktrees/
+__pycache__/

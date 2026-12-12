@@ -73,8 +73,8 @@ pub fn the_builder_loads_awards_subawards_and_mentors_test() {
         == [
           "W91ABC25C0001|2026-02-01|2027-09-30|2028-02-28|JANITORIAL SERVICES FOR FORT HOOD BARRACKS",
         ]
-      // A company's name is stored once, as its newest award gives it, and
-      // it counts as small if any award said so.
+      // A company's name is stored once, as its newest award gives it. So
+      // is its size: Acme was small in 2025 and not on its 2026 award.
       assert strings(
           conn,
           "select uei || '|' || name || '|' || dba || '|' || state || '|'
@@ -83,7 +83,7 @@ pub fn the_builder_loads_awards_subawards_and_mentors_test() {
            from companies order by uei",
         )
         == [
-          "AAAAAAAAAAA1|ACME CLEANING SERVICES LLC|ACME|TX|1|1|0|1|",
+          "AAAAAAAAAAA1|ACME CLEANING SERVICES LLC|ACME|TX|0|1|0|1|",
           "BBBBBBBBBBB2|BIGPRIME INC||VA|0|1|2|0|MEGA HOLDINGS CORP",
           "CCCCCCCCCCC3|SMALLSUB LLC|SMALLSUB CABLING|TX|1|0|0|2|",
           "DDDDDDDDDDD4|OTHERPRIME CO||OK|null|0|1|0|",

@@ -76,7 +76,11 @@ class Texts:
 
 class Companies:
     """What the files say about each UEI. An award row beats a subaward row,
-    and a newer award beats an older one."""
+    and a newer award beats an older one. "Small" is what the newest award
+    that says anything says: a contracting officer decides it award by
+    award, and a firm that was small on one award years ago is not a small
+    business today. A company seen only in subaward rows is small if any of
+    them says so."""
 
     def __init__(self):
         self.rows = {}
@@ -86,20 +90,22 @@ class Companies:
             return
         row = self.rows.get(uei)
         if row is None:
-            row = self.rows[uei] = [uei, name, dba, parent_uei, parent_name, state, None, date]
+            # The last two are the dates of the newest award, and of the
+            # newest one that gave a size.
+            row = self.rows[uei] = [uei, name, dba, parent_uei, parent_name, state, None, date, ""]
         elif row[7] == "" or date >= row[7]:
-            # Small on any award counts, so that flag outlives the newer row.
             row[1:6] = [name, dba, parent_uei, parent_name, state]
             row[7] = date
-        if small is not None:
-            row[6] = max(row[6] or 0, small)
+        if small is not None and date >= row[8]:
+            row[6] = small
+            row[8] = date
 
     def from_sub(self, uei, name, dba, parent_uei, parent_name, state, small):
         if not uei or not name:
             return
         row = self.rows.get(uei)
         if row is None:
-            self.rows[uei] = [uei, name, dba, parent_uei, parent_name, state, small, ""]
+            self.rows[uei] = [uei, name, dba, parent_uei, parent_name, state, small, "", ""]
         elif row[7] == "":
             # Only subaward rows so far: fill what is missing.
             row[2] = row[2] or dba

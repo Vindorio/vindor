@@ -47,6 +47,10 @@
 }
 
 /* atproto sign-in in the top bar (vindor/atproto/account) */
-.signin { display: flex; gap: 0.5rem; align-items: center; }
-.signin .ui-input { width: 12rem; }
-.account-note { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.signin { display: flex; gap: 0.5rem; align-items: center; min-width: 0; }
+.signin .ui-input { width: 12rem; min-width: 0; }
+/* A long handle is cut short; its title holds all of it. */
+.handle { display: block; max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* What an account action said, on a line of its own under the bar. */
+.account-strip { margin: -16px 0 16px; }
+.account-note { margin: 0; font-size: 13px; overflow-wrap: anywhere; }

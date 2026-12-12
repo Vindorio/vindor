@@ -344,7 +344,13 @@ fn api(req: Request, path: List(String), ctx: Context) -> Response {
     http.Post, ["me", "profile"] ->
       case ctx.atproto {
         option.Some(auth) ->
-          atproto.publish_profile(req, conn, auth, publishable(conn, who))
+          atproto.publish_profile(
+            req,
+            conn,
+            auth,
+            ctx.pds(auth).put,
+            publishable(conn, who),
+          )
         option.None -> error(404, "sign-in is off on this copy")
       }
     http.Get, ["going"] -> going.list(req, conn, ctx.atproto)

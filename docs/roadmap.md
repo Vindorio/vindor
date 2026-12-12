@@ -86,6 +86,10 @@ the first epic that calls it, not before.
 
 ## Decisions that hold
 
+- **Pages can be checked in a browser without an account** (2026-12-11).
+  `make browser-check` walks the site headless, signed out and as a made-up member, at a
+  desktop and a phone width (README, "Testing in a browser"). The real sign-in round trip
+  still needs a real account.
 - **No pricing.** Vindor is where companies meet and build a record. No price, rate or
   subcontracting-limit fields or features, public or private.
 - **Public by default.** Everything a member posts is a public record in their own repository.

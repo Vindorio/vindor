@@ -20,11 +20,50 @@ a:not([class*="ui-"]) { color: var(--link); text-underline-offset: 2px; }
   background: var(--btn); color: var(--btn-ink); font-weight: 800; font-size: 15px;
 }
 .brand-name { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; color: var(--head); }
+.top .ui-app-bar-trailing { min-width: 0; }
+
+/* The bar holds five tabs, the finder link and the sign-in box. Where the
+   window is narrower than the widest page they cannot share a line, and the
+   tabs used to slide out of sight under a hidden scrollbar. So there the
+   tabs get a row of their own, and on a phone the sign-in box does too. */
+@container ui-app-bar (max-width: 1119.98px) {
+  .top .ui-app-bar-inner {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas:
+      "brand trailing"
+      "nav nav";
+  }
+  .top .ui-app-bar-brand, .top .ui-app-bar-trailing { min-height: var(--ui-control-lg); padding-block: 6px; }
+  .top .ui-app-bar-trailing { flex-wrap: wrap; }
+  .top .ui-app-bar-nav {
+    min-height: var(--ui-control-lg);
+    margin: 0 calc(-1 * var(--_pad));
+    padding: 0 calc(var(--_pad) - var(--ui-space-md));
+  }
+}
+@container ui-app-bar (max-width: 639.98px) {
+  .top .ui-app-bar-inner {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "brand"
+      "trailing"
+      "nav";
+  }
+  .top .ui-app-bar-brand { padding-bottom: 0; }
+  .top .ui-app-bar-trailing { justify-content: flex-start; }
+  .top .signin { flex: 1 1 100%; }
+  .top .signin .ui-input { flex: 1; width: auto; }
+  .top .ui-app-bar-link { padding: 0 10px; }
+}
+
+/* Whether Jev is answering and how much there is to match, under the page. */
+.app-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line); }
 .status-counts { font-size: 13px; }
 
 .not-found { padding: 48px 0; }
 
-.page { max-width: 860px; margin: 0 auto; padding: 32px 24px 80px; }
+.page { max-width: 860px; margin: 0 auto; padding: 32px 24px 48px; }
 .page.wide { max-width: 1120px; }
 
 /* --- Controls --------------------------------------------------------------- */
@@ -69,8 +108,7 @@ textarea { resize: vertical; }
 
 @media (max-width: 600px) {
   .top .ui-app-bar-inner { --_pad: 16px; }
-  .status-counts { display: none; }
-  .page { padding: 20px 16px 64px; }
+  .page { padding: 20px 16px 48px; }
   /* Two tiles a row, as on Pursuits and Stats, even inside a card. */
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .kit-meter { grid-template-columns: 1fr; }

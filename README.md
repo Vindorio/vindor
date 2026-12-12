@@ -496,6 +496,9 @@ scripts/pull-notices.sh        make pull
 scripts/fetch-awards.sh, fetch-subawards.sh, fetch-mentors.sh, filter-awards.py
                                download what the contract graph is built from
 scripts/build-graph.py         make graph: those files -> server/graph.db
+scripts/browser.py             a headless Chromium, driven through chromedriver (Python stdlib)
+scripts/browser-check.py       make browser-check: walk the site in it, signed out and signed in
+server/dev/                    gleam dev: the dev server the check runs against; never in the shipped build
 scripts/pull-graph.sh          a host fetches a finished graph.db
 server/priv/graph/             the graph's tables and indexes
 server/src/vindor/graph.gleam  open graph.db read-only; what it holds
@@ -515,6 +518,45 @@ docs/prd/stats.md              the plan for Stats: six pages, the sources, what 
 Dockerfile                     the public site's image: build stage, then slim Erlang
 client/vendor/ui_system/       a copy of ui_system (make vendor-ui)
 ```
+
+## Testing in a browser
+
+```
+make browser-check
+```
+
+It needs `chromium` and `chromedriver` on the path, and nothing else: the driver
+(`scripts/browser.py`) speaks WebDriver over plain HTTP with Python's standard library. The
+browser runs headless with a throwaway profile, so it never touches your own.
+
+The check starts a dev server of its own (`cd server && gleam dev`, in `server/dev/`), which
+differs from `make run` in three ways, all of them only there:
+
+- its database is a fresh sample under `server/build/browser/`, never `vindor.db`;
+- a member's own server is a stand-in that stores nothing and says yes, so nothing is written
+  to anyone's repository;
+- `/dev/sign-in?as=<handle>` signs in a made-up member, in place of a password.
+
+`server/dev/` is compiled by `gleam dev` and `gleam test` only. It is not in
+`gleam export erlang-shipment`, so the hosted copy has no `/dev/sign-in`.
+
+Then it walks ten steps at 1280 px and again at 390 px (a phone): search through the finder's
+form, a notice page, a company page, an industry page, every tab of the app, sign in, post
+"I'm going for this", take it down, save a profile and publish it, sign out. A step fails when
+words that should be there are not, when the page logs an error, when it scrolls sideways,
+when the top bar hides a tab or draws two things on top of each other, or when the finder's
+button is hard to read (contrast under 4.5 to 1, light or dark). It prints one line a step,
+saves a picture of each in `server/build/browser/shots/`, and stops the server and the browser
+when it is done.
+
+```
+make browser-check ARGS="--only 390"                    # one width
+scripts/browser-check.py --url http://127.0.0.1:3111    # a dev server you started yourself
+scripts/browser.py shot http://127.0.0.1:3000/find find.png   # one picture of any page
+```
+
+What it cannot check: Bluesky's own sign-in page, a record landing in a real repository, and
+Jetstream sending it back. Those need a real account.
 
 ## Not done
 

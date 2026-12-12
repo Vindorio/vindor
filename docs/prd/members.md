@@ -68,8 +68,15 @@ The old repo had all of this working on Postgres. This stage brings it over on S
    record (one per notice; a second post replaces the first), `GET /api/going` lists them.
    The match card shows who is going and has the button (`client/src/going.gleam`). A write
    made here shows at once (`log.wrote`), without waiting for Jetstream; it is not logged, so
-   a replay drops it until Jetstream has delivered it. Not yet seen in a browser signed in:
-   that needs a real account.
+   a replay drops it until Jetstream has delivered it. Seen in a browser signed in as a
+   made-up member (`make browser-check`, 2026-12-11): post, change, take down, save a
+   profile, publish it, sign out, at desktop and phone widths. That run found and fixed three
+   things: the top bar hid Pursuits, Monitor and Stats behind the sign-in box and overlapped
+   on a phone; Publish could not be tested, because it wrote straight to the member's server
+   instead of through the stand-in the posts use (it now goes through `Pds.put`, with a
+   test); and an error showed as raw JSON instead of its sentence. Not yet seen: the real
+   round trip (Bluesky's sign-in page, a real repository, Jetstream), which needs a real
+   account.
 4. **Bring the old members over.** Export the old `at.record.v1` topic to a file and append it
    to `atproto_events` (the unique index makes a second import harmless). Then a backfill
    command asks each known account's own server for its current `io.vindor.teaming.*` records,

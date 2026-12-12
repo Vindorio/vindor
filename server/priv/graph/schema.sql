@@ -17,7 +17,7 @@ create table companies (
   parent_uei text not null default '',
   parent_name text not null default '',
   state text not null default '',
-  -- 1 a small business on some award, 0 never, null not said
+  -- 1 a small business on its newest award that says, 0 not, null not said
   small integer,
   -- how many prime awards it won, subawards it gave, subawards it got
   awards integer not null default 0,

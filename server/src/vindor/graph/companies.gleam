@@ -822,7 +822,8 @@ pub fn profile(ctx: Ctx, uei: String) -> Option(Profile) {
         ]
         False -> []
       }
-      let centre = centre_of(ctx, uei)
+      let pieces = pieces_of(ctx, uei)
+      let centre = centre(pieces)
       Some(
         Profile(
           uei:,
@@ -911,7 +912,7 @@ pub fn profile(ctx: Ctx, uei: String) -> Option(Profile) {
           awards: newest_awards(ctx, uei),
           open_notices: case centre {
             Error(Nil) -> []
-            Ok(vector) -> close_notices(ctx, vector)
+            Ok(vector) -> close_notices(ctx, vector, pieces)
           },
           similar: case centre {
             Error(Nil) -> []
@@ -968,14 +969,15 @@ fn edges(
 
 fn newest_awards(ctx: Ctx, uei: String) -> List(Evidence) {
   sqlight.query(
-    "select a.key, coalesce(x.text, a.piid),
-       case when a.start_date <> '' then a.start_date
-         else a.last_action_date end,
-       coalesce(o.name, '')
+    // One line a description: a firm with ten task orders under one
+    // contract has one thing to say about them. The date is the newest
+    // action on any of them, which is also the order.
+    "select a.key, coalesce(x.text, a.piid) as what,
+       max(a.last_action_date) as last, coalesce(o.name, '')
      from awards a left join texts x on x.id = a.text_id
      left join offices o on o.code = a.office_code
      where a.recipient_uei = ?
-     order by a.last_action_date desc, a.key limit 10",
+     group by what order by last desc, a.key limit 10",
     on: ctx.graph,
     with: [sqlight.text(uei)],
     expecting: {
@@ -997,7 +999,7 @@ fn newest_awards(ctx: Ctx, uei: String) -> List(Evidence) {
 
 /// The middle of a company's work: the mean of the vectors of what it won
 /// and what it was hired for, newest first, at most 500 of them.
-fn centre_of(ctx: Ctx, uei: String) -> Result(BitArray, Nil) {
+fn pieces_of(ctx: Ctx, uei: String) -> List(BitArray) {
   sqlight.query(
     "select v.vec from vectors v where v.text_id in (
        select text_id from (select text_id from awards
@@ -1012,7 +1014,6 @@ fn centre_of(ctx: Ctx, uei: String) -> Result(BitArray, Nil) {
     expecting: decode.at([0], decode.bit_array),
   )
   |> result.unwrap([])
-  |> centre
 }
 
 /// The industries most of a company's prime contracts are filed under.
@@ -1027,14 +1028,37 @@ fn industries_of(ctx: Ctx, uei: String) -> List(String) {
   |> result.unwrap([])
 }
 
-fn close_notices(ctx: Ctx, centre: BitArray) -> List(#(String, String, Float)) {
+/// Open notices that read like the company's own work. The middle of its
+/// work only picks which notices to look at: the middle of a varied record
+/// is a little like everything, and put a physicians contract on a
+/// janitor's page. Each notice looked at is then scored against the pieces
+/// themselves, by the mean of its three closest, as a company is in a search.
+fn close_notices(
+  ctx: Ctx,
+  centre: BitArray,
+  pieces: List(BitArray),
+) -> List(#(String, String, Float)) {
+  let open = store.open_vectors(ctx.app, ctx.today)
+  let shortlist =
+    vectors.nearest_blobs(vectors.from_blob(centre), open, 40)
+    |> list.map(fn(row) { row.0 })
+  let pieces = list.map(pieces, fn(piece) { #(Nil, piece) })
   let near =
-    vectors.nearest_blobs(
-      vectors.from_blob(centre),
-      store.open_vectors(ctx.app, ctx.today),
-      8,
-    )
-    |> list.filter(fn(row) { row.1 >=. breakin.close })
+    list.filter(open, fn(row) { list.contains(shortlist, row.0) })
+    |> list.map(fn(row) {
+      let closest =
+        dot_all(row.1, pieces)
+        |> list.map(fn(hit) { hit.1 })
+        |> list.sort(fn(a, b) { float.compare(b, a) })
+        |> list.take(3)
+      #(
+        row.0,
+        float.sum(closest) /. int.to_float(int.max(list.length(closest), 1)),
+      )
+    })
+    |> list.filter(fn(row) { row.1 >=. breakin.very_close })
+    |> list.sort(vectors.by_score_desc)
+    |> list.take(8)
   let titles =
     store.notices(ctx.app, list.map(near, fn(row) { row.0.0 }))
     |> list.map(fn(n) { #(n.contract.id, n.contract.title) })

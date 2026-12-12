@@ -10,15 +10,12 @@ import gleam/option.{None, Some}
 import gleam/string
 import simplifile
 import sqlight
+import stand_in
 import vindor/atproto/account
 import vindor/atproto/board
-import vindor/atproto/dpop
-import vindor/atproto/going
 import vindor/atproto/jetstream
 import vindor/atproto/log
-import vindor/atproto/oauth
 import vindor/atproto/repo
-import vindor/atproto/sessions
 import vindor/config
 import vindor/db
 import vindor/members
@@ -50,31 +47,8 @@ fn context(name: String, readonly: Bool) -> router.Context {
     readonly:,
     outreach: None,
     atproto: Some(account.auth(None, 3000, "a secret only the tests know")),
-    pds: fn(_) { fake_pds() },
+    pds: fn(_) { stand_in.pds() },
     graph: "build/no-graph.db",
-  )
-}
-
-/// A member's server that stores nothing and says yes: a new record gets a
-/// key of its own, a replaced one keeps its key.
-fn fake_pds() -> going.Pds {
-  let written = fn(session: oauth.Session, collection, rkey) {
-    Ok(#(
-      repo.Written(
-        uri: "at://" <> session.did <> "/" <> collection <> "/" <> rkey,
-        cid: "bafyfake" <> rkey,
-      ),
-      session,
-    ))
-  }
-  going.Pds(
-    create: fn(session, collection, _record) {
-      written(session, collection, "3k" <> wisp.random_string(8))
-    },
-    put: fn(session, collection, rkey, _record) {
-      written(session, collection, rkey)
-    },
-    delete: fn(session, _collection, _rkey) { Ok(session) },
   )
 }
 
@@ -84,25 +58,7 @@ fn sign_in(ctx: router.Context, did: String, handle: String) -> String {
   let assert Some(auth) = ctx.atproto
   let id = "session-" <> handle
   let assert Ok(conn) = db.open(ctx.db_path)
-  let assert Ok(Nil) =
-    sessions.save(
-      conn,
-      auth.vault,
-      oauth.Session(
-        id:,
-        did:,
-        handle:,
-        pds: "https://pds.example",
-        issuer: "https://pds.example",
-        token_endpoint: "https://pds.example/oauth/token",
-        access_token: "not a real token",
-        refresh_token: None,
-        key: dpop.generate(),
-        auth_nonce: None,
-        pds_nonce: None,
-        expires_at: 4_000_000_000,
-      ),
-    )
+  let assert Ok(Nil) = stand_in.sign_in(conn, auth, id, did, handle)
   let _ = sqlight.close(conn)
   id
 }
@@ -287,6 +243,29 @@ pub fn the_sample_is_never_published_test() {
     |> simulate.json_body(json.object([]))
     |> router.handle(ctx)
   assert res.status == 401
+}
+
+pub fn a_member_publishes_their_own_profile_test() {
+  let ctx = context("published", True)
+  let alice = sign_in(ctx, "did:plc:alice", "alice.example")
+  assert save(ctx, alice, "Alice Cabling LLC").status == 200
+  let res =
+    simulate.request(http.Post, "/api/me/profile")
+    |> simulate.json_body(json.object([]))
+    |> as_member(alice)
+    |> router.handle(ctx)
+  assert res.status == 200
+  // It is one record in her own repository, under a fixed key.
+  assert string.contains(
+    simulate.read_body(res),
+    "\"uri\":\"at://did:plc:alice/io.vindor.teaming.profile/self\"",
+  )
+  // And she is a member at once, before Jetstream brings the record back.
+  let members =
+    simulate.request(http.Get, "/api/members")
+    |> router.handle(ctx)
+    |> simulate.read_body
+  assert string.contains(members, "Alice Cabling LLC")
 }
 
 pub fn a_profile_is_capped_in_size_test() {
