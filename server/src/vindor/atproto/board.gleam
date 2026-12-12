@@ -11,12 +11,14 @@
 //// Nothing here is a source of truth. `clear` empties it and
 //// `vindor/atproto/log.replay` builds it again from the event log.
 
+import gleam/dict.{type Dict}
 import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode
 import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
+import gleam/string
 import sqlight.{type Connection}
 import vindor/atproto/teaming
 
@@ -413,6 +415,35 @@ pub fn posts(conn: Connection, notice: Option(String)) -> List(Post) {
   )
   |> result.unwrap([])
   |> option.values
+}
+
+/// How many members have said they are going for each of these notices.
+/// A notice nobody posted on is left out.
+pub fn post_counts(
+  conn: Connection,
+  notices: List(String),
+) -> Dict(String, Int) {
+  case notices {
+    [] -> dict.new()
+    _ ->
+      sqlight.query(
+        "select l.notice_id, count(distinct l.did) from net_looking_for l
+         left join net_accounts a on a.did = l.did
+         where" <> active_only <> "and l.notice_id in (" <> string.join(
+          list.map(notices, fn(_) { "?" }),
+          ",",
+        ) <> ") group by l.notice_id",
+        on: conn,
+        with: list.map(notices, sqlight.text),
+        expecting: {
+          use id <- decode.field(0, decode.string)
+          use count <- decode.field(1, decode.int)
+          decode.success(#(id, count))
+        },
+      )
+      |> result.unwrap([])
+      |> dict.from_list
+  }
 }
 
 /// The handle we show for an account, if we know one.

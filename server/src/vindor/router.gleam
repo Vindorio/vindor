@@ -50,6 +50,7 @@ import vindor/atproto/board
 import vindor/atproto/going
 import vindor/clock
 import vindor/db
+import vindor/finder/http as finder_http
 import vindor/health
 import vindor/jev
 import vindor/mailer
@@ -160,6 +161,10 @@ pub fn handle(req: Request, ctx: Context) -> Response {
       public_write(req, rest, ctx)
     ["health"] -> health_now(ctx)
     ["notices", id] -> notice(id, ctx)
+    ["xrpc", method] -> {
+      use conn <- sqlight.with_connection(ctx.db_path)
+      finder_http.handle(req, method, conn, ctx.model)
+    }
     ["alert", "preview"] -> alert_preview(ctx)
     ["api", "stats", ..rest] -> stats_api.handle(req, rest)
     ["api", ..rest] -> api(req, rest, ctx)

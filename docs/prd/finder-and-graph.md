@@ -1,7 +1,7 @@
 # The finder and the contract graph run on Vindor
 
-Status: planned (written 2026-12-11) · Epics: `T372` (C1, the finder), then `T373` (C2, the
-graph and retiring the old repo), after `T371` · Roadmap: `docs/roadmap.md`
+Status: C1 started 2026-12-11, step 1 of 5 built · Epics: `T372` (C1, the finder), then `T373`
+(C2, the graph and retiring the old repo), after `T371` · Roadmap: `docs/roadmap.md`
 
 This is stage C of the move from vindor-atproto, the last one. Two to three weeks.
 
@@ -48,6 +48,21 @@ Done when the finder, a notice page and a trade page on this app give a first-ti
 answers the old site does, and a search engine can crawl them.
 
 1. First-timer scoring and signals, without prices; plain words to NAICS codes.
+   **Built 2026-12-11.** `GET /xrpc/io.vindor.breakin.findNotices?q=…` answers from SQLite in
+   about a tenth of a second over 4,300 open notices. How it is put together:
+   - `vindor/finder/breakin` scores, `signals` reads the wording, `setaside` the codes: the old
+     modules, with every price part taken out. That includes the "lowest price" wording and the
+     "similar awards are small" reason, not only the price fields.
+   - `notice_facts` keeps what a contract row lacks: posted date, solicitation number, city,
+     product code, and the wording found in the notice's whole text. The daily file now carries
+     those (`scripts/refresh-contracts.py`); the text past the 2,000 characters we keep is read
+     for wording and not stored.
+   - Words are matched by stem with SQLite's FTS5 (`notice_titles`, `naics_index`), where the
+     old site used Postgres text search. The Census NAICS index is `server/priv/reference/`.
+   - Meaning uses the vectors the matcher already has. A second set, made from the old site's
+     text (the industry's name in place of its code), scored within 0.01 of them on seven
+     searches, so it was not kept.
+   - Not compared with the old site side by side: `find.vindor.io` does not resolve.
 2. Award notices in the daily ingest.
 3. Public notice and trade pages, sitemaps and robots.
 4. Share drafts, and counts of where visitors and sign-ups came from.

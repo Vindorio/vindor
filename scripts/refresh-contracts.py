@@ -101,8 +101,16 @@ def main():
                 "deadline": r["ResponseDeadLine"][:10],
                 "link": r["Link"],
                 "description": text[:2000],
+                # For the finder and the public pages (`vindor/finder/store`).
+                "posted": r["PostedDate"][:10],
+                "solicitation": (r["Sol#"] or "").strip(),
+                "city": (r["PopCity"] or "").strip(),
+                "psc": (r["ClassificationCode"] or "").strip(),
                 "_posted": r["PostedDate"],
             }
+            # The rest of the text, read for wording and not stored.
+            if ALL and len(text) > 2000:
+                row["more"] = text[2000:20000]
             if key not in newest or row["_posted"] > newest[key]["_posted"]:
                 newest[key] = row
 

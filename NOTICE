@@ -16,6 +16,10 @@ This repository includes, or its Docker image downloads, third-party material:
   MIT. It is not in this repository. scripts/fetch-model.sh downloads it, and
   the Docker image contains it.
 
+- The NAICS 2022 index and titles (server/priv/reference/*.tsv): converted from
+  the US Census Bureau's spreadsheets at https://www.census.gov/naics/, a work
+  of the US government.
+
 The seed and eval data are public records of the US government (SAM.gov,
 USAspending) and the Texas Department of Transportation.
 

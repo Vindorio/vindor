@@ -19,6 +19,7 @@ import gleam/int
 import gleam/io
 import gleam/json
 import gleam/list
+import gleam/option.{Some}
 import gleam/order
 import gleam/result
 import gleam/set
@@ -29,6 +30,7 @@ import sqlight.{type Connection}
 import vindor/clock
 import vindor/config
 import vindor/db.{type Contract}
+import vindor/finder/store as finder_store
 import vindor/model2vec
 import vindor/vectors
 import wisp
@@ -95,6 +97,8 @@ pub fn run(
     Ok(notices) -> {
       let now = clock.now()
       let report = apply_on(conn, notices, now, clock.today())
+      // The finder's facts and word index follow the same file.
+      let _ = finder_store.sync(conn, Some(path))
       let embedded = db.embed_missing(conn, model)
       let ms =
         timestamp.difference(started, timestamp.system_time())

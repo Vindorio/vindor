@@ -1,0 +1,24 @@
+//// The finder's own tables. In a module with no imports so `vindor/db` can
+//// create them without a cycle.
+
+pub const sql = "
+-- What the finder and the public pages know about a notice beyond the
+-- contract row: when it was posted, its solicitation number, where the work
+-- is, and the wording found in its full text (`vindor/finder/signals`).
+create table if not exists notice_facts (
+  id text primary key,
+  posted text not null default '', solicitation text not null default '',
+  city text not null default '', psc text not null default '',
+  text_length integer not null, past_performance integer not null,
+  simplified integer not null, site_visit integer not null,
+  brand_name integer not null, sole_source integer not null) without rowid;
+-- Titles of open notices, searched by word stem.
+create virtual table if not exists notice_titles
+  using fts5(id unindexed, title, tokenize = 'porter unicode61');
+-- The Census Bureau's NAICS 2022 index: plain phrases and the industry code
+-- each describes, and the official title of each code.
+create virtual table if not exists naics_index
+  using fts5(code unindexed, phrase, tokenize = 'porter unicode61');
+create table if not exists naics_titles (
+  code text primary key, title text not null) without rowid;
+"

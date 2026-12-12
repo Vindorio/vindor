@@ -14,6 +14,7 @@ import sqlight.{type Connection}
 import vindor/atproto/board as atproto_board
 import vindor/atproto/log as atproto_log
 import vindor/atproto/sessions as atproto_sessions
+import vindor/finder/schema as finder_schema
 import vindor/model2vec.{type Model}
 import vindor/vectors
 
@@ -156,6 +157,8 @@ pub fn migrate(conn: Connection) -> Result(Nil, sqlight.Error) {
   use _ <- result.try(atproto_log.migrate(conn))
   use _ <- result.try(sqlight.exec(atproto_sessions.schema, conn))
   use _ <- result.try(sqlight.exec(atproto_board.schema, conn))
+  // The finder's facts about notices, its word indexes and the NAICS tables.
+  use _ <- result.try(sqlight.exec(finder_schema.sql, conn))
   // The board is built from the log. When its tables or checks have
   // changed since this database last saw them, build it again.
   use _ <- result.try(

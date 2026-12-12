@@ -17,7 +17,7 @@ import gleam/erlang/process
 import gleam/int
 import gleam/io
 import gleam/json
-import gleam/option
+import gleam/option.{None}
 import gleam/result
 import gleam/string
 import gleam/time/duration
@@ -29,6 +29,8 @@ import vindor/atproto/going
 import vindor/atproto/jetstream_live
 import vindor/config
 import vindor/db
+import vindor/finder/naics
+import vindor/finder/store as finder_store
 import vindor/health
 import vindor/ingest
 import vindor/jev
@@ -58,6 +60,9 @@ pub fn main() -> Nil {
     <> int.to_string(partners)
     <> " partners",
   )
+  must("load the NAICS index", naics.ensure(conn, priv))
+  let indexed = finder_store.sync(conn, None)
+  io.println("indexed " <> int.to_string(indexed) <> " notice titles")
   let embed_started = timestamp.system_time()
   let embedded = db.embed_missing(conn, model)
   let embed_ms =

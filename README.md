@@ -571,6 +571,24 @@ it back.
 | `POST /api/notices/:id/going` | Post on a notice as the signed-in member: `{"offering": "prime"\|"sub"\|"partner", "summary": "…"}`. A second post replaces the first |
 | `DELETE /api/notices/:id/going` | Take your post down: the record is deleted from your repository |
 
+### The first-timer finder
+
+`GET /xrpc/io.vindor.breakin.findNotices` answers "which open notices does a company with no
+federal track record have a real shot at, and why". It needs no sign-in.
+
+| Parameter | What it is |
+|---|---|
+| `q` | What the company does, in plain words ("office cleaning"). Required unless `naics` is given |
+| `naics` | NAICS codes to include, matched on the 4-digit industry group. Repeat the key for more than one |
+| `state` | Two-letter state. Notices performed there rank higher |
+| `certifications` | The searcher's certifications (`small`, `8a`, `wosb`, `edwosb`, `sdvosb`, `vosb`, `hubzone`, `indian`, `sdb`), compared with each notice's set-aside. Repeat the key |
+| `limit` | 1 to 100, default 25 |
+
+The answer lists the search words used, the industries they were taken to mean, and the
+notices, each with a score, reasons, cautions, the certifications a partner would need, the
+days left, and how many members have said they are going for it. Reasons state what the
+notice says; none predicts who will win, and none is about what an award is worth.
+
 **On your own computer** there is one profile, yours, and signing in only adds the Publish
 button. **On the public copy** (`VINDOR_READONLY=1`) sign-in is on once `VINDOR_OAUTH_URL` is
 set. A visitor sees the sample business and can change nothing. A signed-in member sees the
