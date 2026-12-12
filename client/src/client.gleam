@@ -1135,9 +1135,11 @@ fn account(model: Model) -> List(Element(Msg)) {
       ]),
     ]
     None -> [
-      signin_form(model, "Sign in", [], [button.outline(), button.small()]),
-      signin_form(model, "Create account", [#("prompt", "create")], [
-        button.small(),
+      html.div([class("signin-buttons")], [
+        signin_form(model, "Sign in", [], [button.outline(), button.small()]),
+        signin_form(model, "Create account", [#("prompt", "create")], [
+          button.small(),
+        ]),
       ]),
     ]
   }

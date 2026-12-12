@@ -26,7 +26,7 @@ DB = server/vindor.db
 # Where a checkout of ui_system is, for `make ui-css` and `make vendor-ui`.
 UI_SYSTEM ?= $(HOME)/github/_gleam/ui_system
 
-.PHONY: run model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest replay backfill import-log picks numbers sources graph graph-vectors graph-check graph-pack browser-check
+.PHONY: run dev model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest replay backfill import-log picks numbers sources graph graph-vectors graph-check graph-pack browser-check
 
 run: $(MODEL) $(BUNDLE)
 	cd server && $(GLEAM) run
@@ -59,12 +59,28 @@ test: $(MODEL)
 	cd client && $(GLEAM) test
 
 # Walk the site in a headless browser, signed out and as a made-up member,
-# at a desktop and a phone width. Needs chromium and chromedriver. It starts
-# its own dev server (`gleam dev`: a fresh sample database under
-# server/build/browser, a stand-in for a member's own server) and stops it.
+# at a desktop and a phone width, then as a new member with a real account.
+# Needs chromium and chromedriver, and rookery in ROOKERY_DIR. It starts a
+# fresh rookery on a temporary data folder and its own dev server (`gleam
+# dev`: a fresh sample database under server/build/browser, a stand-in for
+# a made-up member's server, real sign-in at that rookery, the stream reader
+# on), and stops both. It signs up a new account on rookery's page,
+# publishes a profile and sees it come back through the stream.
 # Pictures of every step: server/build/browser/shots. ARGS="--only 390" etc.
 browser-check: $(MODEL) $(BUNDLE)
-	VINDOR_DEV_CMD="$(GLEAM) dev" scripts/browser-check.py $(ARGS)
+	VINDOR_DEV_CMD="$(GLEAM) dev" ROOKERY_DIR="$(ROOKERY_DIR)" \
+		ROOKERY_CMD="$(GLEAM) run" scripts/browser-check.py $(ARGS)
+
+# Vindor's own account server, for `make dev` and `make browser-check`.
+ROOKERY_DIR ?= $(HOME)/github/_gleam/rookery
+# Where `make dev` keeps rookery's accounts between runs.
+ROOKERY_DATA ?= $(CURDIR)/server/build/rookery
+
+# Rookery and Vindor together on this computer: rookery on
+# http://localhost:2583, Vindor on http://127.0.0.1:3000 (open that address,
+# not localhost, for sign-in) reading rookery's stream. Ctrl-C stops both.
+dev: $(MODEL) $(BUNDLE)
+	ROOKERY_DIR="$(ROOKERY_DIR)" ROOKERY_DATA="$(ROOKERY_DATA)" GLEAM="$(GLEAM)" scripts/dev.sh
 
 # Score the rules, and Jev when there is a key, against priv/eval/golden.jsonl.
 eval: $(MODEL)

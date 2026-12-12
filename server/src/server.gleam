@@ -10,7 +10,9 @@
 //// atproto: VINDOR_SECRET_KEY (seals sign-ins and signs the session cookie;
 //// without it sign-ins last until restart), VINDOR_OAUTH_URL (this server's
 //// public URL for OAuth; without it the localhost dev client is used),
-//// VINDOR_JETSTREAM=1 (run the Jetstream reader). See `vindor/atproto/account`.
+//// VINDOR_JETSTREAM=1 (run the stream reader), and where Vindor's own network
+//// is: VINDOR_PDS_URL, VINDOR_PLC_URL, VINDOR_STREAM_URL (a rookery on this
+//// computer by default; see `vindor/config`). See `vindor/atproto/account`.
 
 import envoy
 import gleam/erlang/process
@@ -226,7 +228,7 @@ pub fn main() -> Nil {
   }
   case reader {
     True -> {
-      io.println("atproto: Jetstream reader on")
+      io.println("atproto: stream reader on, " <> config.stream_url(envoy.get))
       jetstream_live.start(db_path)
     }
     False -> Nil

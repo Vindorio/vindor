@@ -38,9 +38,26 @@ make        # http://127.0.0.1:3000
 `make` fetches the embedding model (30 MB) and builds the page the first time. It needs
 [mise](https://mise.jdx.dev) for the pinned Gleam and Erlang.
 
+### With accounts: rookery
+
+Members' accounts live on rookery, Vindor's own account server, a Gleam project of its own.
+With a checkout of it in `~/github/_gleam/rookery` (or `ROOKERY_DIR`):
+
+```sh
+make dev    # rookery on http://localhost:2583, Vindor on http://127.0.0.1:3000
+```
+
+`make dev` starts both, with Vindor reading rookery's stream, and Ctrl-C stops both. Rookery
+keeps its accounts in `server/build/rookery` (`ROOKERY_DATA`). Open Vindor at `127.0.0.1`, not
+`localhost`: a sign-in comes back to that address. "Create account" in the top bar opens
+rookery's page, where you make an account with an email and a password; rookery writes its
+email to files in its data folder and sends nothing. Vindor's settings default to this rookery
+(see [The AT Protocol](#the-at-protocol)), so `make run` on its own expects one there too.
+
 | Command | What it does |
 |---|---|
 | `make` or `make run` | Build what's missing, then serve on port 3000 |
+| `make dev` | Rookery and Vindor together, with Vindor reading rookery's stream; Ctrl-C stops both |
 | `make test` | Server tests and client tests |
 | `make client` | Rebuild the page into `server/priv/static` |
 | `make ui-css` | Copy ui_system's stylesheet to `server/priv/assets/ui_system.css` (committed); run it after updating ui_system |
@@ -57,7 +74,7 @@ make        # http://127.0.0.1:3000
 | `make leads-go` | Ask Jev and print the board: about 780 requests, about $0.05 |
 | `make stats-data` | Fetch the open data behind the Stats pages into `server/stats.db` |
 | `make replay` | Rebuild the atproto records and the teaming board from the event log |
-| `make backfill` | Ask the network what members' records are now, and log what is new, changed or gone. Public data; nobody signs in |
+| `make backfill` | Ask rookery what members' records are now, and log what is new, changed or gone. Public data; nobody signs in |
 | `make import-log FILE=…` | Append a file of older Jetstream events to the event log |
 | `make stats-suggest` | Ask Jev whether each matching name is distinctive: 9 questions, about $0.0001. One reason behind each card's suggestion |
 
@@ -501,7 +518,9 @@ scripts/fetch-awards.sh, fetch-subawards.sh, fetch-mentors.sh, filter-awards.py
                                download what the contract graph is built from
 scripts/build-graph.py         make graph: those files -> server/graph.db
 scripts/browser.py             a headless Chromium, driven through chromedriver (Python stdlib)
-scripts/browser-check.py       make browser-check: walk the site in it, signed out and signed in
+scripts/browser-check.py       make browser-check: walk the site in it, signed out, signed in,
+                               and as a new member signing up on a local rookery
+scripts/dev.sh                 make dev: rookery and Vindor together
 server/dev/                    gleam dev: the dev server the check runs against; never in the shipped build
 scripts/pull-graph.sh          a host fetches a finished graph.db
 server/priv/graph/             the graph's tables and indexes
@@ -512,7 +531,7 @@ server/src/vindor/graph/       search (evidence and scores), companies (the quer
                                (/vectors/<kind>.jsonl)
 lexicons/io/vindor/gov/        the graph queries, as other programs see them
 server/src/vindor/atproto/        AT Protocol: identity, OAuth + DPoP, sessions, PDS writes, the
-                               Jetstream reader, the event log, the records folded from it
+                               stream reader, the event log, the records folded from it
                                and the teaming board (board.gleam) read out of those
 lexicons/io/vindor/teaming/    the record types Vindor reads and writes on the network
 docs/roadmap.md                where this is going, and what is being worked on
@@ -533,20 +552,30 @@ It needs `chromium` and `chromedriver` on the path, and nothing else: the driver
 (`scripts/browser.py`) speaks WebDriver over plain HTTP with Python's standard library. The
 browser runs headless with a throwaway profile, so it never touches your own.
 
-The check starts a dev server of its own (`cd server && gleam dev`, in `server/dev/`), which
-differs from `make run` in three ways, all of them only there:
+The check starts a fresh rookery of its own on a free port and a temporary data folder (from
+`ROOKERY_DIR`, by default `~/github/_gleam/rookery`), and a dev server pointed at it (`cd server
+&& gleam dev`, in `server/dev/`), which differs from `make run` in three ways, all of them only
+there:
 
 - its database is a fresh sample under `server/build/browser/`, never `vindor.db`;
-- a member's own server is a stand-in that stores nothing and says yes, so nothing is written
-  to anyone's repository;
+- a made-up member's own server is a stand-in that stores nothing and says yes; a real account,
+  made on that rookery, writes to rookery;
 - `/dev/sign-in?as=<handle>` signs in a made-up member, in place of a password.
+
+The reader runs, on that rookery's stream. When the check is done it stops the browser, the dev
+server and rookery, and deletes rookery's folder.
 
 `server/dev/` is compiled by `gleam dev` and `gleam test` only. It is not in
 `gleam export erlang-shipment`, so the hosted copy has no `/dev/sign-in`.
 
-Then it walks ten steps at 1280 px and again at 390 px (a phone): search through the finder's
-form, a notice page, a company page, an industry page, every tab of the app, sign in, post
-"I'm going for this", take it down, save a profile and publish it, sign out. A step fails when
+Then it walks thirteen steps at 1280 px and again at 390 px (a phone): search through the
+finder's form, a notice page, a company page, an industry page, every tab of the app, sign in,
+post "I'm going for this", take it down, save a profile and publish it, sign out. Then a real
+account: at 1280 px it creates a new one on rookery's page (an email, a handle and a password
+made up for the run, never printed) and allows Vindor; at 390 px it signs in to the same account
+with its email and password. Each time it publishes a profile to rookery, waits for the record
+to come back through rookery's stream (`/api/records` shows it with the stream's time), and
+finds the member in the partner search. A step fails when
 words that should be there are not, when the page logs an error, when it scrolls sideways,
 when the top bar hides a tab or draws two things on top of each other, or when the finder's
 button is hard to read (contrast under 4.5 to 1, light or dark). It prints one line a step,
@@ -559,8 +588,13 @@ scripts/browser-check.py --url http://127.0.0.1:3111    # a dev server you start
 scripts/browser.py shot http://127.0.0.1:3000/find find.png   # one picture of any page
 ```
 
-What it cannot check: Bluesky's own sign-in page, a record landing in a real repository, and
-Jetstream sending it back. Those need a real account.
+What it cannot check: the hosted rookery, and the public PLC directory. Locally rookery keeps
+identities in a stand-in directory of its own.
+
+One step works around rookery: its sign-in page sends `Referrer-Policy: no-referrer`, so a
+browser posts its forms with `Origin: null`, and rookery refuses that. The check sets the page's
+policy to same-origin before each post. Until rookery accepts it, signing up in an ordinary
+browser fails the same way (`docs/prd/own-network.md`).
 
 ## Not done
 
@@ -589,7 +623,8 @@ account from any other server is refused with a plain message. "Publish profile"
 `io.vindor.teaming.profile` record. It is public, and it is yours: delete it with any
 AT Protocol tool and it is gone from Vindor too.
 
-Records come back through [Jetstream](https://github.com/bluesky-social/jetstream). The reader
+Records come back through rookery's stream (`VINDOR_STREAM_URL`), which sends the same
+messages as Bluesky's [Jetstream](https://github.com/bluesky-social/jetstream). The reader
 keeps every event it receives in an append-only table (`atproto_events`) and folds them into
 `records`, one row per record, keyed by its `at://` address. Anyone can write a record of
 Vindor's types, so each is checked before it counts: the ones that pass go into the teaming
@@ -599,9 +634,9 @@ is deactivated or taken down is hidden, and shown again if it comes back.
 `make replay` throws away `records` and the board and builds them again from the log. The
 log itself is never changed.
 
-The reader only sees what happens while it runs. `make backfill` fills the gaps: a relay
-(`VINDOR_RELAY`, by default `https://relay1.us-west.bsky.network`) says which accounts have
-records of Vindor's types, and each account's own server lists them. What is new, changed or
+The reader only sees what happens while it runs. `make backfill` fills the gaps: rookery (or
+`VINDOR_RELAY`, when set) says which accounts have records of Vindor's types, and rookery lists
+them. An account whose identity document names another server is left alone. What is new, changed or
 gone is appended to the log, marked as a backfill. A server that does not answer changes
 nothing. `VINDOR_BACKFILL_DIDS` names a file of extra accounts to ask, one DID a line.
 
@@ -611,18 +646,23 @@ made-up businesses a fresh copy starts with are used only while there is none.
 Each notice has a plain page at `/notices/<id>` that lists the members going for it. It
 needs no script and no sign-in. The page is described under "The first-timer finder".
 
-While the reader runs it writes down when it last heard the network. `/health` has a
-`jetstream` check that fails after 120 seconds of silence, and the reader ends a connection
-that is open but silent, then connects again from where the log stops.
+While the reader runs it writes down when it last heard the stream. Vindor's network is quiet
+for hours, so every 30 seconds the reader pings, and an answer counts as hearing it. `/health`
+has a `jetstream` check that fails after 120 seconds with neither an event nor an answer, and
+the reader ends a connection that is open but silent, then connects again from where the log
+stops.
 
 A signed-in member can say "I'm going for this" on a notice. That is a public
 `io.vindor.teaming.lookingFor` record in their own repository, shown on the notice's card to
-everyone. Vindor shows a record it has just written at once, and logs it when Jetstream sends
+everyone. Vindor shows a record it has just written at once, and logs it when the stream sends
 it back.
 
 | Setting | What it does |
 |---|---|
-| `VINDOR_JETSTREAM=1` | Run the Jetstream reader. Off by default |
+| `VINDOR_PDS_URL` | Rookery, where members' accounts live and sign in. Default `http://localhost:2583` |
+| `VINDOR_PLC_URL` | Where `did:plc` identity documents are read: `https://plc.directory` in production. Default `http://localhost:2583/plc`, rookery's stand-in |
+| `VINDOR_STREAM_URL` | Rookery's stream, for the reader. Default `ws://localhost:2583/subscribe` |
+| `VINDOR_JETSTREAM=1` | Run the stream reader. Off by default |
 | `VINDOR_SECRET_KEY` | Signs the session cookie and encrypts stored tokens. Without it a random key is used and every sign-in ends when the server restarts |
 | `VINDOR_OAUTH_URL` | The server's public `https://` address, for OAuth. Without it the localhost development client is used: open `http://127.0.0.1:3000`, not `localhost` |
 
@@ -687,9 +727,8 @@ engines what to read: only open notices reserved for small business, and industr
 least five of them. A closed notice keeps its page and says `noindex`. Links in these files
 start with `VINDOR_PUBLIC_URL`; without it they start with the address the request came to.
 
-**Passing a notice on.** Each notice page has a "Post on Bluesky" link with a draft already
-written (300 characters at most, from what the notice says), and the page's link to copy. To
-get drafts for the best notices in one trade, without opening pages:
+**Passing a notice on.** Each notice page has its link to copy. To get drafts of posts for the
+best notices in one trade, without opening pages:
 
 ```sh
 make picks TRADE=janitorial            # also STATE=TX COUNT=3 CERT=small

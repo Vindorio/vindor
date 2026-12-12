@@ -3,10 +3,19 @@
 
     make browser-check
 
-It starts the dev server (`gleam dev`: a fresh sample database, a stand-in
-for a member's own server, and /dev/sign-in in place of a password), opens
-each page at a desktop width and a phone width, clicks through the
-signed-in parts as a made-up member, and saves a picture of every step.
+It starts a fresh rookery (Vindor's own account server) on a temporary
+data folder, and the dev server (`gleam dev`: a fresh sample database, a
+stand-in for a made-up member's own server, and /dev/sign-in in place of a
+password) pointed at that rookery, with the stream reader on. It opens each
+page at a desktop width and a phone width, clicks through the signed-in
+parts as a made-up member, and saves a picture of every step.
+
+Then it does what a new member does: at the desktop width it creates a new
+account on rookery's own page (an email, handle and password made up here,
+never printed), allows Vindor, publishes a profile to rookery, and waits
+for it to come back through rookery's stream and show on the page. At the
+phone width it signs in to the same account with its email and password,
+publishes a changed profile, and waits for that to come back.
 
 A step fails when words that should be on the page are not, when the page
 logs an error, when it scrolls sideways, or when the top bar hides a tab.
@@ -15,21 +24,27 @@ It prints one line a step and exits 1 if any failed.
     scripts/browser-check.py [--url http://127.0.0.1:3111] [--out DIR]
                              [--query WORDS] [--only 1280|390]
 
---url     check a dev server that is already running; none is started
+--url     check a dev server that is already running; none is started,
+          and neither is rookery, so the rookery steps are skipped
 --out     where the pictures go (default server/build/browser/shots)
 --query   what to search the finder for (default "construction", which
           the sample notices have)
 
-What it cannot check: Bluesky's own sign-in page, a record landing in a
-real repository, and Jetstream sending it back. Those need a real account.
+Rookery is run from ROOKERY_DIR (default ~/github/_gleam/rookery) with
+ROOKERY_CMD (default "gleam run"). Its log is rookery.log next to the
+pictures.
 """
 
 import json
 import os
+import re
+import secrets
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -39,6 +54,7 @@ from browser import Browser, BrowserError, free_port  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MEMBER = "browser-check.example"
+PROFILE = "io.vindor.teaming.profile"
 
 # A tab of the top bar that sticks out of the strip that holds the tabs.
 CLIPPED = """
@@ -76,17 +92,49 @@ return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 """
 
 
+# Press "Partners" in the search page's toggle group.
+PICK_PARTNERS = """
+const group = document.querySelector('lustre-ui-toggle-group');
+const root = group && group.shadowRoot;
+if (!root) return false;
+const button = [...root.querySelectorAll('button')]
+  .find(b => b.textContent.trim() === 'Partners');
+if (!button) return false;
+button.click();
+return true;
+"""
+
+
 class Skip(Exception):
     pass
 
 
+def new_account():
+    """A Vindor account made up for this run: nobody's real email, a handle
+    nobody has, and a password that is never printed."""
+    tag = secrets.token_hex(4)
+    return {
+        "name": "check" + tag,
+        "email": "check-%s@example.com" % tag,
+        "password": secrets.token_urlsafe(18),
+    }
+
+
 class Walk:
-    def __init__(self, browser, site, out, query):
+    def __init__(self, browser, site, out, query, rookery=None):
         self.b, self.site, self.out, self.query = browser, site, out, query
         self.width = 1280
         self.passed, self.failed, self.skipped = 0, [], 0
         self.graph = bool(self.status().get("graph"))
         self.notice = None
+        # The rookery the dev server signs in at, and the account made there.
+        self.rookery = rookery
+        self.account = new_account()
+        self.made = False
+        self.handle = None
+        self.did = None
+        self.published = None
+        self.heard_at = 0
 
     def status(self):
         with urllib.request.urlopen(self.site + "/api/status", timeout=10) as r:
@@ -275,8 +323,142 @@ class Walk:
     def sign_out(self):
         self.signed_in()
         self.b.click(text="Sign out")
-        self.shows("Sign in with Bluesky")
+        self.shows("Sign in", "Create account")
         self.lacks("@" + MEMBER)
+
+    # --- a real Vindor account, on rookery --------------------------------------
+
+    def on_rookery(self):
+        if not self.rookery:
+            raise Skip("no rookery: the check did not start one")
+
+    def to_rookery(self, button):
+        self.go("/")
+        self.b.click(text=button)
+        self.arrives(self.rookery + "/oauth/authorize")
+
+    def post_from_rookery(self, css=None, text=None):
+        """Press a button of one of rookery's forms.
+
+        Rookery's pages send `Referrer-Policy: no-referrer`, and with that
+        policy a browser sends `Origin: null` on a form post, which rookery
+        refuses as "sent from another site". Until rookery accepts it, the
+        page's policy is set to same-origin first, so the post carries
+        rookery's own origin. A rookery change, listed in
+        docs/prd/own-network.md."""
+        self.b.js(
+            "const m = document.createElement('meta');"
+            "m.name = 'referrer'; m.content = 'same-origin';"
+            "document.head.appendChild(m);"
+        )
+        self.b.click(css, text)
+
+    def allow(self):
+        """Rookery's consent page: allow Vindor, and come back signed in."""
+        self.shows("If you allow it, the app may")
+        self.post_from_rookery(text="Allow")
+        self.arrives(self.site)
+        handle = self.account["name"] + "."
+        self.b.wait_for("@" + handle)
+        found = re.search(r"@(" + re.escape(handle) + r"[a-z.]+)", self.b.text())
+        self.handle = found.group(1) if found else None
+        self.shows("Sign out", "Publish profile")
+
+    def sign_up(self):
+        """A new account on rookery's own page, then allow Vindor."""
+        self.on_rookery()
+        self.to_rookery("Create account")
+        self.shows("Create an account")
+        form = "form[action='/oauth/authorize/create'] "
+        self.b.type(form + "input[name=email]", self.account["email"])
+        self.b.type(form + "input[name=handle]", self.account["name"])
+        self.b.type(form + "input[name=new-password]", self.account["password"])
+        self.post_from_rookery(form + "button[type=submit]")
+        self.allow()
+
+    def sign_in_rookery(self):
+        """The same account again, with its email and password."""
+        self.on_rookery()
+        if not self.handle:
+            raise Skip("the account could not be made")
+        self.to_rookery("Sign in")
+        # Rookery remembers this browser; sign in with the password anyway.
+        if self.b.find(text="Use another account"):
+            self.post_from_rookery(text="Use another account")
+        form = "form[action='/oauth/authorize/sign-in'] "
+        self.b.type(form + "input[name=identifier]", self.account["email"])
+        self.b.type(form + "input[name=password]", self.account["password"])
+        self.post_from_rookery(form + "button[type=submit]")
+        self.allow()
+
+    def publish_real(self):
+        """Save a profile and publish it: a record in the account's own
+        repository on rookery."""
+        self.on_rookery()
+        if not self.handle or "@" + self.handle not in self.b.text():
+            raise Skip("not signed in with the rookery account")
+        name = "Rookery Check %s %s" % (
+            "Welding" if self.width >= 600 else "Fabrication",
+            self.account["name"][5:],
+        )
+        self.b.js("scrollTo(0, 0)")
+        self.b.click(text="Edit")
+        self.shows("What you do", "NAICS codes")
+        self.b.type(".page input", name)
+        self.b.type(".page textarea", "Structural steel welding and field repairs, 8 people.")
+        self.b.click(text="Save and ask Jev")
+        self.shows(name)
+        self.b.click(text="Publish profile")
+        self.shows("Published at://did:plc:")
+        found = re.search(r"at://(did:plc:[a-z0-9]+)/" + re.escape(PROFILE), self.b.text())
+        if not found:
+            raise BrowserError("the published address names no did:plc account")
+        self.did = found.group(1)
+        self.published = name
+
+    def read_back(self):
+        """The record comes back through rookery's stream, then shows on
+        the page: the partner search finds the member by what they do."""
+        self.on_rookery()
+        if not self.published:
+            raise Skip("nothing was published")
+        deadline = time.time() + 30
+        while True:
+            heard = self.from_stream()
+            if heard:
+                break
+            if time.time() > deadline:
+                raise BrowserError(
+                    "the profile %r never came back through the stream" % self.published
+                )
+            time.sleep(0.5)
+        self.heard_at = heard
+        self.go("/search")
+        self.shows("Search by meaning")
+        # The kind is a toggle group, a component that draws its buttons in
+        # its own shadow root, out of reach of a plain selector.
+        pressed = self.b.js(PICK_PARTNERS)
+        if not pressed:
+            raise BrowserError("no Partners button in the search's toggle group")
+        self.b.type(".search-box input", "structural steel welding")
+        self.b.click(".search-go")
+        self.shows(self.published)
+
+    def from_stream(self):
+        """The `time_us` the stream gave the published record, or 0. A
+        record Vindor has only just written is shown at once with time 0;
+        the stream's copy has the time rookery sent."""
+        url = self.site + "/api/records?collection=" + PROFILE
+        with urllib.request.urlopen(url, timeout=10) as r:
+            records = json.load(r)["records"]
+        for record in records:
+            if (
+                record["did"] == self.did
+                and record["time_us"] > self.heard_at
+                and json.loads(record["json"]).get("name") == self.published
+            ):
+                return record["time_us"]
+        return 0
 
     # --- the whole walk ---------------------------------------------------------
 
@@ -293,15 +475,75 @@ class Walk:
         self.step("8 take down: remove the post", self.take_down)
         self.step("9 profile: save your own, publish it", self.profile)
         self.step("10 sign out", self.sign_out)
+        # The first width makes the account; the second signs in to it.
+        if not self.made:
+            self.made = True
+            self.step("11 sign up: a new Vindor account on rookery's page", self.sign_up)
+        else:
+            self.step("11 sign in: email and password on rookery's page", self.sign_in_rookery)
+        self.step("12 publish: the profile goes to rookery", self.publish_real)
+        self.step("13 read back: it comes back through the stream", self.read_back)
 
 
-def start_server(out):
-    """`gleam dev` on a free port. Returns (process, address)."""
+def start_rookery(out):
+    """A fresh rookery on a free port and a temporary data folder. Returns
+    (process, address, folder)."""
+    port = free_port()
+    folder = tempfile.mkdtemp(prefix="vindor-rookery-")
+    base = "http://localhost:%d" % port
+    where = os.path.expanduser(
+        os.environ.get("ROOKERY_DIR", "~/github/_gleam/rookery")
+    )
+    if not os.path.isdir(where):
+        shutil.rmtree(folder, ignore_errors=True)
+        raise SystemExit("browser-check: no rookery at %s; set ROOKERY_DIR" % where)
+    command = shlex.split(os.environ.get("ROOKERY_CMD", "gleam run"))
+    log = open(os.path.join(out, "rookery.log"), "w")
+    env = dict(
+        os.environ,
+        ROOKERY_DATA=folder,
+        ROOKERY_PORT=str(port),
+        ROOKERY_PUBLIC_URL=base,
+    )
+    for name in ("PORT", "ROOKERY_HOST", "ROOKERY_SECRET_KEY", "ROOKERY_PLC_URL"):
+        env.pop(name, None)
+    rookery = subprocess.Popen(
+        command,
+        cwd=where,
+        env=env,
+        stdout=log,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+    )
+    deadline = time.time() + 300
+    while True:
+        try:
+            urllib.request.urlopen(base + "/xrpc/_health", timeout=2).close()
+            return rookery, base, folder
+        except (OSError, urllib.error.URLError):
+            pass
+        if rookery.poll() is not None or time.time() > deadline:
+            stop_server(rookery)
+            shutil.rmtree(folder, ignore_errors=True)
+            raise SystemExit("browser-check: rookery did not start; see %s" % log.name)
+        time.sleep(0.5)
+
+
+def start_server(out, rookery=None):
+    """`gleam dev` on a free port, signing in at `rookery` and reading its
+    stream. Returns (process, address)."""
     port = free_port()
     command = shlex.split(os.environ.get("VINDOR_DEV_CMD", "gleam dev"))
     log = open(os.path.join(out, "server.log"), "w")
     env = dict(os.environ, VINDOR_PORT=str(port))
     env.pop("VINDOR_DB", None)
+    if rookery:
+        env.update(
+            VINDOR_PDS_URL=rookery,
+            VINDOR_PLC_URL=rookery + "/plc",
+            VINDOR_STREAM_URL=rookery.replace("http://", "ws://", 1) + "/subscribe",
+            VINDOR_JETSTREAM="1",
+        )
     server = subprocess.Popen(
         command,
         cwd=os.path.join(ROOT, "server"),
@@ -351,13 +593,15 @@ def main(argv):
     query = option(argv, "--query", "construction")
     only = option(argv, "--only", None)
     site = option(argv, "--url", None)
-    server = None
+    server = rookery = folder = base = None
+    walk = None
     try:
         if site is None:
-            server, site = start_server(out)
+            rookery, base, folder = start_rookery(out)
+            server, site = start_server(out, base)
         site = site.rstrip("/")
         with Browser() as browser:
-            walk = Walk(browser, site, out, query)
+            walk = Walk(browser, site, out, query, base)
             for width in (1280, 390):
                 if only in (None, str(width)):
                     walk.run(width)
@@ -367,6 +611,10 @@ def main(argv):
     finally:
         if server is not None:
             stop_server(server)
+        if rookery is not None:
+            stop_server(rookery)
+        if folder is not None:
+            shutil.rmtree(folder, ignore_errors=True)
     print(
         "%d passed, %d failed, %d skipped. Pictures: %s"
         % (walk.passed, len(walk.failed), walk.skipped, out)

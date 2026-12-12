@@ -6,6 +6,12 @@ updated 2026-12-11) · Epic: `T369` · What comes after: `docs/roadmap.md`
 > **2026-12-12:** the owner decided members live on Vindor's own account server, rookery
 > (`T374` to `T378`), with Vindor accounts only. Sign-in with accounts from other servers, and
 > the Jetstream reader, are replaced in `T378`. What is described below is what runs until then.
+>
+> **2026-12-12, later:** `T378` is built on branch `t378-own-network` (`docs/prd/own-network.md`,
+> "Result"): sign-in and sign-up start at rookery and accounts from other servers are refused,
+> the reader follows rookery's stream (`VINDOR_STREAM_URL`) and `make backfill` asks rookery.
+> The sign-in round trip with a real account is done against a local rookery by
+> `make browser-check`.
 
 ## Why
 

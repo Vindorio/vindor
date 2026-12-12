@@ -1,9 +1,14 @@
 //// `gleam dev`: Vindor for looking at in a browser, signed in, without a
 //// real account. It is the same router as `server.gleam` with two swaps:
-//// a member's server is a stand-in that stores nothing and says yes, and
-//// one extra address signs a made-up member in:
+//// a made-up member's server is a stand-in that stores nothing and says
+//// yes, and one extra address signs a made-up member in:
 ////
 ////   GET /dev/sign-in?as=<handle>     a session for that handle, then /
+////
+//// Real sign-in works too, against the rookery at `VINDOR_PDS_URL`: an
+//// account made or signed in on rookery's page writes to rookery for real.
+//// `VINDOR_JETSTREAM=1` also runs the stream reader on `VINDOR_STREAM_URL`,
+//// so a record written there comes back through the stream.
 ////
 //// It listens on 127.0.0.1 only and never opens `vindor.db`: its database
 //// is VINDOR_DB, or else build/browser/app.db, made fresh from the samples.
@@ -29,6 +34,9 @@ import simplifile
 import sqlight
 import stand_in
 import vindor/atproto/account
+import vindor/atproto/going
+import vindor/atproto/jetstream_live
+import vindor/atproto/oauth
 import vindor/config
 import vindor/db
 import vindor/finder/naics
@@ -64,7 +72,16 @@ pub fn main() -> Nil {
   let assert Ok(Nil) = naics.ensure(conn, priv)
   let _ = finder_store.sync(conn, None)
   let _ = db.embed_missing(conn, model)
+  let reader = config.jetstream(envoy.get)
+  db.set_setting(conn, "jetstream_on", case reader {
+    True -> "1"
+    False -> "0"
+  })
   let _ = sqlight.close(conn)
+  case reader {
+    True -> jetstream_live.start(db_path)
+    False -> Nil
+  }
 
   let secret = wisp.random_string(64)
   let auth = account.auth(None, port, secret)
@@ -78,7 +95,7 @@ pub fn main() -> Nil {
       readonly:,
       outreach: None,
       atproto: Some(auth),
-      pds: fn(_) { stand_in.pds() },
+      pds: pds,
       graph: graph.path(),
     )
   let assert Ok(_) =
@@ -96,9 +113,43 @@ pub fn main() -> Nil {
     }
     <> ", database "
     <> db_path
-    <> ", stand-in member server; /dev/sign-in?as=<handle> signs in",
+    <> ", stand-in member server; /dev/sign-in?as=<handle> signs in"
+    <> ", or sign in at "
+    <> auth.pds
+    <> case reader {
+      True -> ", reading " <> config.stream_url(envoy.get)
+      False -> ""
+    },
   )
   process.sleep_forever()
+}
+
+/// A made-up member's writes go to the stand-in; a real account's go to
+/// its real server, rookery.
+fn pds(auth: account.Auth) -> going.Pds {
+  let real = going.pds(auth)
+  let fake = stand_in.pds()
+  let made_up = fn(session: oauth.Session) { session.pds == stand_in.made_up }
+  going.Pds(
+    create: fn(session, collection, record) {
+      case made_up(session) {
+        True -> fake.create(session, collection, record)
+        False -> real.create(session, collection, record)
+      }
+    },
+    put: fn(session, collection, rkey, record) {
+      case made_up(session) {
+        True -> fake.put(session, collection, rkey, record)
+        False -> real.put(session, collection, rkey, record)
+      }
+    },
+    delete: fn(session, collection, rkey) {
+      case made_up(session) {
+        True -> fake.delete(session, collection, rkey)
+        False -> real.delete(session, collection, rkey)
+      }
+    },
+  )
 }
 
 fn handle(req: Request, ctx: router.Context, auth: account.Auth) -> Response {
