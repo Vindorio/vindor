@@ -20,19 +20,21 @@ pub type Env =
 pub const default_port = 3000
 
 /// An environment variable. Every `VINDOR_X` used to be `VGJ_X` (the repo
-/// was vindor-gleam-jev), and a host may still set the old name, so that is
-/// read when the new one is missing. This matters most for
-/// `VINDOR_READONLY`: a public copy must not start taking writes because a
-/// variable was renamed.
+/// was vindor-gleam-jev). A host may still set the old name, and while it
+/// does, the old name wins: the Docker image sets defaults under the new
+/// names, and a default must not override what the host chose. This matters
+/// most for the database paths and for `VINDOR_READONLY`: a public copy must
+/// not open an empty database or start taking writes because a variable was
+/// renamed. A host that has moved to the new names removes the old ones.
 pub fn get(name: String) -> Result(String, Nil) {
   lookup(envoy.get, name)
 }
 
 pub fn lookup(env: Env, name: String) -> Result(String, Nil) {
-  use _ <- result.try_recover(env(name))
   case name {
-    "VINDOR_" <> rest -> env("VGJ_" <> rest)
-    _ -> Error(Nil)
+    "VINDOR_" <> rest ->
+      env("VGJ_" <> rest) |> result.lazy_or(fn() { env(name) })
+    _ -> env(name)
   }
 }
 

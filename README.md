@@ -420,7 +420,8 @@ The public copy runs on Railway from the `Dockerfile`, read-only. The image sets
 it; the service adds a volume at `/data`.
 
 Every `VINDOR_*` variable was called `VGJ_*` before the repo was renamed. The old names are
-still read when the new one is missing.
+still read, and win while they are set, so a host that set them keeps its settings. Remove them
+once the new ones are set.
 
 | Setting | What it does |
 |---|---|

@@ -30,6 +30,6 @@ python3 scripts/refresh-contracts.py --all data/opportunities.utf8.csv
 # On the hosted site the 200 MB file is not needed once the notices are out,
 # and while it sits on the volume its pages count against the memory limit.
 # VGJ_DROP_CSV is the old name of VINDOR_DROP_CSV; a host may still set it.
-if [ -n "${VINDOR_DROP_CSV:-${VGJ_DROP_CSV:-}}" ]; then
+if [ -n "${VGJ_DROP_CSV:-${VINDOR_DROP_CSV:-}}" ]; then
   rm -f data/opportunities.utf8.csv
 fi

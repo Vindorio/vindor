@@ -44,16 +44,23 @@ pub fn a_host_port_means_every_interface_test() {
 
 /// Every VINDOR_X was VGJ_X before the repo was renamed. A host that still
 /// sets the old name must behave the same: above all, a public copy stays
-/// read-only.
+/// read-only and keeps its database, whatever defaults the image sets under
+/// the new names.
 pub fn the_old_variable_names_still_work_test() {
   assert config.readonly(env([#("VGJ_READONLY", "1")]))
   assert config.daily_refresh(env([#("VGJ_DAILY_REFRESH", "1")]))
   assert config.port(env([#("VGJ_PORT", "4000")])) == 4000
-  // The new name wins when both are set.
-  assert !config.readonly(
+  // The old name wins while it is set: the host chose it, and the new name
+  // may only be the image's default.
+  assert config.readonly(
     env([#("VINDOR_READONLY", "0"), #("VGJ_READONLY", "1")]),
   )
-  assert config.lookup(env([#("VGJ_DB", "/data/app.db")]), "VINDOR_DB")
+  assert config.lookup(
+      env([#("VINDOR_DB", "/data/app.db"), #("VGJ_DB", "/data/old.db")]),
+      "VINDOR_DB",
+    )
+    == Ok("/data/old.db")
+  assert config.lookup(env([#("VINDOR_DB", "/data/app.db")]), "VINDOR_DB")
     == Ok("/data/app.db")
   // Only our own variables have an old name.
   assert config.lookup(env([#("VGJ_PORT", "1")]), "PORT") == Error(Nil)
