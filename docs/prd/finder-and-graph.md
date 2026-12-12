@@ -179,6 +179,8 @@ answer, the vectors are published, and find.vindor.io points at this app.
    of a host named `find.…`), and the old repo's README says it is history (committed there,
    not pushed). **Left, each on the owner's yes:** ship the graph file (the 2 GB volume is enough, see below),
    point find.vindor.io at `vindor-site`, turn off the four old services, archive the old repo.
+   The four old services cost about $10 a month while they run (measured 2026-12-11; see
+   "What it costs to run" in `docs/roadmap.md`), and served 38 requests in 30 days.
 
 ## Decided: how SQLite holds the graph
 

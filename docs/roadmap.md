@@ -65,6 +65,31 @@ Each gets its PRD read again, or written, before work starts.
 | Change feed and private watches | none | none | Built on the open stream. Watches are private and stored on Vindor |
 | Trends | none | none | Counts over time per prime, office, industry or set-aside |
 
+## What it costs to run
+
+Measured on Railway, 2026-12-11. Memory is 85% of the bill: 100 MB held all month is $1
+(memory $10 a GB a month, CPU $20 a vCPU a month; those rates reproduce the bill for
+1 to 12 December to within 3 cents).
+
+| What | Services | A month | Requests in 30 days | Decision (the owner, 2026-12-11) |
+|---|---|---|---|---|
+| Rails portal at vindor.io | `vindor`, `Postgres`, `Redis` | $13.70 | 104,618 | Keep exactly as is |
+| Old finder (vindor-atproto) | `finder`, `finder-kafka`, `finder-postgres`, `finder-refresh` | $10.00 | 38 | Leave running until this app takes over; goes with the last step of `T373` |
+| Staging copy of the portal | `vindor` and `Postgres` in `staging` | $9.20 | 22 | Delete |
+| Umami analytics | `umami`, `Postgres-yZZr`, `Valkey` | $4.50 | 16,737 | Remove |
+| This app | `vindor-site`, 2 GB volume | $2.70 | 839 | Stays; the volume does not grow |
+| Outreach sender | `sam-outreach-sender` | $0.90 | no address | Stays |
+| **Total** | | **about $41** | | **about $27 after the two removals, about $17 once the old finder retires** |
+
+Rules that follow from it:
+
+- Stay inside what is already paid for. A new paid resource is proposed with its price a
+  month, in dollars, in the same sentence.
+- Measure `vindor-site`'s memory for a day after anything large ships (the contract graph
+  first): a file the server reads can count as memory.
+- No service is put to sleep when idle: the portal's job queue polls its database and this
+  app holds a Jetstream connection, so neither would sleep.
+
 ## Built on our own libraries
 
 Four Gleam packages by the same author, all Apache-2.0. A package is added to `gleam.toml` with
