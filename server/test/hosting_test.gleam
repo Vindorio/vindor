@@ -76,6 +76,25 @@ pub fn readonly_is_a_flag_test() {
   assert !config.daily_refresh(env([]))
 }
 
+/// Vindor's own network: a rookery on this computer unless told otherwise.
+pub fn the_network_defaults_to_a_local_rookery_test() {
+  assert config.pds_url(env([])) == "http://localhost:2583"
+  assert config.plc_url(env([])) == "http://localhost:2583/plc"
+  assert config.stream_url(env([])) == "ws://localhost:2583/subscribe"
+  let hosted =
+    env([
+      #("VINDOR_PDS_URL", "https://pds.vindor.io/"),
+      #("VINDOR_PLC_URL", " https://plc.directory "),
+      #("VINDOR_STREAM_URL", "wss://pds.vindor.io/subscribe"),
+    ])
+  assert config.pds_url(hosted) == "https://pds.vindor.io"
+  assert config.plc_url(hosted) == "https://plc.directory"
+  assert config.stream_url(hosted) == "wss://pds.vindor.io/subscribe"
+  // An empty value is no value.
+  assert config.pds_url(env([#("VINDOR_PDS_URL", "")]))
+    == "http://localhost:2583"
+}
+
 // --- read-only mode -----------------------------------------------------------
 
 const test_db = "build/hosting-test.db"

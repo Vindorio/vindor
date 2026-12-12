@@ -247,6 +247,73 @@ pub fn sign_in_refuses_addresses_on_private_networks_test() {
   assert identity.allowed(secure)
 }
 
+/// The account server and PLC directory this copy is configured with are
+/// let through as they are, even on http://localhost; nothing else is.
+pub fn sign_in_allows_exactly_the_configured_rookery_test() {
+  let trusted = ["http://localhost:2583", "http://localhost:2583/plc"]
+  let allows = fn(url) {
+    let assert Ok(req) = request.to(url)
+    identity.allowed_with(req, trusted)
+  }
+  assert allows("http://localhost:2583/xrpc/com.atproto.repo.putRecord")
+  assert allows("http://localhost:2583/plc/did:plc:abc123")
+  assert allows("http://LOCALHOST:2583/oauth/token")
+  // Another port, another scheme, another host: refused.
+  assert !allows("http://localhost:2584/oauth/token")
+  assert !allows("https://localhost:2583/oauth/token")
+  assert !allows("http://127.0.0.1:2583/oauth/token")
+  assert !allows("http://localhost/oauth/token")
+  assert !allows("http://8.8.8.8/")
+  // Public https is still fine.
+  assert allows("https://8.8.8.8/")
+  // A hosted rookery is trusted by its origin, default port included.
+  let assert Ok(hosted) = request.to("https://pds.vindor.io:443/xrpc/x")
+  assert identity.allowed_with(hosted, ["https://pds.vindor.io"])
+  assert identity.same_origin("https://a.example/x", "https://a.example:443")
+  assert !identity.same_origin("http://a.example", "https://a.example")
+}
+
+fn did_document(pds: String) -> String {
+  json.to_string(
+    json.object([
+      #("id", json.string(did)),
+      #("alsoKnownAs", json.array(["at://acme.vindor.test"], json.string)),
+      #(
+        "service",
+        json.preprocessed_array([
+          json.object([
+            #("id", json.string("#atproto_pds")),
+            #("type", json.string("AtprotoPersonalDataServer")),
+            #("serviceEndpoint", json.string(pds)),
+          ]),
+        ]),
+      ),
+    ]),
+  )
+}
+
+/// `did:plc` documents come from the configured directory, and a document
+/// may name an http account server only when it is the configured one.
+pub fn identity_documents_come_from_the_configured_directory_test() {
+  assert identity.document_url(did, "http://localhost:2583/plc/")
+    == Ok("http://localhost:2583/plc/" <> did)
+  assert identity.document_url(did, "https://plc.directory")
+    == Ok("https://plc.directory/" <> did)
+  assert identity.document_url("did:web:acme.example", "https://plc.directory")
+    == Ok("https://acme.example/.well-known/did.json")
+  let local = "http://localhost:2583"
+  assert identity.read_document(did, did_document(local <> "/"), local)
+    == Ok(identity.Identity(did:, handle: "acme.vindor.test", pds: local))
+  let assert Error(_) =
+    identity.read_document(did, did_document("http://evil.test"), local)
+  assert identity.read_document(did, did_document("https://pds.example"), local)
+    == Ok(identity.Identity(
+      did:,
+      handle: "acme.vindor.test",
+      pds: "https://pds.example",
+    ))
+}
+
 /// After sign-in we only ever send the browser back to a path on this site.
 pub fn sign_in_returns_only_to_local_paths_test() {
   assert account.local_path("/pursuits") == Ok("/pursuits")
