@@ -13,6 +13,9 @@ import vindor/atproto/repo
 import vindor/atproto/sessions
 import wisp
 
+/// The server a made-up member's session names.
+pub const made_up = "https://pds.example"
+
 /// A member's server that stores nothing and says yes: a new record gets a
 /// key of its own, a replaced one keeps its key.
 pub fn pds() -> going.Pds {
@@ -52,9 +55,9 @@ pub fn sign_in(
       id:,
       did:,
       handle:,
-      pds: "https://pds.example",
-      issuer: "https://pds.example",
-      token_endpoint: "https://pds.example/oauth/token",
+      pds: made_up,
+      issuer: made_up,
+      token_endpoint: made_up <> "/oauth/token",
       access_token: "not a real token",
       refresh_token: None,
       key: dpop.generate(),

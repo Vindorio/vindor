@@ -209,23 +209,12 @@ fn going(posts: List(board.Post)) -> String {
   <> "it too.</p>\n"
 }
 
-/// Pass it on: a ready post for Bluesky, and the link to copy. The post's
-/// link says where it was posted, so `make sources` can tell which posts
-/// bring people. Plain links, no script.
+/// Pass it on: the notice's link, to copy. Plain links, no script.
 fn share(page: NoticePage) -> String {
   let id = page.notice.contract.id
-  let draft =
-    picks.bluesky(
-      page.notice,
-      page.found,
-      picks.link(page.site, id, Some("bluesky")),
-    )
   string.concat([
-    "<div class=\"share\"><span class=\"muted\">Know someone who should bid ",
-    "on this?</span> <a class=\"button quiet\" target=\"_blank\" ",
-    "rel=\"noopener\" href=\"https://bsky.app/intent/compose?text=",
-    esc(uri.percent_encode(draft)),
-    "\">Post on Bluesky</a> <label class=\"muted\">or copy the link ",
+    "<div class=\"share\"><label class=\"muted\">Know someone who should bid ",
+    "on this? Copy the link ",
     "<input type=\"text\" readonly value=\"",
     esc(picks.link(page.site, id, None)),
     "\"></label></div>\n",

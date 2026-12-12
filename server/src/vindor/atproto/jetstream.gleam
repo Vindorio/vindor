@@ -1,4 +1,6 @@
-//// Jetstream: Bluesky's JSON-over-WebSocket view of the atproto firehose.
+//// The Jetstream-shaped stream: atproto events as JSON over a WebSocket.
+//// Vindor reads rookery's (`VINDOR_STREAM_URL`, `/subscribe`), which sends
+//// the same messages as the Jetstream service it is named after.
 ////
 //// We subscribe only to our own collections (`io.vindor.teaming.*`) and
 //// resume from a `cursor` (the `time_us` of the last event we appended), so
@@ -14,8 +16,6 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
 import gleam/uri
-
-pub const default_host = "jetstream2.us-east.bsky.network"
 
 pub const collections = ["io.vindor.teaming.*"]
 
@@ -40,10 +40,11 @@ pub type Event {
   Identity(did: String, time_us: Int, handle: Option(String))
 }
 
-/// Build the subscribe URL. `cursor` is a `time_us`; we rewind it a few
-/// seconds because Jetstream delivery around reconnects is at-least-once.
+/// Build the subscribe URL from the stream's address (`ws://` or `wss://`,
+/// up to `/subscribe`). `cursor` is a `time_us`; we rewind it a few seconds
+/// because delivery around reconnects is at-least-once.
 pub fn subscribe_url(
-  host host: String,
+  stream stream: String,
   collections collections: List(String),
   cursor cursor: Option(Int),
 ) -> String {
@@ -52,10 +53,7 @@ pub fn subscribe_url(
     Some(c) -> [#("cursor", int.to_string(int.max(0, c - 5_000_000)))]
     None -> []
   }
-  "wss://"
-  <> host
-  <> "/subscribe?"
-  <> uri.query_to_string(list.append(wanted, cursor_param))
+  stream <> "?" <> uri.query_to_string(list.append(wanted, cursor_param))
 }
 
 pub fn at_uri(did: String, collection: String, rkey: String) -> String {

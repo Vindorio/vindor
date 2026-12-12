@@ -1,7 +1,7 @@
 # Vindor runs on its own network
 
-Status: planned (written 2026-12-12). Starts when rookery's sign-in for apps (`T377`) is merged
-· Epic: `T378` · Rookery's plan: `~/github/_gleam/rookery/docs/prd/pds.md` · Roadmap:
+Status: steps 1 to 4 built and tested on branch `t378-own-network` (2026-12-12); step 5,
+hosting, waits for the owner · Epic: `T378` · Rookery's plan: `~/github/_gleam/rookery/docs/prd/pds.md` · Roadmap:
 `docs/roadmap.md`
 
 ## Why
@@ -51,6 +51,44 @@ rookery on `http://localhost:2583`.
 
 Nothing moves over: no member exists yet (both public relays list zero accounts holding Vindor
 records).
+
+## Result (2026-12-12)
+
+Steps 1 to 4 are built, on branch `t378-own-network`, not merged:
+
+- **Settings.** `VINDOR_PDS_URL`, `VINDOR_PLC_URL` and `VINDOR_STREAM_URL` in
+  `server/src/vindor/config.gleam`, defaulting to a rookery on `http://localhost:2583`.
+  `identity.allowed` lets through public https and exactly those two origins.
+- **Sign-in.** "Sign in" and "Create account" call `/oauth/login`, which starts at rookery with
+  `oauth.begin_at` (PAR, PKCE and DPoP unchanged; "Create account" adds `prompt=create`). After
+  the token exchange the account's DID document must name `VINDOR_PDS_URL`, or the sign-in is
+  refused: "That account isn't a Vindor account: it lives on another server." The handle box is
+  gone, and so is the notice page's "Post on Bluesky" button (the link to copy stays).
+- **Reader and backfill.** The reader follows `VINDOR_STREAM_URL`. Rookery sends nothing
+  between events, so the reader pings every 30 seconds and counts the connection heard when
+  anything came back since the last ping. stratus 3.0 answers pongs without passing them on,
+  so "came back" is the socket's count of bytes received. `make backfill` asks rookery's
+  `listReposByCollection` and reads records there; `VINDOR_RELAY` still overrides where the
+  accounts are asked.
+- **`make dev`** starts rookery (`ROOKERY_DIR`, accounts in `server/build/rookery`) and Vindor
+  (on `127.0.0.1:3000`, reading rookery's stream); Ctrl-C stops both.
+- **`make browser-check`** starts a fresh rookery on a temporary folder, signs up a new account
+  on rookery's page at 1280 px, publishes a profile, waits for it to come back through the
+  stream and finds it in the partner search; at 390 px it signs in to the same account with its
+  email and password and does it again. 26 steps.
+
+Found on the way, in rookery:
+
+- **Fixed 2026-12-12 (rookery `2831bf9`):** its authorize page sent `Referrer-Policy:
+  no-referrer`, so a real browser posted its forms with `Origin: null`, which rookery refuses:
+  sign-up and sign-in failed in a browser. It now sends `same-origin`, and the browser check
+  presses the buttons as a person would.
+- **Fixed in the same commit:** `prompt=create` now opens the page on the new-account form.
+- Still open: rookery sends no keep-alive on its stream; Vindor pings instead.
+
+Before production (step 5): production sets `VINDOR_PDS_URL`, `VINDOR_PLC_URL`
+(`https://plc.directory`) and `VINDOR_STREAM_URL`. Without them a hosted copy looks for a rookery
+on its own `localhost`: sign-in fails with a plain message and the reader keeps reconnecting.
 
 ## Done when
 

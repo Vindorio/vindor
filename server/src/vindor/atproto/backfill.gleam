@@ -1,12 +1,16 @@
 //// `make backfill`: ask the network what the members' records are now.
 ////
-//// The event log only knows what the Jetstream reader was running to see.
-//// This fills the gaps, from the two places that hold the truth:
+//// The event log only knows what the stream reader was running to see.
+//// This fills the gaps from rookery, Vindor's own account server
+//// (`VINDOR_PDS_URL`), which holds the truth:
 ////
-//// 1. A relay says which accounts have records of our types
-////    (`com.atproto.sync.listReposByCollection`).
+//// 1. It says which accounts have records of our types
+////    (`com.atproto.sync.listReposByCollection`). `VINDOR_RELAY` asks
+////    somewhere else instead.
 //// 2. Each account's own server lists those records
-////    (`com.atproto.repo.listRecords`). Both are public; nobody signs in.
+////    (`com.atproto.repo.listRecords`). Members are Vindor accounts, so that
+////    is rookery too: an account whose identity document names another
+////    server is left alone. Both are public; nobody signs in.
 ////
 //// A record we lack, or hold an older version of, is appended to the log
 //// as a create. A record we hold that the account no longer has is appended
@@ -16,7 +20,10 @@
 ////
 //// This is also how members of the old site come over. Their records never
 //// left their own repositories.
+////
+//// `VINDOR_PLC_URL` says where identity documents are read, as for sign-in.
 
+import envoy
 import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode
 import gleam/int
@@ -256,8 +263,9 @@ fn quoted(text: String) -> String {
 /// a short answer: a short answer would read as deletions.
 const most_pages = 50
 
-/// Ask `relay` (an https address) and each account's own server.
-pub fn network(relay: String) -> Source {
+/// Ask `relay` which accounts have records, and each account's own server,
+/// which must be `pds` (rookery), for them.
+pub fn network(relay: String, pds: String) -> Source {
   Source(
     repos: fn(collection) {
       pages(
@@ -268,10 +276,15 @@ pub fn network(relay: String) -> Source {
       )
     },
     home: fn(did) {
-      use found <- result.map(identity.document(did))
-      // The document names a handle; the handle must name the account back.
-      let handle = case identity.resolve(found.handle) {
-        Ok(back) if back.did == did -> Some(found.handle)
+      use found <- result.try(identity.document(did))
+      use Nil <- result.map(case identity.same_origin(found.pds, pds) {
+        True -> Ok(Nil)
+        False -> Error("lives on " <> found.pds <> ", not a Vindor account")
+      })
+      // The document names a handle; the server that holds the account
+      // must name the account back.
+      let handle = case handle_on(pds, found.handle) {
+        Ok(back) if back == did -> Some(found.handle)
         _ -> None
       }
       Home(pds: found.pds, handle:)
@@ -296,6 +309,17 @@ pub fn network(relay: String) -> Source {
       )
     },
   )
+}
+
+/// The DID a server says a handle is (`com.atproto.identity.resolveHandle`).
+fn handle_on(pds: String, handle: String) -> Result(String, Nil) {
+  use body <- result.try(identity.get(
+    pds
+    <> "/xrpc/com.atproto.identity.resolveHandle?handle="
+    <> uri.percent_encode(handle),
+  ))
+  json.parse(body, decode.at(["did"], decode.string))
+  |> result.replace_error(Nil)
 }
 
 /// Read every page of a list endpoint that pages with `cursor`.
@@ -346,9 +370,11 @@ fn guard(
 
 pub fn main() -> Nil {
   let db_path = config.get("VINDOR_DB") |> result.unwrap("vindor.db")
-  let relay =
-    config.get("VINDOR_RELAY")
-    |> result.unwrap("https://relay1.us-west.bsky.network")
+  let pds = config.pds_url(envoy.get)
+  let relay = case config.get("VINDOR_RELAY") {
+    Ok(relay) if relay != "" -> identity.trim_slash(relay)
+    _ -> pds
+  }
   // Accounts to ask as well, one DID a line, for any the relay does not list.
   let also = case config.get("VINDOR_BACKFILL_DIDS") {
     Ok(path) ->
@@ -360,7 +386,8 @@ pub fn main() -> Nil {
   }
   let assert Ok(conn) = db.open(db_path)
   let assert Ok(Nil) = db.migrate(conn)
-  let summary = run(conn, network(relay), also:, now_us: note.now_us())
+  io.println("asking " <> relay <> " for accounts, " <> pds <> " for records")
+  let summary = run(conn, network(relay, pds), also:, now_us: note.now_us())
   io.println(
     "asked "
     <> int.to_string(summary.accounts)

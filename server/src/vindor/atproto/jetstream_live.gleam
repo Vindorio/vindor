@@ -1,13 +1,22 @@
-//// Live ingest: Jetstream → `atproto_events` → `records`.
+//// Live ingest: rookery's Jetstream-shaped stream (`VINDOR_STREAM_URL`) →
+//// `atproto_events` → `records`.
 ////
 //// Subscribes to our collections only. On (re)connect the cursor is the
 //// newest `time_us` already in the log, so a restart resumes where the last
 //// run stopped. Ported from vindor/atproto, where the log was a Kafka topic.
 ////
-//// While it receives, it writes the time down every few seconds
+//// While it hears the stream, it writes the time down every few seconds
 //// (`jetstream_heard`). The health check reads that, and so does a watchdog
 //// that ends a connection which is open but hearing nothing.
+////
+//// Vindor's network is small and often quiet for hours, and rookery sends
+//// nothing of its own between events. So the watchdog also sends a
+//// WebSocket ping every `watch_ms`, and the connection counts as heard when
+//// anything came back since the last ping: the pong, or an event. stratus
+//// answers pongs itself without passing them on, so "came back" is read
+//// from the socket's count of bytes received.
 
+import envoy
 import gleam/erlang/process
 import gleam/http/request
 import gleam/int
@@ -21,6 +30,7 @@ import vindor/atproto/jetstream
 import vindor/atproto/log
 import vindor/atproto/note
 import vindor/atproto/worker
+import vindor/config
 import vindor/db
 
 /// The name this loop goes by in the log.
@@ -43,18 +53,25 @@ type Seen {
     since: Int,
     /// When this connection last wrote down that it is hearing events.
     beat: Int,
+    /// Bytes the socket had received when the last ping went out.
+    received_bytes: Result(Int, Nil),
   )
+}
+
+/// What the watchdog sends the connection.
+type Tick {
+  /// Note whether anything came back since the last ping, and ping again.
+  Ping
 }
 
 /// How often a connection that is receiving says so in the database.
 const beat_ms = 15_000
 
-/// Jetstream sends account and identity events for the whole network, a
-/// few every second. A connection that has heard nothing for this long is
-/// not well, whatever the socket says.
+/// A connection that has heard nothing for this long, not even the answer
+/// to a ping, is not well, whatever the socket says.
 pub const silent_after_s = 120
 
-/// How often the watchdog looks.
+/// How often the watchdog looks, and pings.
 const watch_ms = 30_000
 
 /// The health check's answer for the reader. `on`: whether this copy runs
@@ -67,11 +84,11 @@ pub fn health(on: Bool, heard: Int, now: Int) -> #(String, String) {
       case silent(heard, now) {
         False -> #(
           "ok",
-          "heard from Jetstream " <> int.to_string(now - heard) <> " s ago",
+          "heard from the stream " <> int.to_string(now - heard) <> " s ago",
         )
         True -> #(
           "fail",
-          "nothing from Jetstream for " <> int.to_string(now - heard) <> " s",
+          "nothing from the stream for " <> int.to_string(now - heard) <> " s",
         )
       }
   }
@@ -96,14 +113,17 @@ fn session(db_path: String) -> Nil {
     Error(e) -> worker.give_up("opening the database: " <> string.inspect(e))
   }
   let cursor = log.cursor(conn)
+  let stream = config.stream_url(envoy.get)
   let url =
     jetstream.subscribe_url(
-      host: jetstream.default_host,
+      stream:,
       collections: jetstream.collections,
       cursor:,
     )
-  // gleam_http only knows http/https; stratus upgrades https to wss.
-  let assert Ok(req) = request.to(string.replace(url, "wss://", "https://"))
+  let req = case request.to(http_url(url)) {
+    Ok(req) -> req
+    Error(Nil) -> worker.give_up("VINDOR_STREAM_URL is not a URL: " <> stream)
+  }
   let closed = process.new_subject()
   let seen =
     Seen(
@@ -114,12 +134,13 @@ fn session(db_path: String) -> Nil {
       unparseable: 0,
       since: note.monotonic_ms(),
       beat: note.monotonic_ms(),
+      received_bytes: Error(Nil),
     )
   // A fresh connection gets the full silent window before it is judged.
   db.set_setting(conn, "jetstream_heard", int.to_string(now_s()))
   let started =
     stratus.new(req, seen)
-    |> stratus.on_message(fn(seen, message, _conn) {
+    |> stratus.on_message(fn(seen, message, conn) {
       case message {
         stratus.Text(raw) ->
           case append(seen, raw) {
@@ -128,7 +149,8 @@ fn session(db_path: String) -> Nil {
             // last event that reached the log, so this one isn't lost.
             Error(e) -> stratus.stop_abnormal("appending to the log: " <> e)
           }
-        _ -> stratus.continue(seen)
+        stratus.User(Ping) -> ping(seen, conn)
+        stratus.Binary(_) -> stratus.continue(seen)
       }
     })
     |> stratus.on_close(fn(_, _) { process.send(closed, Nil) })
@@ -138,7 +160,7 @@ fn session(db_path: String) -> Nil {
     Error(e) -> worker.give_up("connecting: " <> string.inspect(e))
   }
   note.info("jetstream", "connected", [
-    #("host", jetstream.default_host),
+    #("stream", stream),
     #("cursor", case cursor {
       Some(c) -> int.to_string(c)
       None -> "now"
@@ -150,7 +172,8 @@ fn session(db_path: String) -> Nil {
     process.new_selector()
     |> process.select(closed)
     |> process.select_specific_monitor(monitor, fn(_) { Nil })
-  case watch(ended, conn) {
+  let ping = fn() { process.send(started.data, stratus.to_user_message(Ping)) }
+  case watch(ended, conn, ping) {
     Closed -> note.warning("jetstream", "connection closed", [])
     Silent(seconds) -> {
       // Connected, and nothing arriving: end it, and the supervisor starts
@@ -171,8 +194,13 @@ type Ended {
 }
 
 /// Wait for the connection to end, looking now and then at whether it is
-/// still hearing anything.
-fn watch(ended: process.Selector(Nil), conn: sqlight.Connection) -> Ended {
+/// still hearing anything, and pinging it each time.
+fn watch(
+  ended: process.Selector(Nil),
+  conn: sqlight.Connection,
+  ping: fn() -> Nil,
+) -> Ended {
+  ping()
   case process.selector_receive(ended, watch_ms) {
     Ok(Nil) -> Closed
     Error(Nil) -> {
@@ -183,11 +211,59 @@ fn watch(ended: process.Selector(Nil), conn: sqlight.Connection) -> Ended {
       let now = now_s()
       case silent(heard, now) {
         True -> Silent(now - heard)
-        False -> watch(ended, conn)
+        False -> watch(ended, conn, ping)
       }
     }
   }
 }
+
+/// gleam_http only knows http and https; stratus upgrades them to ws and
+/// wss.
+fn http_url(url: String) -> String {
+  case url {
+    "wss://" <> rest -> "https://" <> rest
+    "ws://" <> rest -> "http://" <> rest
+    _ -> url
+  }
+}
+
+/// The watchdog's tick: if anything came back since the last ping, the
+/// connection is heard; then ping again. A ping that cannot be sent means
+/// the connection is gone.
+fn ping(seen: Seen, conn: stratus.Connection) -> stratus.Next(Seen, Tick) {
+  let now = received_bytes(conn)
+  case answered(before: seen.received_bytes, now:) {
+    True -> heard(seen)
+    False -> Nil
+  }
+  // Never an empty ping: stratus 3.0 masks an empty one with 4 bits
+  // instead of 4 bytes, and the frame fails to build.
+  case stratus.send_ping(conn, <<"vindor":utf8>>) {
+    Ok(Nil) -> stratus.continue(Seen(..seen, received_bytes: now))
+    Error(e) -> stratus.stop_abnormal("ping: " <> string.inspect(e))
+  }
+}
+
+/// Whether the socket received anything between two counts of its bytes.
+/// Without a count (the first ping, or a socket that gives none) nothing
+/// is claimed.
+pub fn answered(
+  before before: Result(Int, Nil),
+  now now: Result(Int, Nil),
+) -> Bool {
+  case before, now {
+    Ok(before), Ok(now) -> now > before
+    _, _ -> False
+  }
+}
+
+fn heard(seen: Seen) -> Nil {
+  db.set_setting(seen.conn, "jetstream_heard", int.to_string(now_s()))
+}
+
+/// How many bytes the connection's socket has received.
+@external(erlang, "vindor_atproto_ffi", "received_bytes")
+fn received_bytes(conn: stratus.Connection) -> Result(Int, Nil)
 
 /// Once a window, say what arrived, if any of it mattered to us.
 fn summarise(seen: Seen) -> Seen {

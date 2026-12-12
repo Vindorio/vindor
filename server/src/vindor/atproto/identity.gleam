@@ -3,7 +3,11 @@
 //// Resolution is done here, directly against DNS, the handle's own domain
 //// and the DID's own registry, so no third-party API learns who is signing
 //// in. The handle is trusted only when the DID document claims it back.
+////
+//// `did:plc` documents come from `VINDOR_PLC_URL` (`vindor/config`): the
+//// public directory in production, rookery's stand-in on this computer.
 
+import envoy
 import gleam/bool
 import gleam/dynamic/decode
 import gleam/http
@@ -11,9 +15,12 @@ import gleam/http/request.{type Request}
 import gleam/httpc
 import gleam/json
 import gleam/list
+import gleam/option.{None, Some}
 import gleam/result
 import gleam/string
+import gleam/uri
 import vindor/atproto/note as logger
+import vindor/config
 
 pub type Identity {
   Identity(did: String, handle: String, pds: String)
@@ -22,8 +29,8 @@ pub type Identity {
 @external(erlang, "vindor_atproto_ffi", "txt_records")
 fn txt_records(name: String) -> List(String)
 
-/// What someone typed into "your Bluesky handle" → a handle, or nothing if
-/// it can't be one.
+/// What someone typed as a handle → a handle, or nothing if it can't be
+/// one.
 pub fn normalize_handle(input: String) -> Result(String, Nil) {
   let handle = input |> string.trim |> string.lowercase
   let handle = case handle {
@@ -80,17 +87,35 @@ fn valid_did(did: String) -> Result(String, Nil) {
 
 /// Fetch a DID document and read the handle and PDS it declares.
 pub fn document(did: String) -> Result(Identity, String) {
-  let failed = "We couldn't read the account's identity document."
-  use url <- result.try(case did {
-    "did:plc:" <> _ -> Ok("https://plc.directory/" <> did)
+  use url <- result.try(document_url(did, config.plc_url(envoy.get)))
+  use body <- result.try(get(url) |> result.replace_error(unreadable))
+  read_document(did, body, config.pds_url(envoy.get))
+}
+
+const unreadable = "We couldn't read the account's identity document."
+
+/// Where a DID's document is: `plc` is the PLC directory's address.
+pub fn document_url(did: String, plc: String) -> Result(String, String) {
+  case did {
+    "did:plc:" <> _ -> Ok(trim_slash(plc) <> "/" <> did)
     "did:web:" <> host ->
       case string.contains(host, ":") || string.contains(host, "/") {
-        True -> Error(failed)
+        True -> Error(unreadable)
         False -> Ok("https://" <> host <> "/.well-known/did.json")
       }
-    _ -> Error(failed)
-  })
-  use body <- result.try(get(url) |> result.replace_error(failed))
+    _ -> Error(unreadable)
+  }
+}
+
+/// Read the handle and PDS a DID document declares. The PDS must be an
+/// https address, or the account server this copy is configured with
+/// (`pds`), which may be `http://localhost` on this computer.
+pub fn read_document(
+  did: String,
+  body: String,
+  pds: String,
+) -> Result(Identity, String) {
+  let failed = unreadable
   use #(id, names, services) <- result.try(
     json.parse(body, {
       use id <- decode.field("id", decode.string)
@@ -125,11 +150,9 @@ pub fn document(did: String) -> Result(Identity, String) {
   use pds <- result.try(
     list.find_map(services, fn(service) {
       let #(service_id, kind, endpoint) = service
-      case
-        string.ends_with(service_id, "#atproto_pds"),
-        kind,
-        string.starts_with(endpoint, "https://")
-      {
+      let reachable =
+        string.starts_with(endpoint, "https://") || same_origin(endpoint, pds)
+      case string.ends_with(service_id, "#atproto_pds"), kind, reachable {
         True, "AtprotoPersonalDataServer", True -> Ok(endpoint)
         _, _, _ -> Error(Nil)
       }
@@ -149,15 +172,65 @@ pub fn trim_slash(url: String) -> String {
   }
 }
 
-/// Sign-in fetches addresses derived from what a visitor typed: their
-/// handle's domain, their identity document, their account's server. Only
-/// https, and only hosts that resolve to public internet addresses, so
-/// nobody can point the server at something on its own network.
+/// Sign-in fetches addresses derived from what an account says about
+/// itself: its identity document, its server. Only https, and only hosts
+/// that resolve to public internet addresses, so nobody can point the
+/// server at something on its own network.
+///
+/// The one exception is exactly the account server and PLC directory this
+/// copy is configured with (`VINDOR_PDS_URL`, `VINDOR_PLC_URL`): on this
+/// computer they are a rookery on `http://localhost:2583`.
 ///
 /// The host is resolved again when the request is made, so a name that
 /// changes its answer between the two lookups could still slip through.
 pub fn allowed(req: Request(a)) -> Bool {
-  req.scheme == http.Https && public_host(req.host)
+  allowed_with(req, [config.pds_url(envoy.get), config.plc_url(envoy.get)])
+}
+
+/// `allowed`, with the configured addresses given: `trusted` are URLs whose
+/// origin (scheme, host and port) is let through as it is.
+pub fn allowed_with(req: Request(a), trusted: List(String)) -> Bool {
+  { req.scheme == http.Https && public_host(req.host) }
+  || list.any(trusted, fn(url) { origin_of_request(req) == origin(url) })
+}
+
+type Origin {
+  Origin(scheme: String, host: String, port: Int)
+}
+
+/// Whether two URLs have the same scheme, host and port.
+pub fn same_origin(a: String, b: String) -> Bool {
+  case origin(a), origin(b) {
+    Ok(a), Ok(b) -> a == b
+    _, _ -> False
+  }
+}
+
+fn origin(url: String) -> Result(Origin, Nil) {
+  use parsed <- result.try(uri.parse(url))
+  use scheme <- result.try(option.to_result(parsed.scheme, Nil))
+  use host <- result.try(option.to_result(parsed.host, Nil))
+  let scheme = string.lowercase(scheme)
+  use port <- result.try(case parsed.port, scheme {
+    Some(port), _ -> Ok(port)
+    None, "https" | None, "wss" -> Ok(443)
+    None, "http" | None, "ws" -> Ok(80)
+    None, _ -> Error(Nil)
+  })
+  Ok(Origin(scheme:, host: string.lowercase(host), port:))
+}
+
+fn origin_of_request(req: Request(a)) -> Result(Origin, Nil) {
+  let scheme = http.scheme_to_string(req.scheme)
+  let port =
+    option.unwrap(req.port, case req.scheme {
+      http.Https -> 443
+      http.Http -> 80
+    })
+  case req.host {
+    "" -> Error(Nil)
+    host -> Ok(Origin(scheme:, host: string.lowercase(host), port:))
+  }
 }
 
 @external(erlang, "vindor_atproto_ffi", "public_host")

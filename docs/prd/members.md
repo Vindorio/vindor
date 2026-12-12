@@ -8,6 +8,10 @@ account · Epic: `T371` · Roadmap:
 > **2026-12-12:** the owner decided members live on Vindor's own account server, rookery
 > (`T374` to `T378`), with Vindor accounts only. Sign-in with accounts from other servers, and
 > the Jetstream reader, are replaced in `T378`. What is described below is what runs until then.
+>
+> **2026-12-12, later:** `T378` is built on branch `t378-own-network` (`docs/prd/own-network.md`,
+> "Result"). Members sign up and sign in on rookery's page; the reader's health check now counts
+> answered pings on a quiet stream (step 5 below), and `make backfill` asks rookery.
 
 This is stage B of the move from vindor-atproto. About a week.
 

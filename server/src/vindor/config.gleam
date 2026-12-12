@@ -8,6 +8,17 @@
 //// - `VINDOR_HOST` overrides the interface either way.
 //// - `VINDOR_READONLY=1` is the public site: every write under `/api` is
 ////   refused and the client hides the buttons that would make one.
+////
+//// Vindor's own network, rookery, where members' accounts live. Each
+//// defaults to a rookery on this computer (`make dev` starts one):
+////
+//// - `VINDOR_PDS_URL` (`http://localhost:2583`): the account server. Sign-in
+////   starts there, and only accounts it holds may sign in.
+//// - `VINDOR_PLC_URL` (`http://localhost:2583/plc`): where `did:plc`
+////   identity documents are read. Rookery's stand-in locally; the public
+////   directory, `https://plc.directory`, in production.
+//// - `VINDOR_STREAM_URL` (`ws://localhost:2583/subscribe`): the
+////   Jetstream-shaped stream the reader follows.
 
 import envoy
 import gleam/int
@@ -85,6 +96,39 @@ pub fn refresh_on_boot(env: Env) -> Bool {
 /// public site open no socket.
 pub fn jetstream(env: Env) -> Bool {
   flag(env, "VINDOR_JETSTREAM")
+}
+
+pub const default_pds_url = "http://localhost:2583"
+
+pub const default_plc_url = "http://localhost:2583/plc"
+
+pub const default_stream_url = "ws://localhost:2583/subscribe"
+
+/// The account server members sign in at, without a trailing slash.
+pub fn pds_url(env: Env) -> String {
+  url(env, "VINDOR_PDS_URL", default_pds_url)
+}
+
+/// The PLC directory, without a trailing slash: a document is at
+/// `<this>/<did>`.
+pub fn plc_url(env: Env) -> String {
+  url(env, "VINDOR_PLC_URL", default_plc_url)
+}
+
+/// The Jetstream-shaped stream, `ws://` or `wss://`, up to `/subscribe`.
+pub fn stream_url(env: Env) -> String {
+  url(env, "VINDOR_STREAM_URL", default_stream_url)
+}
+
+fn url(env: Env, name: String, default: String) -> String {
+  let value = case lookup(env, name) |> result.map(string.trim) {
+    Ok(value) if value != "" -> value
+    _ -> default
+  }
+  case string.ends_with(value, "/") {
+    True -> string.drop_end(value, 1)
+    False -> value
+  }
 }
 
 fn flag(env: Env, name: String) -> Bool {

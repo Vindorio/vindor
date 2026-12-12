@@ -3,11 +3,13 @@
 
 import gleam/bit_array
 import gleam/dynamic/decode
+import gleam/http
 import gleam/http/request
 import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
+import simplifile
 import sqlight
 import vindor/atproto/account
 import vindor/atproto/dpop
@@ -19,6 +21,7 @@ import vindor/atproto/repo
 import vindor/atproto/teaming
 import vindor/atproto/vault
 import vindor/db
+import wisp/simulate
 
 const did = "did:plc:abc123"
 
@@ -124,12 +127,18 @@ pub fn replay_rebuilds_records_from_the_log_test() {
 pub fn subscribe_url_rewinds_cursor_test() {
   let url =
     jetstream.subscribe_url(
-      host: "jetstream.example",
+      stream: "ws://localhost:2583/subscribe",
       collections: ["io.vindor.teaming.*"],
       cursor: Some(10_000_000),
     )
   assert url
-    == "wss://jetstream.example/subscribe?wantedCollections=io.vindor.teaming.*&cursor=5000000"
+    == "ws://localhost:2583/subscribe?wantedCollections=io.vindor.teaming.*&cursor=5000000"
+  assert jetstream.subscribe_url(
+      stream: "wss://pds.vindor.io/subscribe",
+      collections: ["io.vindor.teaming.*"],
+      cursor: None,
+    )
+    == "wss://pds.vindor.io/subscribe?wantedCollections=io.vindor.teaming.*"
 }
 
 // --- what we write ----------------------------------------------------------------
@@ -245,6 +254,122 @@ pub fn sign_in_refuses_addresses_on_private_networks_test() {
   assert !identity.allowed(plain)
   let assert Ok(secure) = request.to("https://8.8.8.8/")
   assert identity.allowed(secure)
+}
+
+/// The account server and PLC directory this copy is configured with are
+/// let through as they are, even on http://localhost; nothing else is.
+pub fn sign_in_allows_exactly_the_configured_rookery_test() {
+  let trusted = ["http://localhost:2583", "http://localhost:2583/plc"]
+  let allows = fn(url) {
+    let assert Ok(req) = request.to(url)
+    identity.allowed_with(req, trusted)
+  }
+  assert allows("http://localhost:2583/xrpc/com.atproto.repo.putRecord")
+  assert allows("http://localhost:2583/plc/did:plc:abc123")
+  assert allows("http://LOCALHOST:2583/oauth/token")
+  // Another port, another scheme, another host: refused.
+  assert !allows("http://localhost:2584/oauth/token")
+  assert !allows("https://localhost:2583/oauth/token")
+  assert !allows("http://127.0.0.1:2583/oauth/token")
+  assert !allows("http://localhost/oauth/token")
+  assert !allows("http://8.8.8.8/")
+  // Public https is still fine.
+  assert allows("https://8.8.8.8/")
+  // A hosted rookery is trusted by its origin, default port included.
+  let assert Ok(hosted) = request.to("https://pds.vindor.io:443/xrpc/x")
+  assert identity.allowed_with(hosted, ["https://pds.vindor.io"])
+  assert identity.same_origin("https://a.example/x", "https://a.example:443")
+  assert !identity.same_origin("http://a.example", "https://a.example")
+}
+
+fn did_document(pds: String) -> String {
+  json.to_string(
+    json.object([
+      #("id", json.string(did)),
+      #("alsoKnownAs", json.array(["at://acme.vindor.test"], json.string)),
+      #(
+        "service",
+        json.preprocessed_array([
+          json.object([
+            #("id", json.string("#atproto_pds")),
+            #("type", json.string("AtprotoPersonalDataServer")),
+            #("serviceEndpoint", json.string(pds)),
+          ]),
+        ]),
+      ),
+    ]),
+  )
+}
+
+/// `did:plc` documents come from the configured directory, and a document
+/// may name an http account server only when it is the configured one.
+pub fn identity_documents_come_from_the_configured_directory_test() {
+  assert identity.document_url(did, "http://localhost:2583/plc/")
+    == Ok("http://localhost:2583/plc/" <> did)
+  assert identity.document_url(did, "https://plc.directory")
+    == Ok("https://plc.directory/" <> did)
+  assert identity.document_url("did:web:acme.example", "https://plc.directory")
+    == Ok("https://acme.example/.well-known/did.json")
+  let local = "http://localhost:2583"
+  assert identity.read_document(did, did_document(local <> "/"), local)
+    == Ok(identity.Identity(did:, handle: "acme.vindor.test", pds: local))
+  let assert Error(_) =
+    identity.read_document(did, did_document("http://evil.test"), local)
+  assert identity.read_document(did, did_document("https://pds.example"), local)
+    == Ok(identity.Identity(
+      did:,
+      handle: "acme.vindor.test",
+      pds: "https://pds.example",
+    ))
+}
+
+/// Vindor accounts only: after the token exchange, the account's identity
+/// document must name the configured account server, or the sign-in is
+/// refused with words a person can act on.
+pub fn a_sign_in_from_another_server_is_refused_test() {
+  let rookery = "http://localhost:2583"
+  let ours = identity.Identity(did:, handle: "acme.vindor.test", pds: rookery)
+  assert oauth.lives_on(ours, sub: did, pds: rookery <> "/") == Ok(ours)
+  // An account on any other server, Bluesky's included.
+  let elsewhere =
+    identity.Identity(
+      did:,
+      handle: "acme.bsky.social",
+      pds: "https://morel.us-east.host.bsky.network",
+    )
+  assert oauth.lives_on(elsewhere, sub: did, pds: rookery)
+    == Error(oauth.not_ours)
+  assert string.contains(oauth.not_ours, "isn't a Vindor account")
+  assert !string.contains(string.lowercase(oauth.not_ours), "bluesky")
+  // A document for some other account than the one vouched for.
+  let assert Error(message) =
+    oauth.lives_on(ours, sub: "did:plc:someone-else", pds: rookery)
+  assert message == "The sign-in was for a different account."
+}
+
+/// Sign-in starts at the configured server, with no handle. A server this
+/// copy is not configured with is never asked: the visitor goes back where
+/// they were with a plain message.
+pub fn a_sign_in_starts_only_at_the_configured_server_test() {
+  let path = "build/signin-start.db"
+  list.each(["", "-wal", "-shm"], fn(suffix) {
+    let _ = simplifile.delete(path <> suffix)
+  })
+  let assert Ok(conn) = db.open(path)
+  let assert Ok(Nil) = db.migrate(conn)
+  let auth =
+    account.Auth(
+      ..account.auth(None, 3000, "a secret only the tests know"),
+      pds: "http://localhost:9",
+    )
+  let response =
+    simulate.request(http.Get, "/oauth/login?return_to=/pursuits")
+    |> account.oauth_routes(["login"], conn, auth)
+  let _ = sqlight.close(conn)
+  assert response.status == 303
+  let assert Ok(location) = list.key_find(response.headers, "location")
+  assert string.starts_with(location, "/pursuits?signin_error=")
+  assert string.contains(location, "sign-in%20server")
 }
 
 /// After sign-in we only ever send the browser back to a path on this site.

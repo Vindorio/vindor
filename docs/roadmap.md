@@ -51,7 +51,7 @@ arm, the ArcadeDB trial, the Grafana setup.
 | Work | PRD | Epic | Notes |
 |---|---|---|---|
 | Stage B, then C1, then C2 | above | `T371`, `T372`, `T373` | In that order |
-| Vindor runs on its own network | `docs/prd/own-network.md` | `T378` | Starts when `T377` merges. Sign up and sign in on rookery; the reader follows rookery's stream; "Sign in with Bluesky" goes. Hosting rookery is a new Railway service, about $2.70 a month, on the owner's yes |
+| Vindor runs on its own network | `docs/prd/own-network.md` | `T378` | Steps 1 to 4 built on branch `t378-own-network` (2026-12-12), not merged: sign up and sign in on rookery, other servers refused, the reader follows rookery's stream and pings it, `make backfill` asks rookery, `make dev`, and `make browser-check` signs up a real account on a local rookery. Two rookery fixes found (`Origin: null` on its forms, `prompt=create`). Hosting rookery is a new Railway service, about $2.70 a month, on the owner's yes |
 | vindor.io moves to Vindor and rookery | `docs/prd/cutover.md` | `T380` | After `T378`. The owner decided 2026-12-12: portal accounts close without email, Vindor answers old unsubscribe links, all outreach stops, the portal runs 14 more days then goes. Every production step on the owner's yes. Bill afterwards about $6 a month |
 | Jev guides each pursuit stage | `docs/prd/pursuit.md` | `T338` | |
 | Notices from Tango, and who holds the work now | `docs/prd/pursuit.md` | `T339` | Needs a Tango key |

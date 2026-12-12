@@ -143,6 +143,45 @@ pub fn begin(
 ) -> Result(#(String, Pending), String) {
   use who <- result.try(identity.resolve(handle))
   use server <- result.try(discover(who.pds))
+  push(config, server, who, [#("login_hint", who.handle)], return_to)
+}
+
+/// Start a sign-in at an account server itself, with no handle: the person
+/// signs in, or creates an account, on that server's own page. `prompt` is
+/// passed on as it is (`create` asks the page to open on its sign-up form).
+/// Which account it was is known only after the token exchange, so the
+/// pending sign-in has no DID yet, and `complete` checks that the account
+/// lives on `pds`.
+pub fn begin_at(
+  config: Config,
+  pds: String,
+  prompt: Option(String),
+  return_to: String,
+) -> Result(#(String, Pending), String) {
+  let pds = identity.trim_slash(pds)
+  use server <- result.try(discover(pds))
+  let extra = case prompt {
+    Some(prompt) -> [#("prompt", prompt)]
+    None -> []
+  }
+  push(
+    config,
+    server,
+    identity.Identity(did: "", handle: "", pds:),
+    extra,
+    return_to,
+  )
+}
+
+/// The pushed authorization request (PAR, with PKCE and DPoP), and the URL
+/// of the server's page for it.
+fn push(
+  config: Config,
+  server: Server,
+  who: identity.Identity,
+  extra: List(#(String, String)),
+  return_to: String,
+) -> Result(#(String, Pending), String) {
   let key = dpop.generate()
   let state = dpop.random_token(24)
   let #(verifier, challenge) = dpop.pkce()
@@ -156,7 +195,7 @@ pub fn begin(
       #("state", state),
       #("code_challenge", challenge),
       #("code_challenge_method", "S256"),
-      #("login_hint", who.handle),
+      ..extra
     ],
     key,
     None,
@@ -213,24 +252,63 @@ pub fn complete(
     pending.nonce,
   ))
   use tokens <- result.try(tokens(response))
-  // The server must be vouching for the account we started with.
-  case tokens.sub == pending.did {
-    False -> Error("The sign-in was for a different account.")
-    True ->
-      Ok(Session(
-        id: dpop.random_token(32),
-        did: pending.did,
-        handle: pending.handle,
-        pds: pending.pds,
-        issuer: pending.issuer,
-        token_endpoint: pending.token_endpoint,
-        access_token: tokens.access_token,
-        refresh_token: tokens.refresh_token,
-        key: pending.key,
-        auth_nonce: nonce,
-        pds_nonce: None,
-        expires_at: now() + tokens.expires_in,
-      ))
+  use who <- result.try(account_of(pending, tokens.sub))
+  Ok(Session(
+    id: dpop.random_token(32),
+    did: who.did,
+    handle: who.handle,
+    pds: who.pds,
+    issuer: pending.issuer,
+    token_endpoint: pending.token_endpoint,
+    access_token: tokens.access_token,
+    refresh_token: tokens.refresh_token,
+    key: pending.key,
+    auth_nonce: nonce,
+    pds_nonce: None,
+    expires_at: now() + tokens.expires_in,
+  ))
+}
+
+/// The account the server vouched for (`sub`). A sign-in that started from
+/// a handle must end with that account. One that started at a server
+/// (`begin_at`) reads the account's identity document, which must name that
+/// server.
+fn account_of(
+  pending: Pending,
+  sub: String,
+) -> Result(identity.Identity, String) {
+  case pending.did {
+    "" -> {
+      use found <- result.try(identity.document(sub))
+      lives_on(found, sub:, pds: pending.pds)
+    }
+    did if did == sub ->
+      Ok(identity.Identity(did:, handle: pending.handle, pds: pending.pds))
+    _ -> Error(different_account)
+  }
+}
+
+const different_account = "The sign-in was for a different account."
+
+/// What a person is told when they sign in with an account from another
+/// server.
+pub const not_ours = "That account isn't a Vindor account: it lives on another server. Sign in with your Vindor account, or create one."
+
+/// Whether the identity document `found`, read for `sub`, names `pds` as
+/// the account's server. The handle is the one the document claims: the
+/// server it names wrote that document, and it is the server we trust.
+pub fn lives_on(
+  found: identity.Identity,
+  sub sub: String,
+  pds pds: String,
+) -> Result(identity.Identity, String) {
+  case
+    found.did == sub,
+    identity.trim_slash(found.pds) == identity.trim_slash(pds)
+  {
+    False, _ -> Error(different_account)
+    True, False -> Error(not_ours)
+    True, True -> Ok(found)
   }
 }
 
