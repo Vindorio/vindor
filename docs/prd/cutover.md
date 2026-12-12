@@ -41,6 +41,11 @@ That reverses the cost-plan answer of 2026-12-11 ("keep the Rails portal exactly
 1. **Ready locally:** `T377` and `T378` merged; `make browser-check` passes against a local
    rookery. Compatibility routes in Vindor for every link above: unsubscribe works (decision 2),
    the others redirect to their new equivalents, `/?src=` lands on the front page.
+   **Routes built 2026-12-12** (`vindor/portal_moved`, `vindor/unsubscribe`,
+   `make import-unsubscribes`; tests in `test/hosting_test.gleam`). App pages go to `/`, contract
+   pages to `/find`, webhooks and checkout answer 410. Unsubscribe looks in Vindor's own tables
+   (SHA-256 hashes of addresses only) and then the portal's Postgres while it exists. Still
+   needed: `/terms` and `/privacy` pages, whose text the owner writes or approves.
 2. **Rookery hosted:** the Railway service and volume, `ROOKERY_SECRET_KEY`, the address
    `pds.vindor.io` and the wildcard, Resend for its emails, and the first real `did:plc` identity
    (a test account the owner signs up with).
