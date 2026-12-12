@@ -1,16 +1,125 @@
-//// The finder's public queries, as XRPC: `GET /xrpc/<method>?...`.
-//// Read-only and open to everyone; there is nothing here to sign in for.
+//// The finder over HTTP: its public queries as XRPC
+//// (`GET /xrpc/<method>?...`), and its plain pages. Read-only and open to
+//// everyone; there is nothing here to sign in for.
 
+import gleam/http/request
 import gleam/int
 import gleam/json
 import gleam/list
-import gleam/option.{type Option, None}
+import gleam/option.{type Option, None, Some}
+import gleam/result
 import gleam/string
 import sqlight.{type Connection}
+import vindor/atproto/board
 import vindor/clock
+import vindor/config
 import vindor/finder
+import vindor/finder/awards
+import vindor/finder/pages
+import vindor/finder/seo
 import vindor/model2vec.{type Model}
 import wisp.{type Request, type Response}
+
+/// How long a browser or a cache may keep a public page: the notices change
+/// once a day, and a post should show up soon.
+const page_max_age = 300
+
+/// Where this site lives, for canonical links and sitemaps:
+/// `VINDOR_PUBLIC_URL`, or else the address the request came to.
+pub fn site(req: Request) -> String {
+  case config.get("VINDOR_PUBLIC_URL") |> result.map(string.trim) {
+    Ok(url) if url != "" ->
+      case string.ends_with(url, "/") {
+        True -> string.drop_end(url, 1)
+        False -> url
+      }
+    _ ->
+      case request.get_header(req, "host") {
+        Ok(host) -> "http://" <> host
+        Error(Nil) -> "http://127.0.0.1:3000"
+      }
+  }
+}
+
+/// GET /find: the finder as a page.
+pub fn find_page(req: Request, conn: Connection, model: Model) -> Response {
+  let params = params(req, 25)
+  let today = clock.today()
+  let searched = finder.search_terms(params.q) != [] || params.naics != []
+  pages.find(pages.FindPage(
+    params:,
+    results: case searched {
+      True -> Some(finder.find(conn, model, params, today))
+      False -> None
+    },
+    trades: case searched {
+      True -> []
+      False -> finder.trades(conn, today, min: pages.trade_min)
+    },
+    site: site(req),
+  ))
+  |> wisp.html_response(200)
+  |> cacheable
+}
+
+/// GET /notices/:id: one notice, why a first-timer has a shot, who is going
+/// for it and who has won work like it.
+pub fn notice_page(req: Request, conn: Connection, id: String) -> Response {
+  let params = params(req, 25)
+  case finder.detail(conn, id, params, clock.today()) {
+    Error(Nil) -> wisp.html_response(pages.missing(), 404)
+    Ok(#(notice, found)) ->
+      pages.notice(pages.NoticePage(
+        notice:,
+        found:,
+        posts: board.posts(conn, Some(id)),
+        awards: awards.similar(conn, notice.contract, 6),
+        context: list.filter(wisp.get_query(req), fn(kv) {
+          { kv.0 == "state" || kv.0 == "certifications" } && kv.1 != ""
+        }),
+        site: site(req),
+      ))
+      |> wisp.html_response(200)
+      |> cacheable
+  }
+}
+
+/// GET /trades/:code: one industry's listed notices.
+pub fn trade_page(req: Request, conn: Connection, code: String) -> Response {
+  case finder.trade(conn, code, clock.today()) {
+    Error(Nil) -> wisp.html_response(pages.missing(), 404)
+    Ok(#(trade, found)) ->
+      pages.trade(pages.TradePage(trade:, found:, site: site(req)))
+      |> wisp.html_response(200)
+      |> cacheable
+  }
+}
+
+/// robots.txt and the sitemaps. `Error` when the path is none of them.
+pub fn seo(
+  req: Request,
+  path: List(String),
+  conn: Connection,
+) -> Result(Response, Nil) {
+  let site = site(req)
+  let today = clock.today()
+  case path {
+    ["robots.txt"] -> Ok(seo.robots_response(site))
+    ["sitemap.xml"] -> Ok(seo.index_response(conn, site, today))
+    ["sitemaps", "trades.xml"] -> Ok(seo.trades_response(conn, site, today))
+    ["sitemaps", "notices-" <> file] ->
+      Ok(seo.notices_response(conn, site, today, file))
+    _ -> Error(Nil)
+  }
+}
+
+fn cacheable(response: Response) -> Response {
+  wisp.set_header(
+    response,
+    "cache-control",
+    "public, max-age=" <> int.to_string(page_max_age),
+  )
+}
 
 pub fn handle(
   req: Request,
@@ -68,7 +177,7 @@ pub fn error(status: Int, name: String, message: String) -> Response {
 fn first(query: List(#(String, String)), key: String) -> Option(String) {
   case list.key_find(query, key) {
     Ok("") | Error(Nil) -> None
-    Ok(value) -> option.Some(value)
+    Ok(value) -> Some(value)
   }
 }
 

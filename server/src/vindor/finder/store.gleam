@@ -328,3 +328,105 @@ pub fn open_vectors(
   })
   |> result.unwrap([])
 }
+
+// --- what search engines and trade pages list -----------------------------------
+
+/// A notice worth listing for a search engine and on a trade page: open,
+/// reserved for small business, and not already promised to one company.
+/// Binds today, then the sole-source codes.
+fn listed_where(sole_source_codes: List(String)) -> String {
+  open
+  <> " and c.set_aside not in ('', 'NONE') and c.set_aside not in ("
+  <> string.join(list.map(sole_source_codes, fn(_) { "?" }), ",")
+  <> ") and coalesce(f.sole_source, 0) = 0"
+}
+
+fn listed_values(
+  today: String,
+  sole_source_codes: List(String),
+) -> List(sqlight.Value) {
+  [sqlight.text(today), ..list.map(sole_source_codes, sqlight.text)]
+}
+
+/// Listed notice ids for the sitemap, with the day each was posted ("" when
+/// not known). `page` counts from 1; each page holds at most `size`.
+pub fn listed(
+  conn: Connection,
+  today today: String,
+  sole_source_codes codes: List(String),
+  page page: Int,
+  size size: Int,
+) -> List(#(String, String)) {
+  sqlight.query("select c.id, coalesce(f.posted, '') from contracts c
+     left join notice_facts f on f.id = c.id
+     where " <> listed_where(codes) <> " order by c.id limit ? offset ?", on: conn, with: list.append(
+    listed_values(today, codes),
+    [
+      sqlight.int(size),
+      sqlight.int({ page - 1 } * size),
+    ],
+  ), expecting: {
+    use id <- decode.field(0, decode.string)
+    use posted <- decode.field(1, decode.string)
+    decode.success(#(id, posted))
+  })
+  |> result.unwrap([])
+}
+
+pub fn listed_count(
+  conn: Connection,
+  today today: String,
+  sole_source_codes codes: List(String),
+) -> Int {
+  db.scalar(conn, "select count(*) from contracts c
+     left join notice_facts f on f.id = c.id where " <> listed_where(codes), listed_values(
+    today,
+    codes,
+  ))
+}
+
+/// Industries with at least `min` listed notices, most first: the code, how
+/// many, and the latest day one was posted ("" when not known).
+pub fn listed_industries(
+  conn: Connection,
+  today today: String,
+  sole_source_codes codes: List(String),
+  min min: Int,
+) -> List(#(String, Int, String)) {
+  sqlight.query(
+    "select c.naics, count(*), coalesce(max(f.posted), '') from contracts c
+     left join notice_facts f on f.id = c.id
+     where " <> listed_where(codes) <> " and c.naics <> ''
+     group by c.naics having count(*) >= ? order by 2 desc, 1",
+    on: conn,
+    with: list.append(listed_values(today, codes), [sqlight.int(min)]),
+    expecting: {
+      use code <- decode.field(0, decode.string)
+      use count <- decode.field(1, decode.int)
+      use latest <- decode.field(2, decode.string)
+      decode.success(#(code, count, latest))
+    },
+  )
+  |> result.unwrap([])
+}
+
+/// One industry's listed notices, soonest deadline first.
+pub fn listed_in(
+  conn: Connection,
+  code code: String,
+  today today: String,
+  sole_source_codes codes: List(String),
+) -> List(Notice) {
+  sqlight.query(
+    "select "
+      <> columns
+      <> " where "
+      <> listed_where(codes)
+      <> " and c.naics = ?
+     order by c.deadline, c.id",
+    on: conn,
+    with: list.append(listed_values(today, codes), [sqlight.text(code)]),
+    expecting: notice_row(),
+  )
+  |> result.unwrap([])
+}

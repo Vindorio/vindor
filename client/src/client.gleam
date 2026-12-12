@@ -1051,30 +1051,44 @@ fn header(model: Model) -> Element(Msg) {
       link(route.Monitor, "Monitor", model.route == route.Monitor),
       link(route.Stats(route.Overview), "Stats", in_stats),
     ],
-    trailing: list.append(account(model), case model.status {
-      Some(s) -> [
-        case s.jev {
-          "live" ->
-            badge.badge([badge.outline(), role.success()], [
-              badge.indicator([badge.live()]),
-              html.text("Jev live"),
-            ])
-          _ ->
-            badge.badge([badge.outline(), role.base()], [
-              html.text("Jev off: rules"),
-            ])
-        },
-        html.span([class("muted status-counts")], [
-          html.text(
-            thousands(s.contracts)
-            <> " contracts · "
-            <> thousands(s.partners)
-            <> " partners",
-          ),
-        ]),
-      ]
-      None -> []
-    }),
+    trailing: list.append(
+      [
+        // A plain page the server draws, so it opens outside the app.
+        html.a(
+          [
+            class("muted finder-link"),
+            attribute.href("/find"),
+            attribute.target("_blank"),
+          ],
+          [html.text("First-timer finder")],
+        ),
+        ..account(model)
+      ],
+      case model.status {
+        Some(s) -> [
+          case s.jev {
+            "live" ->
+              badge.badge([badge.outline(), role.success()], [
+                badge.indicator([badge.live()]),
+                html.text("Jev live"),
+              ])
+            _ ->
+              badge.badge([badge.outline(), role.base()], [
+                html.text("Jev off: rules"),
+              ])
+          },
+          html.span([class("muted status-counts")], [
+            html.text(
+              thousands(s.contracts)
+              <> " contracts · "
+              <> thousands(s.partners)
+              <> " partners",
+            ),
+          ]),
+        ]
+        None -> []
+      },
+    ),
   )
 }
 

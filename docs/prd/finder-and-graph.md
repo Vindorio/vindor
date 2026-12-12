@@ -1,6 +1,6 @@
 # The finder and the contract graph run on Vindor
 
-Status: C1 started 2026-12-11, steps 1 and 2 of 5 built · Epics: `T372` (C1, the finder), then `T373`
+Status: C1 started 2026-12-11, steps 1 to 3 of 5 built · Epics: `T372` (C1, the finder), then `T373`
 (C2, the graph and retiring the old repo), after `T371` · Roadmap: `docs/roadmap.md`
 
 This is stage C of the move from vindor-atproto, the last one. Two to three weeks.
@@ -69,7 +69,17 @@ answers the old site does, and a search engine can crawl them.
    that names "multiple" winners or has no real date is left out. Rows are kept after SAM.gov
    stops listing them. `awards.similar` (same industry, the notice's own office first) is what
    the notice page will show; `awards.for_solicitation` is there for a pursuit's result.
-3. Public notice and trade pages, sitemaps and robots.
+3. Public notice and trade pages, sitemaps and robots. **Built 2026-12-11.**
+   - `/find` is the finder as a plain page: a form, then results. The app's top bar links to
+     it. The old site's home page was this; here `/` is the app.
+   - `/notices/<id>` grew from stage B's page: facts, why a first-timer has a shot, who is
+     going for it, who has won work like it, what you need to bid. Addresses changed from the
+     old `/notice/<id>` and `/trade/<code>` to `/notices/…` and `/trades/…`; C2's last step
+     redirects the old ones.
+   - "Who has won work like this" replaces the old page's price section. It names the winner
+     and the date, and drops the street address SAM.gov prints after the name.
+   - `/robots.txt` and the sitemaps list 1,403 notices and 70 industries on the 2026-12-04
+     file. Pages answer in about 15 ms on this computer.
 4. Share drafts, and counts of where visitors and sign-ups came from.
 5. The `breakin.findNotices`, `teaming.searchPartners` and `teaming.getNotice` queries, callable
    from another origin.

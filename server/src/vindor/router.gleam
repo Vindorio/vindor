@@ -15,7 +15,11 @@
 //// POST /api/jev/cache/clear             forget Jev's cached answers
 //// POST /api/fake/<mode>                 set the fake feature: healthy | slow | flaky | failing
 //// GET  /health                          run every health check now: 200, or 503 if one fails
-//// GET  /notices/:id                     a notice and the members going for it, as a plain page
+//// GET  /find                            the first-timer finder, as a plain page
+//// GET  /notices/:id                     a notice: why a first-timer has a shot, who is going for it
+//// GET  /trades/:code                    one industry's notices open to small businesses
+//// GET  /robots.txt, /sitemap.xml, /sitemaps/*   for search engines
+//// GET  /xrpc/io.vindor.breakin.findNotices      the finder, for other programs
 //// GET  /api/stats/…                     the Stats screens: see `vindor/stats/api`
 //// POST /api/stats/verdict/<id>/<answer> an answer about names that match
 //// GET or POST /unsubscribe/<token>      an email's unsubscribe link: see `vindor/unsubscribe`
@@ -46,7 +50,6 @@ import simplifile
 import sqlight
 import vindor/alert
 import vindor/atproto/account as atproto
-import vindor/atproto/board
 import vindor/atproto/going
 import vindor/clock
 import vindor/db
@@ -58,7 +61,6 @@ import vindor/matcher
 import vindor/members
 import vindor/model2vec.{type Model}
 import vindor/monitor
-import vindor/notice_page
 import vindor/pursuit
 import vindor/stats/api as stats_api
 import vindor/unsubscribe
@@ -160,7 +162,23 @@ pub fn handle(req: Request, ctx: Context) -> Response {
     ["api", ..rest] if ctx.readonly && req.method != http.Get ->
       public_write(req, rest, ctx)
     ["health"] -> health_now(ctx)
-    ["notices", id] -> notice(id, ctx)
+    ["notices", id] -> {
+      use conn <- sqlight.with_connection(ctx.db_path)
+      finder_http.notice_page(req, conn, id)
+    }
+    ["find"] -> {
+      use conn <- sqlight.with_connection(ctx.db_path)
+      finder_http.find_page(req, conn, ctx.model)
+    }
+    ["trades", code] -> {
+      use conn <- sqlight.with_connection(ctx.db_path)
+      finder_http.trade_page(req, conn, code)
+    }
+    ["robots.txt"] | ["sitemap.xml"] | ["sitemaps", _] -> {
+      use conn <- sqlight.with_connection(ctx.db_path)
+      finder_http.seo(req, wisp.path_segments(req), conn)
+      |> result.lazy_unwrap(wisp.not_found)
+    }
     ["xrpc", method] -> {
       use conn <- sqlight.with_connection(ctx.db_path)
       finder_http.handle(req, method, conn, ctx.model)
@@ -640,17 +658,6 @@ fn since_ms(started: timestamp.Timestamp) -> Int {
 }
 
 /// The email the alert would send right now. Sends nothing.
-/// GET /notices/:id: the notice and who is going for it, without script.
-fn notice(id: String, ctx: Context) -> Response {
-  use conn <- sqlight.with_connection(ctx.db_path)
-  case db.contracts_by_ids(conn, [id]) {
-    [contract, ..] ->
-      notice_page.found(contract, board.posts(conn, option.Some(id)))
-      |> wisp.html_response(200)
-    [] -> wisp.html_response(notice_page.missing(), 404)
-  }
-}
-
 fn alert_preview(ctx: Context) -> Response {
   use conn <- sqlight.with_connection(ctx.db_path)
   alert.preview(

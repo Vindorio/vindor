@@ -20,6 +20,7 @@ import vindor/finder/breakin.{
 }
 import vindor/finder/naics
 import vindor/finder/notice.{type Notice, Notice}
+import vindor/finder/seo
 import vindor/finder/setaside
 import vindor/finder/signals
 import vindor/finder/store
@@ -729,4 +730,293 @@ pub fn a_missing_or_bad_awards_file_is_no_awards_test() {
   let file = "build/finder-awards-bad.jsonl"
   let assert Ok(Nil) = simplifile.write(file, "{\"id\":\"a1\"}\n")
   let assert Error(_) = awards.read(file)
+}
+
+// --- the public pages -----------------------------------------------------------
+
+fn get(ctx: router.Context, path: String) -> #(Int, String) {
+  let res = router.handle(simulate.request(http.Get, path), ctx)
+  #(res.status, simulate.read_body(res))
+}
+
+pub fn a_notice_page_says_why_a_first_timer_has_a_shot_test() {
+  let #(path, conn, model) = database("page-notice")
+  let folder = "build/finder-page-notice"
+  let _ = simplifile.create_directory_all(folder)
+  let assert Ok(Nil) =
+    simplifile.write(
+      folder <> "/awards.jsonl",
+      award_line("a1", contract().office, "561720", "2026-11-01"),
+    )
+  let assert Ok(read) = awards.read(folder <> "/awards.jsonl")
+  let assert 1 = awards.apply(conn, read, "2026-11-10T06:00:00Z")
+  let _ = sqlight.close(conn)
+  let ctx = context(path, model)
+
+  let #(status, page) =
+    get(ctx, "/notices/jan-1?state=TX&certifications=sdvosb")
+  assert status == 200
+  assert string.contains(
+    page,
+    "<h1>Janitorial Services, Pikes Peak National Cemetery</h1>",
+  )
+  // Surname-first agency names are turned round, and capitals softened.
+  assert string.contains(page, "Department of Veterans Affairs")
+  assert string.contains(page, "Why a first-timer has a shot")
+  assert string.contains(page, "Reserved for businesses like yours")
+  assert string.contains(page, "Work is in TX")
+  assert string.contains(
+    page,
+    "<a href=\"/trades/561720\">561720: more like this</a>",
+  )
+  assert string.contains(
+    page,
+    "No member has said they are going for this yet.",
+  )
+  assert string.contains(page, "Who has won work like this")
+  // The winner's name and town; the postcode and country are left off.
+  assert string.contains(page, "<strong>CLEAN SWEEP LLC Denver CO</strong>")
+  assert !string.contains(page, "80202")
+  assert string.contains(page, "from this same office")
+  assert string.contains(page, "What you need to bid")
+  assert string.contains(page, "/notices/jan-1\">")
+  assert string.contains(page, "rel=\"canonical\"")
+  // The way back keeps what the searcher said about themselves.
+  assert string.contains(page, "/find?state=TX&amp;certifications=sdvosb")
+  assert !string.contains(page, "noindex")
+  assert !string.contains(page, "<script")
+  assert !string.contains(page, "$")
+  assert !string.contains(string.lowercase(page), "price")
+
+  // A closed notice still has a page, but no search engine should keep it.
+  let #(status, closed) = get(ctx, "/notices/jan-old")
+  assert status == 200
+  assert string.contains(closed, "Not open for offers")
+  assert string.contains(closed, "<meta name=\"robots\" content=\"noindex\">")
+  let #(status, missing) = get(ctx, "/notices/nothing")
+  assert status == 404
+  assert string.contains(missing, "No such notice")
+}
+
+pub fn a_trade_page_lists_what_a_small_business_can_bid_on_test() {
+  let #(path, conn, model) = database("page-trade")
+  // Not for a newcomer: promised to one company by its code, or by its words.
+  db.put_contract(
+    conn,
+    Contract(
+      ..work(
+        "jan-8an",
+        "Janitorial, 8(a) Sole Source",
+        "561720",
+        "Clean the hall.",
+      ),
+      set_aside: "8AN",
+    ),
+    "h",
+    "2026-11-10",
+  )
+  db.put_contract(
+    conn,
+    work(
+      "jan-sole",
+      "Janitorial Bridge Contract",
+      "561720",
+      "This is a sole source award to the incumbent.",
+    ),
+    "h",
+    "2026-11-10",
+  )
+  db.put_contract(
+    conn,
+    Contract(
+      ..work("jan-open", "Janitorial, Any Size", "561720", "Clean the hall."),
+      set_aside: "NONE",
+    ),
+    "h",
+    "2026-11-10",
+  )
+  let assert 10 = store.sync(conn, None)
+  assert finder.listed_count(conn, today) == 6
+  let assert Ok(#(trade, found)) = finder.trade(conn, "561720", today)
+  assert trade.title == Some("Janitorial Services")
+  assert trade.open == 2
+  assert list.sort(
+      list.map(found, fn(f) { f.notice.contract.id }),
+      string.compare,
+    )
+    == ["jan-1", "jan-2"]
+  // A real industry with nothing listed still has a page; a made-up code
+  // has none.
+  let assert Ok(#(empty, [])) = finder.trade(conn, "111110", today)
+  assert empty.open == 0
+  assert finder.trade(conn, "999999", today) == Error(Nil)
+  assert finder.trades(conn, today, min: 3)
+    == [
+      finder.Trade(
+        code: "561730",
+        title: Some("Landscaping Services"),
+        open: 3,
+        latest: "",
+      ),
+    ]
+  let _ = sqlight.close(conn)
+
+  let ctx = context(path, model)
+  let #(status, page) = get(ctx, "/trades/561720")
+  assert status == 200
+  assert string.contains(
+    page,
+    "Janitorial Services contracts open to small businesses",
+  )
+  assert string.contains(page, "2 open contracts in industry code 561720")
+  assert string.contains(page, "<a href=\"/notices/jan-1\">")
+  assert string.contains(page, "<a href=\"/notices/jan-2\">")
+  assert !string.contains(page, "jan-8an")
+  assert !string.contains(page, "jan-sole")
+  assert !string.contains(page, "jan-open")
+  assert !string.contains(page, "jan-old")
+  // Two notices is too thin a page to be a search result.
+  assert string.contains(page, "noindex")
+  let #(status, nothing) = get(ctx, "/trades/111110")
+  assert status == 200
+  assert string.contains(
+    nothing,
+    "Nothing in this industry is open to small businesses today",
+  )
+  assert get(ctx, "/trades/999999").0 == 404
+}
+
+pub fn the_finder_page_searches_without_script_test() {
+  let #(path, conn, model) = database("page-find")
+  let _ = sqlight.close(conn)
+  let ctx = context(path, model)
+  let #(status, empty) = get(ctx, "/find")
+  assert status == 200
+  assert string.contains(
+    empty,
+    "<form class=\"find\" method=\"get\" action=\"/find\">",
+  )
+  assert string.contains(empty, "name=\"certifications\" value=\"sdvosb\"")
+  assert !string.contains(empty, "noindex")
+  assert !string.contains(empty, "<script")
+
+  let #(status, page) =
+    get(ctx, "/find?q=janitorial&state=tx&certifications=sdvosb")
+  assert status == 200
+  assert string.contains(page, "value=\"janitorial\"")
+  assert string.contains(page, "value=\"TX\"")
+  assert string.contains(page, "value=\"sdvosb\" checked")
+  assert string.contains(
+    page,
+    "Taken to mean: <a href=\"/trades/561720\">Janitorial Services</a>",
+  )
+  assert string.contains(
+    page,
+    "<a href=\"/notices/jan-1?state=TX&amp;certifications=sdvosb\">",
+  )
+  assert string.contains(page, "Work is in TX")
+  // A page of results for one search is not worth a search engine's while.
+  assert string.contains(page, "noindex")
+
+  // What was typed is shown back as text, never as markup.
+  let #(status, odd) =
+    get(ctx, "/find?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E%20zzzz")
+  assert status == 200
+  assert !string.contains(odd, "<script")
+  assert string.contains(odd, "&lt;script&gt;")
+  assert string.contains(odd, "No open contract matches that today")
+}
+
+pub fn search_engines_get_robots_and_sitemaps_test() {
+  let #(path, conn, model) = database("seo")
+  let _ = sqlight.close(conn)
+  let ctx = context(path, model)
+  let #(status, robots) = get(ctx, "/robots.txt")
+  assert status == 200
+  assert string.contains(robots, "Disallow: /api/")
+  assert string.contains(robots, "Disallow: /xrpc/")
+  assert string.contains(robots, "/sitemap.xml\n")
+
+  let #(status, index) = get(ctx, "/sitemap.xml")
+  assert status == 200
+  assert string.contains(index, "/sitemaps/notices-1.xml</loc>")
+  assert !string.contains(index, "notices-2.xml")
+  assert string.contains(index, "/sitemaps/trades.xml</loc>")
+
+  // Every open notice reserved for small business, and not the closed one.
+  let #(status, notices) = get(ctx, "/sitemaps/notices-1.xml")
+  assert status == 200
+  assert string.contains(notices, "/notices/jan-1</loc>")
+  assert string.contains(notices, "/notices/gr-3</loc>")
+  assert string.contains(notices, "/notices/food-1</loc>")
+  assert !string.contains(notices, "jan-old")
+  assert get(ctx, "/sitemaps/notices-2.xml").0 == 404
+  assert get(ctx, "/sitemaps/notices-x.xml").0 == 404
+  assert get(ctx, "/sitemaps/other.xml").0 == 404
+  // No industry has five listed notices here, so none is listed.
+  let #(status, trades) = get(ctx, "/sitemaps/trades.xml")
+  assert status == 200
+  assert !string.contains(trades, "<url>")
+}
+
+pub fn sitemap_files_are_well_formed_test() {
+  assert seo.files_needed(0, 50_000) == 1
+  assert seo.files_needed(50_000, 50_000) == 1
+  assert seo.files_needed(50_001, 50_000) == 2
+  let index = seo.index("https://vindor.io", 2, "2026-11-15")
+  assert string.contains(
+    index,
+    "<sitemap><loc>https://vindor.io/sitemaps/notices-1.xml</loc><lastmod>2026-11-15</lastmod></sitemap><sitemap><loc>https://vindor.io/sitemaps/notices-2.xml</loc>",
+  )
+  // A date that isn't one is left out: a bad lastmod spoils the whole file.
+  assert seo.urlset([
+      #("https://vindor.io/notices/a&b", "2026-11-10"),
+      #("https://vindor.io/notices/c", "not a date"),
+      #("https://vindor.io/notices/d", ""),
+    ])
+    == "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://vindor.io/notices/a&amp;b</loc><lastmod>2026-11-10</lastmod></url><url><loc>https://vindor.io/notices/c</loc></url><url><loc>https://vindor.io/notices/d</loc></url></urlset>\n"
+  assert string.contains(
+    seo.robots("https://vindor.io"),
+    "Sitemap: https://vindor.io/sitemap.xml",
+  )
+}
+
+pub fn an_award_winner_is_named_without_their_street_address_test() {
+  let named = fn(awardee) {
+    let assert Ok([a]) = {
+      let file = "build/finder-award-name.jsonl"
+      let assert Ok(Nil) =
+        simplifile.write(
+          file,
+          json.to_string(
+            json.object([
+              #("id", json.string("a")),
+              #("title", json.string("t")),
+              #("solicitation", json.string("")),
+              #("agency", json.string("")),
+              #("office", json.string("")),
+              #("naics", json.string("")),
+              #("state", json.string("")),
+              #("awardee", json.string(awardee)),
+              #("award_date", json.string("2026-11-01")),
+              #("award_number", json.string("")),
+              #("link", json.string("")),
+            ]),
+          ),
+        )
+      awards.read(file)
+    }
+    awards.name(a)
+  }
+  assert named(
+      "ALLIANCE TREE CARE INC 5620 MEMORIAL AVE N STE K Stillwater MN 55082-1052 USA",
+    )
+    == "ALLIANCE TREE CARE INC"
+  assert named("RELIANCE CONTRACTORS INC Miami FL 33131 USA")
+    == "RELIANCE CONTRACTORS INC Miami FL"
+  assert named("Sage, LLC Indianapolis 46268") == "Sage, LLC Indianapolis"
+  assert named("3M COMPANY St Paul MN 55144 USA") == "3M COMPANY St Paul MN"
+  assert named("1ST CHOICE LLC") == "1ST CHOICE LLC"
+  assert named("SMALL CO USA") == "SMALL CO"
+  assert named("123 CLEANING INC Tulsa OK") == "123 CLEANING INC Tulsa OK"
 }

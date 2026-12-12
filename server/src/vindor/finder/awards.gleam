@@ -189,6 +189,30 @@ pub fn for_solicitation(
   }
 }
 
+/// The winner's name without the street address and postcode SAM.gov
+/// prints after it: everything before the first plain number of three or
+/// more digits. What is left is the name, and often the town and state.
+/// "3M COMPANY" and "1ST CHOICE LLC" keep their numbers: neither is plain.
+pub fn name(a: Award) -> String {
+  let words = string.split(a.awardee, " ") |> list.filter(fn(w) { w != "" })
+  let kept = case words {
+    [] -> []
+    [first, ..rest] -> [first, ..list.take_while(rest, fn(w) { !is_number(w) })]
+  }
+  case list.reverse(kept) {
+    ["USA", ..before] -> list.reverse(before)
+    _ -> kept
+  }
+  |> string.join(" ")
+}
+
+/// "5620", "33131" or "55082-1052": three or more digits, dashes allowed.
+fn is_number(word: String) -> Bool {
+  let digits = string.replace(word, "-", "")
+  string.length(digits) >= 3
+  && list.all(string.to_graphemes(digits), string.contains("0123456789", _))
+}
+
 pub fn to_json(a: Award) -> Json {
   json.object([
     #("noticeId", json.string(a.id)),

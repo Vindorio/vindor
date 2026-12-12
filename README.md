@@ -437,7 +437,7 @@ once the new ones are set.
 | `VINDOR_DAILY_REFRESH=1` | At 06:15 New York time the server runs `scripts/pull-notices.sh`, the ingest and the Stats pull, each in its own process. A failure shows on the `refresh` health check and in the feed; it never stops the server. On an empty volume the first run starts at boot. `VINDOR_REFRESH_ON_BOOT=1` runs it at every boot |
 | `VINDOR_OUTREACH_DATABASE_URL` | The outreach sender's Postgres. `/unsubscribe/<token>` (GET, or POST for one-click) looks the token up as the old portal did and adds the address to `email_suppressions`. This only works with Vindor's own outreach database, which is not part of this repo; anyone else leaves it unset, and the page says to try again later |
 | `VINDOR_DB`, `VINDOR_STATS_DB`, `VINDOR_NOTICES`, `VINDOR_SCRIPTS` | Where the data and scripts are; the image points them at `/data` and `/app/scripts` |
-| `VINDOR_PUBLIC_URL` | Where the app lives, for links in email |
+| `VINDOR_PUBLIC_URL` | Where the app lives, for links in email, canonical links and the sitemaps |
 
 ```sh
 docker build -t vindor-site .
@@ -546,7 +546,7 @@ Once there is a member, matching and the partner search choose among the members
 made-up businesses a fresh copy starts with are used only while there is none.
 
 Each notice has a plain page at `/notices/<id>` that lists the members going for it. It
-needs no script and no sign-in.
+needs no script and no sign-in. The page is described under "The first-timer finder".
 
 While the reader runs it writes down when it last heard the network. `/health` has a
 `jetstream` check that fails after 120 seconds of silence, and the reader ends a connection
@@ -592,6 +592,20 @@ The answer lists the search words used, the industries they were taken to mean, 
 notices, each with a score, reasons, cautions, the certifications a partner would need, the
 days left, and how many members have said they are going for it. Reasons state what the
 notice says; none predicts who will win, and none is about what an award is worth.
+
+The same search is a plain page at **`/find`**: a form, no script, no sign-in. Three kinds of
+page hang off it, all drawn by the server so a search engine can read them:
+
+| Page | What is on it |
+|---|---|
+| `/find` | The form, and industries with at least five open notices to browse. `/find?q=…` adds the results |
+| `/notices/<id>` | One notice: when it closes, who can bid, why a first-timer has a shot and what to watch, the members going for it, who has won work like it (names and dates from SAM.gov's award notices, no amounts, no street addresses), and what you need to bid |
+| `/trades/<naics>` | One industry's open notices that are reserved for small business and not promised to one company |
+
+`/robots.txt`, `/sitemap.xml`, `/sitemaps/notices-1.xml` and `/sitemaps/trades.xml` tell search
+engines what to read: only open notices reserved for small business, and industries with at
+least five of them. A closed notice keeps its page and says `noindex`. Links in these files
+start with `VINDOR_PUBLIC_URL`; without it they start with the address the request came to.
 
 **On your own computer** there is one profile, yours, and signing in only adds the Publish
 button. **On the public copy** (`VINDOR_READONLY=1`) sign-in is on once `VINDOR_OAUTH_URL` is

@@ -144,6 +144,118 @@ pub fn detail(
   #(notice, found)
 }
 
+// --- trade pages and the sitemap ------------------------------------------------
+
+/// An industry with listed notices.
+pub type Trade {
+  Trade(
+    code: String,
+    /// The industry's official title, when the code is one we know.
+    title: Option(String),
+    open: Int,
+    /// The latest day one of its notices was posted. "" when not known.
+    latest: String,
+  )
+}
+
+/// How many notices are listed for search engines: open, reserved for small
+/// business, and not already promised to one company. The same notices the
+/// trade pages list, so a page in the sitemap is always reachable by a link.
+pub fn listed_count(conn: Connection, today: String) -> Int {
+  store.listed_count(conn, today:, sole_source_codes: breakin.sole_source_codes)
+}
+
+/// Listed notice ids with the day each was posted. `page` counts from 1.
+pub fn listed(
+  conn: Connection,
+  today: String,
+  page page: Int,
+  size size: Int,
+) -> List(#(String, String)) {
+  store.listed(
+    conn,
+    today:,
+    sole_source_codes: breakin.sole_source_codes,
+    page:,
+    size:,
+  )
+}
+
+/// Industries with at least `min` listed notices, most first.
+pub fn trades(conn: Connection, today: String, min min: Int) -> List(Trade) {
+  store.listed_industries(
+    conn,
+    today:,
+    sole_source_codes: breakin.sole_source_codes,
+    min:,
+  )
+  |> list.map(fn(row) {
+    Trade(
+      code: row.0,
+      title: option.from_result(naics.title(conn, row.0)),
+      open: row.1,
+      latest: row.2,
+    )
+  })
+}
+
+/// One industry's listed notices, best for a first-timer first. `Error`
+/// when the code isn't a known industry and nothing is listed under it.
+pub fn trade(
+  conn: Connection,
+  code: String,
+  today: String,
+) -> Result(#(Trade, List(Found)), Nil) {
+  let title = option.from_result(naics.title(conn, code))
+  let query =
+    breakin.Query(
+      terms: [],
+      industry_known: False,
+      naics: [],
+      state: None,
+      certifications: [],
+      today:,
+    )
+  let rows =
+    store.listed_in(
+      conn,
+      code:,
+      today:,
+      sole_source_codes: breakin.sole_source_codes,
+    )
+  let found =
+    list.filter_map(rows, fn(notice) {
+      breakin.assess(
+        query,
+        breakin.Candidate(
+          notice:,
+          title: breakin.NoWords,
+          in_industry: True,
+          industry: title,
+          closeness: None,
+        ),
+      )
+      |> option.to_result(Nil)
+    })
+    |> breakin.rank(list.length(rows))
+  case title, found {
+    None, [] -> Error(Nil)
+    _, _ ->
+      Ok(#(
+        Trade(
+          code:,
+          title:,
+          open: list.length(found),
+          latest: list.map(found, fn(f) { f.notice.posted })
+            |> list.sort(string.compare)
+            |> list.last
+            |> result.unwrap(""),
+        ),
+        found,
+      ))
+  }
+}
+
 // --- search words ---------------------------------------------------------------
 
 /// Words so common in contract titles that matching on them finds
