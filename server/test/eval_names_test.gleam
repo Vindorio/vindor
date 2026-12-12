@@ -3,7 +3,7 @@
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
-import vgj/eval/names.{type Pair, type Reading, Pair, Reading}
+import vindor/eval/names.{type Pair, type Reading, Pair, Reading}
 
 fn pair(a: String, expect: Bool) -> Pair {
   Pair(a:, b: "b", expect:, kind: "near", sample: False, checked: False)

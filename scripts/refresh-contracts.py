@@ -55,7 +55,7 @@ def source():
     pulled = ROOT / "data/opportunities.utf8.csv"
     if pulled.exists():
         return pulled
-    atproto = pathlib.Path(os.environ.get("VINDOR_ATPROTO", pathlib.Path.home() / "github/vindor/atproto"))
+    atproto = pathlib.Path(os.environ.get("VINDOR_LEGACY_REPO", pathlib.Path.home() / "github/vindor/atproto"))
     neighbour = atproto / "data/opportunities.utf8.csv"
     if neighbour.exists():
         return neighbour

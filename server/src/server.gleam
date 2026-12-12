@@ -1,16 +1,16 @@
-//// vindor-gleam-jev: matches decided by Jev, plus local vector search.
+//// Vindor: matches decided by Jev, plus local vector search.
 ////
 ////     gleam run              # http://127.0.0.1:3000
 ////
 //// Env: TYPESAFE_API_KEY (Jev; without it matches use simple rules),
-//// VGJ_PORT (3000), VGJ_DB (vindor-gleam-jev.db, next to gleam.toml).
-//// Hosted: PORT (listen on 0.0.0.0), VGJ_READONLY=1 (no writes, no Jev),
-//// VGJ_DAILY_REFRESH=1 (see `vgj/refresh`), VGJ_OUTREACH_DATABASE_URL (for
-//// unsubscribe links). See `vgj/config`.
-//// atproto: VGJ_SECRET_KEY (seals sign-ins and signs the session cookie;
-//// without it sign-ins last until restart), VGJ_OAUTH_URL (this server's
+//// VINDOR_PORT (3000), VINDOR_DB (vindor.db, next to gleam.toml).
+//// Hosted: PORT (listen on 0.0.0.0), VINDOR_READONLY=1 (no writes, no Jev),
+//// VINDOR_DAILY_REFRESH=1 (see `vindor/refresh`), VINDOR_OUTREACH_DATABASE_URL (for
+//// unsubscribe links). See `vindor/config`.
+//// atproto: VINDOR_SECRET_KEY (seals sign-ins and signs the session cookie;
+//// without it sign-ins last until restart), VINDOR_OAUTH_URL (this server's
 //// public URL for OAuth; without it the localhost dev client is used),
-//// VGJ_JETSTREAM=1 (run the Jetstream reader). See `vgj/atproto/account`.
+//// VINDOR_JETSTREAM=1 (run the Jetstream reader). See `vindor/atproto/account`.
 
 import envoy
 import gleam/erlang/process
@@ -23,17 +23,17 @@ import gleam/string
 import gleam/time/duration
 import gleam/time/timestamp
 import mist
-import vgj/atproto/account as atproto
-import vgj/atproto/jetstream_live
-import vgj/config
-import vgj/db
-import vgj/health
-import vgj/ingest
-import vgj/jev
-import vgj/refresh
-import vgj/router
-import vgj/unsubscribe
-import vgj/vectors
+import vindor/atproto/account as atproto
+import vindor/atproto/jetstream_live
+import vindor/config
+import vindor/db
+import vindor/health
+import vindor/ingest
+import vindor/jev
+import vindor/refresh
+import vindor/router
+import vindor/unsubscribe
+import vindor/vectors
 import wisp
 import wisp/wisp_mist
 
@@ -42,7 +42,7 @@ pub fn main() -> Nil {
   let port = config.port(envoy.get)
   let host = config.host(envoy.get)
   let readonly = config.readonly(envoy.get)
-  let db_path = envoy.get("VGJ_DB") |> result.unwrap("vindor-gleam-jev.db")
+  let db_path = config.get("VINDOR_DB") |> result.unwrap("vindor.db")
   let assert Ok(priv) = wisp.priv_directory("server")
 
   let model = must("load the Model2Vec model", vectors.load(priv))
@@ -119,7 +119,7 @@ pub fn main() -> Nil {
   case config.daily_refresh(envoy.get) {
     True -> {
       let now = config.refresh_on_boot(envoy.get) || refresh.first_boot(conn)
-      let scripts = envoy.get("VGJ_SCRIPTS") |> result.unwrap("../scripts")
+      let scripts = config.get("VINDOR_SCRIPTS") |> result.unwrap("../scripts")
       io.println(case now {
         True -> "refresh: daily at 06:15 New York time; first run now"
         False -> "refresh: daily at 06:15 New York time"
@@ -137,13 +137,13 @@ pub fn main() -> Nil {
     False -> Nil
   }
 
-  let outreach = case envoy.get("VGJ_OUTREACH_DATABASE_URL") {
+  let outreach = case config.get("VINDOR_OUTREACH_DATABASE_URL") {
     Ok(url) ->
       case unsubscribe.connect(url) {
         Ok(conn) -> option.Some(conn)
         Error(Nil) -> {
           io.println_error(
-            "VGJ_OUTREACH_DATABASE_URL is not a postgres:// URL; unsubscribe links can't be honoured",
+            "VINDOR_OUTREACH_DATABASE_URL is not a postgres:// URL; unsubscribe links can't be honoured",
           )
           option.None
         }
@@ -153,11 +153,11 @@ pub fn main() -> Nil {
 
   // One secret signs the session cookie and seals stored tokens, so both
   // survive a restart when it is set.
-  let secret = case envoy.get("VGJ_SECRET_KEY") {
+  let secret = case config.get("VINDOR_SECRET_KEY") {
     Ok(key) if key != "" -> key
     _ -> {
       io.println(
-        "atproto: VGJ_SECRET_KEY not set; sign-ins last until the server restarts",
+        "atproto: VINDOR_SECRET_KEY not set; sign-ins last until the server restarts",
       )
       wisp.random_string(64)
     }
@@ -167,7 +167,7 @@ pub fn main() -> Nil {
     True -> option.None
     False ->
       option.Some(atproto.auth(
-        option.from_result(envoy.get("VGJ_OAUTH_URL")),
+        option.from_result(config.get("VINDOR_OAUTH_URL")),
         port,
         secret,
       ))

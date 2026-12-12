@@ -9,16 +9,16 @@ import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
 import sqlight
-import vgj/atproto/account
-import vgj/atproto/dpop
-import vgj/atproto/identity
-import vgj/atproto/jetstream
-import vgj/atproto/log
-import vgj/atproto/oauth
-import vgj/atproto/repo
-import vgj/atproto/teaming
-import vgj/atproto/vault
-import vgj/db
+import vindor/atproto/account
+import vindor/atproto/dpop
+import vindor/atproto/identity
+import vindor/atproto/jetstream
+import vindor/atproto/log
+import vindor/atproto/oauth
+import vindor/atproto/repo
+import vindor/atproto/teaming
+import vindor/atproto/vault
+import vindor/db
 
 const did = "did:plc:abc123"
 

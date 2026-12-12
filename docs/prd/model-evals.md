@@ -40,7 +40,7 @@ there is nothing to decide.
 | Contender | Kind | Cost per run of E1 (estimate) |
 |---|---|---|
 | Normalise and compare (lowercase, strip LLC and Inc, token overlap) | Baseline, no model | Free |
-| Embedding cosine with blink-8M (`vgj/model2vec`, `vgj/vectors`) | Baseline, no LLM | Free |
+| Embedding cosine with blink-8M (`vindor/model2vec`, `vindor/vectors`) | Baseline, no LLM | Free |
 | Jev, pinned to `jev-1.14.0` | Tier 1 | About $0.003 for 200 pairs |
 | Gemma 4 E2B, 4-bit | Tier 2, local | Free, about 2.4 GB VRAM |
 | Qwen3.5 4B | Tier 2, local | Free, about 3.1 GB VRAM |
@@ -66,7 +66,7 @@ The two local models are the ones `llmfit` 1.1.22 ranked highest for this machin
 ## Steps
 1. Build `names.jsonl` candidates from the USAspending rows in `server/stats.db`; check the
    labels Jev disputes.
-2. One answerer interface in `vgj/eval`: a contender is a function from a pair to an answer
+2. One answerer interface in `vindor/eval`: a contender is a function from a pair to an answer
    and a probability.
 3. Run the two baselines and Jev on E1; save answers under `server/priv/eval/results/`.
 4. Install a local model server, pull the two local models, run E1.

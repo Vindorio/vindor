@@ -1,0 +1,251 @@
+//// The atproto event log and the records folded from it.
+////
+//// `atproto_events` keeps every Jetstream event we received, as it came,
+//// and is never trimmed. `records` is the document store: one row per
+//// record, keyed by its at:// URI, the record kept as JSON. It is derived:
+//// `replay` throws it away and folds the whole log again.
+////
+//// Records are untrusted input ("there is no lexicon police"). They are
+//// stored as they came and checked when read (`vindor/atproto/teaming`).
+
+import gleam/dynamic.{type Dynamic}
+import gleam/dynamic/decode
+import gleam/list
+import gleam/option.{type Option, None, Some}
+import gleam/result
+import sqlight.{type Connection}
+import vindor/atproto/jetstream.{type Event}
+
+pub const schema = "
+create table if not exists atproto_events (
+  seq integer primary key autoincrement,
+  received_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  time_us integer not null, kind text not null, did text not null,
+  collection text not null default '', rkey text not null default '',
+  op text not null default '', raw text not null);
+-- Jetstream is resumed a few seconds early, so the same event can arrive
+-- twice; the second copy is dropped here.
+create unique index if not exists atproto_events_once
+  on atproto_events (time_us, did, kind, collection, rkey);
+create table if not exists records (
+  uri text primary key, did text not null, collection text not null,
+  rkey text not null, cid text not null, json text not null,
+  time_us integer not null);
+create index if not exists records_of on records (collection, did);
+"
+
+pub type StoredRecord {
+  StoredRecord(
+    uri: String,
+    did: String,
+    collection: String,
+    rkey: String,
+    cid: String,
+    json: String,
+    time_us: Int,
+  )
+}
+
+/// Append one raw Jetstream event to the log and fold it into `records`.
+/// Returns False when the event was already in the log.
+pub fn append(
+  conn: Connection,
+  event: Event,
+  raw: String,
+) -> Result(Bool, sqlight.Error) {
+  let #(kind, collection, rkey, op) = describe(event)
+  use rows <- result.try(sqlight.query(
+    "insert or ignore into atproto_events
+       (time_us, kind, did, collection, rkey, op, raw)
+     values (?, ?, ?, ?, ?, ?, ?) returning seq",
+    on: conn,
+    with: [
+      sqlight.int(event.time_us),
+      sqlight.text(kind),
+      sqlight.text(event.did),
+      sqlight.text(collection),
+      sqlight.text(rkey),
+      sqlight.text(op),
+      sqlight.text(raw),
+    ],
+    expecting: decode.at([0], decode.int),
+  ))
+  case rows {
+    [] -> Ok(False)
+    _ -> fold(conn, event) |> result.replace(True)
+  }
+}
+
+/// Apply one event to `records`. Idempotent, and never moves a record back
+/// to an older version.
+pub fn fold(conn: Connection, event: Event) -> Result(Nil, sqlight.Error) {
+  case event {
+    jetstream.Commit(
+      did:,
+      time_us:,
+      operation: jetstream.Delete,
+      collection:,
+      rkey:,
+      ..,
+    ) ->
+      sqlight.query(
+        "delete from records where uri = ? and time_us <= ?",
+        on: conn,
+        with: [
+          sqlight.text(jetstream.at_uri(did, collection, rkey)),
+          sqlight.int(time_us),
+        ],
+        expecting: decode.success(Nil),
+      )
+      |> result.replace(Nil)
+    jetstream.Commit(
+      did:,
+      time_us:,
+      collection:,
+      rkey:,
+      cid:,
+      record: Some(record),
+      ..,
+    ) ->
+      sqlight.query(
+        "insert into records (uri, did, collection, rkey, cid, json, time_us)
+         values (?, ?, ?, ?, ?, ?, ?)
+         on conflict (uri) do update set
+           cid = excluded.cid, json = excluded.json, time_us = excluded.time_us
+         where excluded.time_us >= records.time_us",
+        on: conn,
+        with: [
+          sqlight.text(jetstream.at_uri(did, collection, rkey)),
+          sqlight.text(did),
+          sqlight.text(collection),
+          sqlight.text(rkey),
+          sqlight.text(option.unwrap(cid, "")),
+          sqlight.text(encode_json(record)),
+          sqlight.int(time_us),
+        ],
+        expecting: decode.success(Nil),
+      )
+      |> result.replace(Nil)
+    // A create or update without a record body, and account or identity
+    // events: kept in the log, nothing to fold yet.
+    _ -> Ok(Nil)
+  }
+}
+
+/// Throw `records` away and fold the whole log again, oldest first.
+/// Returns how many events were folded.
+pub fn replay(conn: Connection) -> Result(Int, sqlight.Error) {
+  use _ <- result.try(sqlight.exec("delete from records", conn))
+  use raws <- result.try(sqlight.query(
+    "select raw from atproto_events order by seq",
+    on: conn,
+    with: [],
+    expecting: decode.at([0], decode.string),
+  ))
+  list.try_fold(raws, 0, fn(count, raw) {
+    case jetstream.parse(raw) {
+      Ok(event) -> fold(conn, event) |> result.replace(count + 1)
+      // Only parsed events are appended, so this can't happen; skip it.
+      Error(_) -> Ok(count)
+    }
+  })
+}
+
+/// Where to resume Jetstream: the newest `time_us` in the log.
+pub fn cursor(conn: Connection) -> Option(Int) {
+  sqlight.query(
+    "select max(time_us) from atproto_events",
+    on: conn,
+    with: [],
+    expecting: decode.at([0], decode.optional(decode.int)),
+  )
+  |> result.replace_error(Nil)
+  |> result.try(list.first)
+  |> result.unwrap(None)
+}
+
+/// Every DID that has written a record we keep. Account and identity events
+/// are kept only for these.
+pub fn known_dids(conn: Connection) -> List(String) {
+  sqlight.query(
+    "select distinct did from atproto_events where kind = 'commit'",
+    on: conn,
+    with: [],
+    expecting: decode.at([0], decode.string),
+  )
+  |> result.unwrap([])
+}
+
+pub fn records(conn: Connection, collection: String) -> List(StoredRecord) {
+  sqlight.query(
+    "select uri, did, collection, rkey, cid, json, time_us from records
+     where collection = ? order by time_us desc",
+    on: conn,
+    with: [sqlight.text(collection)],
+    expecting: record_decoder(),
+  )
+  |> result.unwrap([])
+}
+
+pub fn record(conn: Connection, uri: String) -> Result(StoredRecord, Nil) {
+  sqlight.query(
+    "select uri, did, collection, rkey, cid, json, time_us from records
+     where uri = ?",
+    on: conn,
+    with: [sqlight.text(uri)],
+    expecting: record_decoder(),
+  )
+  |> result.replace_error(Nil)
+  |> result.try(list.first)
+}
+
+pub fn count_events(conn: Connection) -> Int {
+  sqlight.query(
+    "select count(*) from atproto_events",
+    on: conn,
+    with: [],
+    expecting: decode.at([0], decode.int),
+  )
+  |> result.replace_error(Nil)
+  |> result.try(list.first)
+  |> result.unwrap(0)
+}
+
+fn record_decoder() -> decode.Decoder(StoredRecord) {
+  use uri <- decode.field(0, decode.string)
+  use did <- decode.field(1, decode.string)
+  use collection <- decode.field(2, decode.string)
+  use rkey <- decode.field(3, decode.string)
+  use cid <- decode.field(4, decode.string)
+  use json <- decode.field(5, decode.string)
+  use time_us <- decode.field(6, decode.int)
+  decode.success(StoredRecord(
+    uri:,
+    did:,
+    collection:,
+    rkey:,
+    cid:,
+    json:,
+    time_us:,
+  ))
+}
+
+fn describe(event: Event) -> #(String, String, String, String) {
+  case event {
+    jetstream.Commit(collection:, rkey:, operation:, ..) -> #(
+      "commit",
+      collection,
+      rkey,
+      case operation {
+        jetstream.Create -> "create"
+        jetstream.Update -> "update"
+        jetstream.Delete -> "delete"
+      },
+    )
+    jetstream.Account(..) -> #("account", "", "", "")
+    jetstream.Identity(..) -> #("identity", "", "", "")
+  }
+}
+
+@external(erlang, "vindor_atproto_ffi", "encode_json")
+fn encode_json(value: Dynamic) -> String

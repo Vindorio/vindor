@@ -30,7 +30,7 @@ How each box maps to vgj:
 
 | Box | In vgj |
 |---|---|
-| atproto | `server/src/vgj/atproto/`: identity, OAuth + DPoP, sessions, PDS writes, Jetstream reader |
+| atproto | `server/src/vindor/atproto/`: identity, OAuth + DPoP, sessions, PDS writes, Jetstream reader |
 | NoSQL db | SQLite used as a document store: table `records`, one row per record, keyed by its `at://` URI, the record kept as JSON (decided 2026-12-11) |
 | event log | table `atproto_events`: every Jetstream commit, append-only, never trimmed. `records` is folded from it and can be rebuilt by replaying it |
 | view | the Lustre client |
@@ -41,10 +41,10 @@ How each box maps to vgj:
 The notes ask "what are the processes?". After M1:
 
 1. The Mist HTTP server (already there).
-2. The daily refresh at 06:15 New York (already there, `vgj/refresh.gleam`).
+2. The daily refresh at 06:15 New York (already there, `vindor/refresh.gleam`).
 3. The Jetstream reader (new). It runs under a supervisor that restarts it with backoff, resumes
    from its saved cursor, and writes socket → `atproto_events` → `records`. It starts only with
-   `VGJ_JETSTREAM=1`, so tests and the hosted site open no socket.
+   `VINDOR_JETSTREAM=1`, so tests and the hosted site open no socket.
 
 Later, a fourth: the event-log reader that hands new events to Jev.
 
@@ -60,14 +60,14 @@ Later, a fourth: the event-log reader that hands new events to Jev.
 ## M1: sign in, write a record, see it come back (T369)
 
 - Port from the old repo, `vindor` → `vgj`, Postgres → SQLite:
-  - `auth/identity.gleam` → `vgj/atproto/identity.gleam` (handle → DID → PDS)
-  - `auth/oauth.gleam`, `dpop.gleam`, `vault.gleam`, `sessions.gleam` → `vgj/atproto/`
-  - the `putRecord` / `createRecord` calls in `api/account.gleam` → `vgj/atproto/repo.gleam`
-  - `jetstream.gleam` + `ingest/jetstream_live.gleam` → `vgj/atproto/jetstream.gleam`
-  - `worker.gleam` → `vgj/atproto/worker.gleam`
-  - `vindor_auth_ffi.erl` → `vgj_atproto_ffi.erl`
+  - `auth/identity.gleam` → `vindor/atproto/identity.gleam` (handle → DID → PDS)
+  - `auth/oauth.gleam`, `dpop.gleam`, `vault.gleam`, `sessions.gleam` → `vindor/atproto/`
+  - the `putRecord` / `createRecord` calls in `api/account.gleam` → `vindor/atproto/repo.gleam`
+  - `jetstream.gleam` + `ingest/jetstream_live.gleam` → `vindor/atproto/jetstream.gleam`
+  - `worker.gleam` → `vindor/atproto/worker.gleam`
+  - `vindor_auth_ffi.erl` → `vindor_atproto_ffi.erl`
   - the lexicon decoders in `teaming.gleam`, checked on read
-- New: `vgj/atproto/log.gleam` appends events, folds them into `records`, and replays.
+- New: `vindor/atproto/log.gleam` appends events, folds them into `records`, and replays.
 - Routes: `/oauth/client-metadata.json`, `/oauth/login`, `/oauth/callback`, `/oauth/logout`,
   `/api/me`. OAuth sits outside `/api`, so read-only mode does not block the callback.
 - Client: "Sign in with Bluesky" and the signed-in handle in the header.

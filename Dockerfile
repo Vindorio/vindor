@@ -55,13 +55,13 @@ COPY scripts scripts
 # The scripts write next to themselves, into /app/data: that is the volume.
 RUN ln -s /data/sam /app/data
 
-ENV VGJ_HOST=0.0.0.0 \
-    VGJ_DB=/data/app.db \
-    VGJ_STATS_DB=/data/stats.db \
-    VGJ_SCRIPTS=/app/scripts \
-    VGJ_NOTICES=/app/data/notices.jsonl \
-    VGJ_DAILY_REFRESH=1 \
-    VGJ_DROP_CSV=1 \
+ENV VINDOR_HOST=0.0.0.0 \
+    VINDOR_DB=/data/app.db \
+    VINDOR_STATS_DB=/data/stats.db \
+    VINDOR_SCRIPTS=/app/scripts \
+    VINDOR_NOTICES=/app/data/notices.jsonl \
+    VINDOR_DAILY_REFRESH=1 \
+    VINDOR_DROP_CSV=1 \
     TZ=America/New_York
 
 EXPOSE 8080

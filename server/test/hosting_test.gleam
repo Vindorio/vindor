@@ -13,12 +13,12 @@ import gleam/time/duration
 import gleam/time/timestamp
 import pog
 import sqlight
-import vgj/config
-import vgj/db
-import vgj/refresh
-import vgj/router
-import vgj/unsubscribe
-import vgj/vectors
+import vindor/config
+import vindor/db
+import vindor/refresh
+import vindor/router
+import vindor/unsubscribe
+import vindor/vectors
 import wisp
 import wisp/simulate
 
@@ -29,8 +29,8 @@ fn env(pairs: List(#(String, String))) -> config.Env {
 // --- where it listens ---------------------------------------------------------
 
 pub fn port_prefers_the_hosts_port_test() {
-  assert config.port(env([#("PORT", "8080"), #("VGJ_PORT", "4000")])) == 8080
-  assert config.port(env([#("VGJ_PORT", "4000")])) == 4000
+  assert config.port(env([#("PORT", "8080"), #("VINDOR_PORT", "4000")])) == 8080
+  assert config.port(env([#("VINDOR_PORT", "4000")])) == 4000
   assert config.port(env([])) == 3000
   assert config.port(env([#("PORT", "eighty")])) == 3000
 }
@@ -38,16 +38,33 @@ pub fn port_prefers_the_hosts_port_test() {
 pub fn a_host_port_means_every_interface_test() {
   assert config.host(env([#("PORT", "8080")])) == "0.0.0.0"
   assert config.host(env([])) == "127.0.0.1"
-  assert config.host(env([#("VGJ_PORT", "4000")])) == "127.0.0.1"
-  assert config.host(env([#("VGJ_HOST", "::"), #("PORT", "8080")])) == "::"
+  assert config.host(env([#("VINDOR_PORT", "4000")])) == "127.0.0.1"
+  assert config.host(env([#("VINDOR_HOST", "::"), #("PORT", "8080")])) == "::"
+}
+
+/// Every VINDOR_X was VGJ_X before the repo was renamed. A host that still
+/// sets the old name must behave the same: above all, a public copy stays
+/// read-only.
+pub fn the_old_variable_names_still_work_test() {
+  assert config.readonly(env([#("VGJ_READONLY", "1")]))
+  assert config.daily_refresh(env([#("VGJ_DAILY_REFRESH", "1")]))
+  assert config.port(env([#("VGJ_PORT", "4000")])) == 4000
+  // The new name wins when both are set.
+  assert !config.readonly(
+    env([#("VINDOR_READONLY", "0"), #("VGJ_READONLY", "1")]),
+  )
+  assert config.lookup(env([#("VGJ_DB", "/data/app.db")]), "VINDOR_DB")
+    == Ok("/data/app.db")
+  // Only our own variables have an old name.
+  assert config.lookup(env([#("VGJ_PORT", "1")]), "PORT") == Error(Nil)
 }
 
 pub fn readonly_is_a_flag_test() {
-  assert config.readonly(env([#("VGJ_READONLY", "1")]))
-  assert config.readonly(env([#("VGJ_READONLY", "true")]))
-  assert !config.readonly(env([#("VGJ_READONLY", "0")]))
+  assert config.readonly(env([#("VINDOR_READONLY", "1")]))
+  assert config.readonly(env([#("VINDOR_READONLY", "true")]))
+  assert !config.readonly(env([#("VINDOR_READONLY", "0")]))
   assert !config.readonly(env([]))
-  assert config.daily_refresh(env([#("VGJ_DAILY_REFRESH", "1")]))
+  assert config.daily_refresh(env([#("VINDOR_DAILY_REFRESH", "1")]))
   assert !config.daily_refresh(env([]))
 }
 
@@ -155,11 +172,11 @@ pub fn unsubscribe_pages_test() {
 }
 
 /// Against a real Postgres holding the outreach tables, when
-/// VGJ_TEST_OUTREACH_URL names one (a throwaway container, never the real
+/// VINDOR_TEST_OUTREACH_URL names one (a throwaway container, never the real
 /// database). The token `test-token-contact-0000000001` must belong to an
 /// outreach contact whose address is not yet suppressed.
 pub fn unsubscribe_writes_one_suppression_test() {
-  case envoy.get("VGJ_TEST_OUTREACH_URL") {
+  case envoy.get("VINDOR_TEST_OUTREACH_URL") {
     Error(Nil) -> Nil
     Ok(url) -> {
       let assert Ok(conn) = unsubscribe.connect(url)

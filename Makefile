@@ -1,4 +1,4 @@
-# vindor-gleam-jev. Everything runs through mise so the pinned Gleam and
+# Vindor. Everything runs through mise so the pinned Gleam and
 # Erlang are used. `make` with no target builds what's missing and runs it.
 
 # The Jev key lives in .env (ignored by git), written by `make key`.
@@ -11,9 +11,9 @@ export TYPESAFE_API_KEY
 # is a dry run that writes data/last-alert.html.
 RESEND_API_KEY ?= $(resend_api_key)
 RESEND_FROM ?= $(resend_from)
-VGJ_ALERT_TO ?= $(vgj_alert_to)
-VGJ_PUBLIC_URL ?= $(vgj_public_url)
-export RESEND_API_KEY RESEND_FROM VGJ_ALERT_TO VGJ_PUBLIC_URL
+VINDOR_ALERT_TO ?= $(vindor_alert_to)
+VINDOR_PUBLIC_URL ?= $(vindor_public_url)
+export RESEND_API_KEY RESEND_FROM VINDOR_ALERT_TO VINDOR_PUBLIC_URL
 endif
 
 GLEAM = mise exec -- gleam
@@ -21,7 +21,7 @@ MODEL = server/priv/model/blink-8M/model.safetensors
 BUNDLE = server/priv/static/client.js
 # Every file under client/src, at any depth.
 CLIENT_SRC = $(shell find client/src -type f) client/gleam.toml
-DB = server/vindor-gleam-jev.db
+DB = server/vindor.db
 
 UI_SYSTEM = /home/gudetimes/github/_gleam/ui_system
 
@@ -59,13 +59,13 @@ test: $(MODEL)
 
 # Score the rules, and Jev when there is a key, against priv/eval/golden.jsonl.
 eval: $(MODEL)
-	cd server && $(GLEAM) run -m vgj/eval
+	cd server && $(GLEAM) run -m vindor/eval
 
 # The name-match eval: every contender it can reach reads priv/eval/names.jsonl,
 # and the scores go to docs/eval-report.md. Jev is asked when there is a key; a
-# model on this computer when VGJ_LOCAL_ENDPOINT and VGJ_LOCAL_MODELS are set.
+# model on this computer when VINDOR_LOCAL_ENDPOINT and VINDOR_LOCAL_MODELS are set.
 eval-names: $(MODEL)
-	cd server && $(GLEAM) run -m vgj/eval/names
+	cd server && $(GLEAM) run -m vindor/eval/names
 
 # Save the Jev key that is on the clipboard to .env, then check it works.
 key:
@@ -86,11 +86,11 @@ pull:
 
 # Load data/notices.jsonl into the database: new, changed and closed notices.
 ingest: $(MODEL)
-	cd server && $(GLEAM) run -m vgj/ingest
+	cd server && $(GLEAM) run -m vindor/ingest
 
 # Email the new notices worth a look (a dry run without a Resend key).
 alert: $(MODEL)
-	cd server && $(GLEAM) run -m vgj/alert
+	cd server && $(GLEAM) run -m vindor/alert
 
 # What a daily timer runs.
 daily: pull ingest alert
@@ -98,19 +98,19 @@ daily: pull ingest alert
 # The lead board: which open notices you could reach and who to contact. This
 # is a dry run: it says what asking Jev would cost and sends nothing.
 leads: $(MODEL)
-	cd server && $(GLEAM) run -m vgj/leads
+	cd server && $(GLEAM) run -m vindor/leads
 
-# Ask Jev and print the board. Refused above VGJ_LEADS_MAX_USD (0.25).
+# Ask Jev and print the board. Refused above VINDOR_LEADS_MAX_USD (0.25).
 leads-go: $(MODEL)
-	cd server && VGJ_LEADS_GO=1 $(GLEAM) run -m vgj/leads
+	cd server && VINDOR_LEADS_GO=1 $(GLEAM) run -m vindor/leads
 
 # Fetch the open data behind the Stats pages into server/stats.db. `make reset`
 # does not touch that file.
 stats-data:
-	cd server && $(GLEAM) run -m vgj/stats/ingest
+	cd server && $(GLEAM) run -m vindor/stats/ingest
 
-# Ask Jev (or, with VGJ_JEV_ENDPOINT set, a model on this computer) whether the name of each group
+# Ask Jev (or, with VINDOR_JEV_ENDPOINT set, a model on this computer) whether the name of each group
 # of matching names on the supply chain page is distinctive. The answer is one reason behind the
 # card's suggestion. A guess: it changes no number.
 stats-suggest:
-	cd server && $(GLEAM) run -m vgj/stats/suggest
+	cd server && $(GLEAM) run -m vindor/stats/suggest

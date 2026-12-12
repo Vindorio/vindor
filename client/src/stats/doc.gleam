@@ -1,5 +1,5 @@
 //// What the Stats API sends, as types, with a decoder for each. The server's
-//// `vgj/stats/doc` and `vgj/stats/catalog` write these shapes.
+//// `vindor/stats/doc` and `vindor/stats/catalog` write these shapes.
 
 import gleam/dynamic/decode.{type Decoder}
 import gleam/float

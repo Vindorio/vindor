@@ -1,4 +1,4 @@
-//// vindor-gleam-jev in the browser: five screens, each with its own URL.
+//// Vindor in the browser: five screens, each with its own URL.
 ////
 //// - Matches: your profile, then the contracts Jev thinks you should go
 ////   after, each with prime / team / pass and the partner to bring.

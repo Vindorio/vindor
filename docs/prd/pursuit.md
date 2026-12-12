@@ -63,7 +63,7 @@ One notice you decided to follow, with a stage, three facts, and a history.
 - Forward one step, or back one step to fix a mistake.
 - Passed is open while a bid can still go in. A passed notice can be picked up again.
 - A result can be taken back to Submitted.
-- The table is `moves` in `server/src/vgj/pursuit.gleam`. The server refuses any other
+- The table is `moves` in `server/src/vindor/pursuit.gleam`. The server refuses any other
   move and says which moves are open. No model is asked what stage comes next.
 
 ### Facts (filled in by hand until epic 3 reads them from data)

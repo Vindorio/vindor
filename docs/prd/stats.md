@@ -77,7 +77,7 @@ Also `/stats` (overview), `/stats/sources` (every source with its verdict) and `
   answers: it is the decision, and the records do not settle it. A suggestion is shown as
   a guess with its reasons and never changes a number.
 - The question is asked of TypeSafe's Jev, or of a model on this computer when
-  `VGJ_JEV_ENDPOINT` names one; any other endpoint is refused (2026-12-07, T335). Only the
+  `VINDOR_JEV_ENDPOINT` names one; any other endpoint is refused (2026-12-07, T335). Only the
   registered company name is sent.
 - The default cohort for pages 3 and 4 is definitive contracts, NAICS 237310, awarded in
   FY2021, taken whole.

@@ -63,8 +63,8 @@ make        # http://127.0.0.1:3000
 `make run` and `make eval` read `.env`. An exported `TYPESAFE_API_KEY` works too, and so does
 a hand-written `.env` that spells the name in lower case.
 
-Settings: `VGJ_PORT` (3000), `VGJ_DB` (`vindor-gleam-jev.db` in `server/`). For hosting, see
-[The public site](#the-public-site). `VGJ_JEV_ENDPOINT` sends Jev's
+Settings: `VINDOR_PORT` (3000), `VINDOR_DB` (`vindor.db` in `server/`). For hosting, see
+[The public site](#the-public-site). `VINDOR_JEV_ENDPOINT` sends Jev's
 questions to another server that speaks the same API, such as a local
 [uzu](https://github.com/trymirai/uzu) model; its answers are cached apart from Jev's.
 
@@ -75,7 +75,7 @@ questions to another server that speaks the same API, such as a local
 2. **Vector search picks partners.** For each of those contracts, the 4 partners closest to
    the notice are candidates.
 3. **Jev answers five questions** about your profile, the notice and those partners, in one
-   request per contract (`server/src/vgj/matcher.gleam`):
+   request per contract (`server/src/vindor/matcher.gleam`):
 
    | Question | Type | Answer |
    |---|---|---|
@@ -140,7 +140,7 @@ shows "Jev off: rules". The same happens for a single card if a call to Jev fail
 - **Storage:** the `vectors` table in the same SQLite file, one little-endian f32 blob per row,
   tagged with the recipe `blink-8M/256/1`.
 - **Search:** a cosine scan over every row, done on the stored blobs in Erlang
-  (`vgj_embed_ffi.erl`). About 100 ms for 6,500 notices. Past tens of thousands it needs an
+  (`vindor_embed_ffi.erl`). About 100 ms for 6,500 notices. Past tens of thousands it needs an
   index.
 
 `GET /api/search?q=…&kind=contract|partner` returns the 20 nearest.
@@ -209,9 +209,9 @@ days away or less, and again at 2 days, once each.
 | Variable | What it is |
 |---|---|
 | `RESEND_API_KEY` | A [Resend](https://resend.com) key. Without it the alert is a dry run |
-| `VGJ_ALERT_TO` | Who gets the alert. Without it the alert is a dry run |
+| `VINDOR_ALERT_TO` | Who gets the alert. Without it the alert is a dry run |
 | `RESEND_FROM` | The sender. Default `Vindor <onboarding@resend.dev>`, Resend's test sender, which only delivers to the address the Resend account was opened with |
-| `VGJ_PUBLIC_URL` | Where the app lives, for the link in the email. Default `http://127.0.0.1:3000` |
+| `VINDOR_PUBLIC_URL` | Where the app lives, for the link in the email. Default `http://127.0.0.1:3000` |
 
 A dry run sends nothing and records nothing as sent: it writes the email to
 `data/last-alert.html` and `data/last-alert.txt`.
@@ -235,12 +235,12 @@ Running it daily on a server and sign-up are the next milestones in
 firm reach, and who should it contact about each one. It is a command, not a page yet. The plan
 it belongs to is [docs/prd/go-to-market.md](docs/prd/go-to-market.md).
 
-1. Vector search shortlists the 400 notices closest to your profile (`VGJ_LEADS_POOL`).
+1. Vector search shortlists the 400 notices closest to your profile (`VINDOR_LEADS_POOL`).
 2. Jev answers the five match questions for each, and seven more about the notice alone: how much
    labour the work needs, and whether it is software work, asks for past performance, needs a
    clearance, is tied to a site, invites a capability statement, or is going to one named firm.
    The business is not in that second request, so its answers are cached once for every profile.
-3. Code does the rest (`server/src/vgj/leads.gleam`):
+3. Code does the rest (`server/src/vindor/leads.gleam`):
    - **Reach** adds the answers up with weights written there. A notice going to one named firm
      is multiplied by 0.4.
    - **Score** is half the match rank and half the reach.
@@ -250,13 +250,13 @@ it belongs to is [docs/prd/go-to-market.md](docs/prd/go-to-market.md).
 
 `make leads` prints what a run would send and cost and sends nothing. It checks its own estimate
 against what Jev billed for requests already in the cache. `make leads-go` asks, prints the best
-20 (`VGJ_LEADS_TOP`) and writes every lead to `data/leads.jsonl`. A run estimated above
-`VGJ_LEADS_MAX_USD` (0.25) is refused.
+20 (`VINDOR_LEADS_TOP`) and writes every lead to `data/leads.jsonl`. A run estimated above
+`VINDOR_LEADS_MAX_USD` (0.25) is refused.
 
-**A board for another firm.** `VGJ_LEADS_PROFILE=path/to/profile.json make leads` uses that
+**A board for another firm.** `VINDOR_LEADS_PROFILE=path/to/profile.json make leads` uses that
 profile in place of the saved one; `server/priv/profile.example.json` shows the shape, and a
 relative path is read from `server/`. A live run then writes `data/leads-<firm>.jsonl` and
-`data/leads-<firm>.md`. The `.md` file is one page: the best five leads (`VGJ_LEADS_PAGE`) that
+`data/leads-<firm>.md`. The `.md` file is one page: the best five leads (`VINDOR_LEADS_PAGE`) that
 were read, are not a pass and are not past their deadline, each with why it is there, what the
 notice says is in the way, who to contact and the link. Your own run writes `data/leads.md` the
 same way. A second firm costs about as much as the first unless its shortlist overlaps: only
@@ -278,7 +278,7 @@ starts one; `/pursuits` lists them by stage and `/pursuits/<id>` is the workspac
 - **Stages.** Tracking → Pursuing → Bid ready → Submitted → Won or Lost. Passed (no bid) is
   open from any stage before the bid goes in. Each stage can step back once, a result can
   be taken back to Submitted, and a passed notice can be picked up again. The moves are a
-  table in code (`moves` in `server/src/vgj/pursuit.gleam`); the server refuses any other.
+  table in code (`moves` in `server/src/vindor/pursuit.gleam`); the server refuses any other.
 - **Your part.** Three facts you fill in: your role (prime or subcontractor), your prime or
   teaming partner and whether they are secured, and whether you held this work before.
 - **The reading.** When tracking starts, the judgement the Matches tab shows is saved with
@@ -305,7 +305,7 @@ Tracking with a Jev key asks Jev once about that notice (about 2,000 input token
 
 `/stats` has one page per question. Run `make stats-data` once to fill them: about eleven
 minutes the first time (29 requests to TxDOT, about 1,900 to USAspending). Later runs fetch only the TxDOT letting months that changed, and
-reuse the stored USAspending answers (`VGJ_STATS_FRESH=1 make stats-data` asks again).
+reuse the stored USAspending answers (`VINDOR_STATS_FRESH=1 make stats-data` asks again).
 
 **The rule.** A page shows a number only when it is computed from fetched data by a formula
 the page prints. Anything else (a threshold, a verdict, a fact about a source that was not
@@ -382,14 +382,14 @@ read at the source) is listed on `/stats/review` with how it ended up:
   says "Likely the same company"; otherwise "Unsure". Jev is not asked whether the
   records are one company: the records alone do not settle that. A suggestion is a guess
   and changes no number. The table is `suggestion` in
-  `server/src/vgj/stats/names.gleam`. The
-  questions go to two places only: TypeSafe's Jev when `VGJ_JEV_ENDPOINT` is unset, or a
+  `server/src/vindor/stats/names.gleam`. The
+  questions go to two places only: TypeSafe's Jev when `VINDOR_JEV_ENDPOINT` is unset, or a
   model on this computer when it is set to one. Any other endpoint is refused, and with no
   key and no endpoint it asks nothing.
 - **The other data** is TxDOT's bid tabulations on the Texas Open Data Portal (dataset
   `de7b-7dna`, no key): 18,888 bids in 4,139 lettings and 806,694 item prices on 2026-12-06.
   It lives in `server/stats.db` (about 55 MB), a separate file, so `make reset` leaves it
-  alone. Set `VGJ_STATS_DB` to put it elsewhere.
+  alone. Set `VINDOR_STATS_DB` to put it elsewhere.
 
 | Endpoint | What it does |
 |---|---|
@@ -418,16 +418,16 @@ it; the service adds a volume at `/data` and the outreach database.
 
 | Setting | What it does |
 |---|---|
-| `PORT` | Set by the host. With it the server listens on `0.0.0.0` (`VGJ_HOST` overrides) |
-| `VGJ_READONLY=1` | Every `/api` request other than GET answers 403, the page hides every button that writes or asks Jev, and Jev is never asked, whatever key is set |
-| `VGJ_DAILY_REFRESH=1` | At 06:15 New York time the server runs `scripts/pull-notices.sh`, the ingest and the Stats pull, each in its own process. A failure shows on the `refresh` health check and in the feed; it never stops the server. On an empty volume the first run starts at boot. `VGJ_REFRESH_ON_BOOT=1` runs it at every boot |
-| `VGJ_OUTREACH_DATABASE_URL` | The outreach sender's Postgres. `/unsubscribe/<token>` (GET, or POST for one-click) looks the token up as the old portal did and adds the address to `email_suppressions`. Without it the page says to try again later |
-| `VGJ_DB`, `VGJ_STATS_DB`, `VGJ_NOTICES`, `VGJ_SCRIPTS` | Where the data and scripts are; the image points them at `/data` and `/app/scripts` |
-| `VGJ_PUBLIC_URL` | Where the app lives, for links in email |
+| `PORT` | Set by the host. With it the server listens on `0.0.0.0` (`VINDOR_HOST` overrides) |
+| `VINDOR_READONLY=1` | Every `/api` request other than GET answers 403, the page hides every button that writes or asks Jev, and Jev is never asked, whatever key is set |
+| `VINDOR_DAILY_REFRESH=1` | At 06:15 New York time the server runs `scripts/pull-notices.sh`, the ingest and the Stats pull, each in its own process. A failure shows on the `refresh` health check and in the feed; it never stops the server. On an empty volume the first run starts at boot. `VINDOR_REFRESH_ON_BOOT=1` runs it at every boot |
+| `VINDOR_OUTREACH_DATABASE_URL` | The outreach sender's Postgres. `/unsubscribe/<token>` (GET, or POST for one-click) looks the token up as the old portal did and adds the address to `email_suppressions`. Without it the page says to try again later |
+| `VINDOR_DB`, `VINDOR_STATS_DB`, `VINDOR_NOTICES`, `VINDOR_SCRIPTS` | Where the data and scripts are; the image points them at `/data` and `/app/scripts` |
+| `VINDOR_PUBLIC_URL` | Where the app lives, for links in email |
 
 ```sh
 docker build -t vindor-site .
-docker run -p 8080:8080 -e PORT=8080 -e VGJ_READONLY=1 -v vindor-data:/data vindor-site
+docker run -p 8080:8080 -e PORT=8080 -e VINDOR_READONLY=1 -v vindor-data:/data vindor-site
 ```
 
 ## What leaves this computer
@@ -435,7 +435,7 @@ docker run -p 8080:8080 -e PORT=8080 -e VGJ_READONLY=1 -v vindor-data:/data vind
 Calls to `api.typesafe.ai`: your profile, one notice and four partner profiles per call.
 `make stats-suggest` also calls it, once for each group of matching names: the registered
 company name from USAspending (a public record) and nothing else. And,
-only when `RESEND_API_KEY` and `VGJ_ALERT_TO` are both set, the alert email to
+only when `RESEND_API_KEY` and `VINDOR_ALERT_TO` are both set, the alert email to
 `api.resend.com`. `make pull` downloads from `sam.gov` and sends nothing. `make stats-data`
 downloads from `data.texas.gov`, `api.usaspending.gov` and `files.usaspending.gov` and sends only the queries. The Stats pages themselves make no
 outside calls, and the fonts are served from this computer. The server listens on 127.0.0.1
@@ -445,26 +445,26 @@ only, unless the host sets `PORT` (see [The public site](#the-public-site)).
 
 ```
 server/src/server.gleam        start: load model, open db, seed, embed, serve
-server/src/vgj/jev.gleam       Jev client: questions, answers, retries, cache
-server/src/vgj/matcher.gleam   the five questions, the seven notice questions, the rules stand-in, the ranking
-server/src/vgj/vectors.gleam   encode, blobs, cosine, nearest
-server/src/vgj/ingest.gleam    make ingest: new, changed and closed notices
-server/src/vgj/alert.gleam     make alert: choose, render, record; reminders for tracked notices
-server/src/vgj/leads.gleam     make leads: the lead board; reach, stage and who to contact
-server/src/vgj/pursuit.gleam   pursuits: the stage table, facts, history, the saved reading
-server/src/vgj/mailer.gleam    one email through Resend, or a file on a dry run
-server/src/vgj/clock.gleam     now in UTC, today's date here, days to a deadline
-server/src/vgj/db.gleam        SQLite: schema, seed, reads, Jev cache, events, health results
-server/src/vgj/router.gleam    /api/status, /api/profile, /api/matches, /api/search, /api/monitor, /health
-server/src/vgj/config.gleam    port, interface, read-only and refresh settings from the environment
-server/src/vgj/refresh.gleam   the daily refresh inside the server, and its 06:15 New York schedule
-server/src/vgj/unsubscribe.gleam /unsubscribe/<token>: the old portal's email links, into email_suppressions
-server/src/vgj/monitor.gleam   the Monitor tab's numbers, from the event log
-server/src/vgj/health.gleam    the health checks, their loop, and the fake feature
-server/src/vgj/eval.gleam      make eval: rules and Jev against the golden set
+server/src/vindor/jev.gleam       Jev client: questions, answers, retries, cache
+server/src/vindor/matcher.gleam   the five questions, the seven notice questions, the rules stand-in, the ranking
+server/src/vindor/vectors.gleam   encode, blobs, cosine, nearest
+server/src/vindor/ingest.gleam    make ingest: new, changed and closed notices
+server/src/vindor/alert.gleam     make alert: choose, render, record; reminders for tracked notices
+server/src/vindor/leads.gleam     make leads: the lead board; reach, stage and who to contact
+server/src/vindor/pursuit.gleam   pursuits: the stage table, facts, history, the saved reading
+server/src/vindor/mailer.gleam    one email through Resend, or a file on a dry run
+server/src/vindor/clock.gleam     now in UTC, today's date here, days to a deadline
+server/src/vindor/db.gleam        SQLite: schema, seed, reads, Jev cache, events, health results
+server/src/vindor/router.gleam    /api/status, /api/profile, /api/matches, /api/search, /api/monitor, /health
+server/src/vindor/config.gleam    port, interface, read-only and refresh settings from the environment
+server/src/vindor/refresh.gleam   the daily refresh inside the server, and its 06:15 New York schedule
+server/src/vindor/unsubscribe.gleam /unsubscribe/<token>: the old portal's email links, into email_suppressions
+server/src/vindor/monitor.gleam   the Monitor tab's numbers, from the event log
+server/src/vindor/health.gleam    the health checks, their loop, and the fake feature
+server/src/vindor/eval.gleam      make eval: rules and Jev against the golden set
 server/priv/eval/golden.jsonl  the hand-labelled pairs
 server/priv/eval/notices.jsonl the hand-labelled answers to the notice questions
-server/src/vgj/stats/          Stats: catalog (sources and facts), math, store (stats.db),
+server/src/vindor/stats/          Stats: catalog (sources and facts), math, store (stats.db),
                                txdot, items and federal (the pulls), screens, federal_pages,
                                supply and pages (the documents), api
 client/src/client.gleam        the Lustre app: Matches, Search and Monitor

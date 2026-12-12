@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 repo=minishlab/blink-8M
 rev=593ed556e9a417e80b3b251a28ba8f412bed026e
 dir=server/priv/model/blink-8M
-local_copy="${VINDOR_ATPROTO:-$HOME/github/vindor/atproto}/priv/model/blink-8M"
+local_copy="${VINDOR_LEGACY_REPO:-$HOME/github/vindor/atproto}/priv/model/blink-8M"
 
 files=(
   "model.safetensors e10d60e7e4b2cbaafaf3282f1eec108b597047f8013088f77178aa2ef0055866"
