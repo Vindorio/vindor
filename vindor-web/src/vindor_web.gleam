@@ -664,8 +664,6 @@ fn save_profile(p: Profile) -> Effect(Msg) {
 @external(javascript, "./client_ffi.mjs", "percent_encode")
 fn percent_encode(s: String) -> String
 
-// --- decoders ---------------------------------------------------------------
-
 // --- view -------------------------------------------------------------------
 
 fn view(model: Model) -> Element(Msg) {

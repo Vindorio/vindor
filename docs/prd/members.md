@@ -23,7 +23,7 @@ from Jetstream. But the app around it is still built for one person:
 - The `profile` table has one row. Every account that signs in sees and edits the same profile.
 - The public copy is read-only, and sign-in is off when read-only is on.
 - Records from the network are stored in `records`, and nothing reads them. The checks in
-  `vindor/atproto/teaming.gleam` are written but not called, and the client never asks for
+  `vindor_core/atproto/teaming.gleam` are written but not called, and the client never asks for
   `/api/records`.
 - Account and identity events (an account deactivated, a handle changed) are logged and then
   ignored.

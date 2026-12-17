@@ -33,7 +33,7 @@ pub type Event {
     collection: String,
     rkey: String,
     cid: Option(String),
-    /// Untrusted: validate on read with `vindor/atproto/teaming`.
+    /// Untrusted: validate on read with `vindor_core/atproto/teaming`.
     record: Option(Dynamic),
   )
   Account(did: String, time_us: Int, active: Bool, status: Option(String))

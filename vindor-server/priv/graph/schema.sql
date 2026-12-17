@@ -2,7 +2,7 @@
 --
 -- scripts/build-graph.py builds this file from USAspending's award and
 -- subaward files and SBA's mentor list. The server only reads it
--- (server/src/vindor/graph.gleam). No column holds a dollar amount.
+-- (vindor-server/src/vindor/graph.gleam). No column holds a dollar amount.
 --
 -- Each company's name is stored once (companies), each buying office once
 -- (offices), each distinct description once (texts). An empty string means

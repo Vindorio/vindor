@@ -4,8 +4,8 @@
 
 import gleam/dynamic/decode.{type Decoder}
 import gleam/float
-import gleam/int
 import gleam/option.{type Option}
+import vindor_core/api/wire.{number}
 
 pub type Value {
   Count(Int)
@@ -260,11 +260,6 @@ pub type Review {
 }
 
 // --- decoders ---------------------------------------------------------------
-
-/// JSON has one number type: 332.0 arrives as 332.
-fn number() -> Decoder(Float) {
-  decode.one_of(decode.float, [decode.int |> decode.map(int.to_float)])
-}
 
 fn whole() -> Decoder(Int) {
   decode.one_of(decode.int, [decode.float |> decode.map(float.round)])

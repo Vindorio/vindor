@@ -79,7 +79,7 @@ Later, a fourth: the event-log reader that hands new events to Jev.
   - `auth/identity.gleam` → `vindor/atproto/identity.gleam` (handle → DID → PDS)
   - `auth/oauth.gleam`, `dpop.gleam`, `vault.gleam`, `sessions.gleam` → `vindor/atproto/`
   - the `putRecord` / `createRecord` calls in `api/account.gleam` → `vindor/atproto/repo.gleam`
-  - `jetstream.gleam` + `ingest/jetstream_live.gleam` → `vindor/atproto/jetstream.gleam`
+  - `jetstream.gleam` + `ingest/jetstream_live.gleam` → `vindor_core/atproto/jetstream.gleam`
   - `worker.gleam` → `vindor/atproto/worker.gleam`
   - `vindor_auth_ffi.erl` → `vindor_atproto_ffi.erl`
   - the lexicon decoders in `teaming.gleam`, checked on read

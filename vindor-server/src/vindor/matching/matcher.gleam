@@ -97,7 +97,7 @@ const route_question = "What should the business do about this notice?"
 
 const partner_question = "Which listed partner best fills what the business is missing for this notice: work it doesn't do, a certification the set-aside needs, capacity, location or past performance?"
 
-// --- questions about the notice alone (`vindor/matching/leads`) ---------------------------
+// --- questions about the notice alone (`vindor/matching/leads`) ----------------
 //
 // These ask what the notice says, whoever reads it. The business is not in
 // their state, so one answer serves every profile and is cached once.

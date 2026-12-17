@@ -5,18 +5,18 @@ Licensed under the Apache License, Version 2.0 (see LICENSE).
 
 This repository includes, or its Docker image downloads, third-party material:
 
-- ui_system (client/vendor/ui_system): Apache-2.0, by the same author. Its own
+- ui_system (vindor-web/vendor/ui_system): Apache-2.0, by the same author. Its own
   NOTICE credits the Bluesky colour scales, Radix Icons, Radix Colors and
   lustre_ui, all MIT.
-- Inter (server/priv/assets/fonts/InterVariable.woff2): SIL Open Font License
-  1.1. See server/priv/assets/fonts/Inter-LICENSE.txt.
-- JetBrains Mono (server/priv/assets/fonts/JetBrainsMono-*.woff2): SIL Open
-  Font License 1.1. See server/priv/assets/fonts/JetBrainsMono-OFL.txt.
+- Inter (vindor-server/priv/assets/fonts/InterVariable.woff2): SIL Open Font License
+  1.1. See vindor-server/priv/assets/fonts/Inter-LICENSE.txt.
+- JetBrains Mono (vindor-server/priv/assets/fonts/JetBrainsMono-*.woff2): SIL Open
+  Font License 1.1. See vindor-server/priv/assets/fonts/JetBrainsMono-OFL.txt.
 - blink-8M, a Model2Vec embedding model by Minish Lab (minishlab/blink-8M):
   MIT. It is not in this repository. scripts/fetch-model.sh downloads it, and
   the Docker image contains it.
 
-- The NAICS 2022 index and titles (server/priv/reference/*.tsv): converted from
+- The NAICS 2022 index and titles (vindor-server/priv/reference/*.tsv): converted from
   the US Census Bureau's spreadsheets at https://www.census.gov/naics/, a work
   of the US government.
 
