@@ -47,7 +47,7 @@ import ui_system/stepper
 import ui_system/textarea
 import vindor_core/api/pursuit.{
   type Detail, type Event, type Move, type Pursuit, type Reading, Pursuit,
-  detail_decoder, pursuit_decoder,
+  detail_decoder, facts_body, move_body, pursuit_decoder,
 }
 
 // --- model ------------------------------------------------------------------
@@ -170,9 +170,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       effect.none(),
     )
     UserClickedMove(stage) ->
-      change(model, fn(p) {
-        put(p.id, json.object([#("stage", json.string(stage))]))
-      })
+      change(model, fn(p) { put(p.id, move_body(stage)) })
     UserPickedRole(role) ->
       change(model, fn(p) { put_facts(Pursuit(..p, role:)) })
     UserPickedHeld(held_before) ->
@@ -252,15 +250,7 @@ fn save_partner(model: Model) -> #(Model, Effect(Msg)) {
 }
 
 fn put_facts(p: Pursuit) -> Effect(Msg) {
-  put(
-    p.id,
-    json.object([
-      #("role", json.string(p.role)),
-      #("partner", json.string(p.partner)),
-      #("partner_secured", json.bool(p.partner_secured)),
-      #("held_before", json.string(p.held_before)),
-    ]),
-  )
+  put(p.id, facts_body(p))
 }
 
 fn put(id: String, body: json.Json) -> Effect(Msg) {

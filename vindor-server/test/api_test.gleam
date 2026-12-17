@@ -221,6 +221,44 @@ pub fn a_pursuit_reads_back_at_every_step_test() {
   assert list.any(noted.events, fn(e) { e.text == "Called the office." })
 }
 
+/// The two bodies the Pursuits page sends with PUT: a move to another
+/// stage, and the facts (role, partner, held before). The server reads
+/// both strictly, so a renamed key would be refused with a 400.
+pub fn a_pursuit_moves_and_keeps_its_facts_test() {
+  let ctx = context("pursuit-put")
+  let _ =
+    read(
+      ctx,
+      simulate.request(http.Post, "/api/pursuits/" <> notice)
+        |> simulate.json_body(json.object([])),
+      decode.at(["pursuit", "id"], decode.string),
+    )
+  let put = fn(body) {
+    read(
+      ctx,
+      simulate.request(http.Put, "/api/pursuits/" <> notice)
+        |> simulate.json_body(body),
+      pursuit.detail_decoder(),
+    )
+  }
+
+  let moved = put(pursuit.move_body("pursuing"))
+  assert moved.pursuit.stage == "pursuing"
+
+  let facts =
+    pursuit.Pursuit(
+      ..moved.pursuit,
+      role: "sub",
+      partner: "Acme Cabling",
+      partner_secured: True,
+      held_before: "no",
+    )
+  let saved = put(pursuit.facts_body(facts)).pursuit
+  assert #(saved.role, saved.partner, saved.partner_secured, saved.held_before)
+    == #("sub", "Acme Cabling", True, "no")
+  assert saved.stage == "pursuing"
+}
+
 pub fn going_posts_read_back_test() {
   let ctx = context("going")
   let assert Some(auth) = ctx.atproto

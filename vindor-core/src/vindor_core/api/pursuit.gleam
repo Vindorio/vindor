@@ -3,6 +3,7 @@
 //// vindor-server's api_test.
 
 import gleam/dynamic/decode
+import gleam/json.{type Json}
 import gleam/option.{type Option}
 import vindor_core/api/wire.{number}
 
@@ -197,4 +198,21 @@ pub fn detail_decoder() -> decode.Decoder(Detail) {
     }),
   )
   decode.success(Detail(pursuit:, events:, readings:))
+}
+
+// --- what the page sends -------------------------------------------------------
+
+/// The body of PUT /api/pursuits/:id that moves a pursuit to another stage.
+pub fn move_body(stage: String) -> Json {
+  json.object([#("stage", json.string(stage))])
+}
+
+/// The body of PUT /api/pursuits/:id that saves what you know about it.
+pub fn facts_body(p: Pursuit) -> Json {
+  json.object([
+    #("role", json.string(p.role)),
+    #("partner", json.string(p.partner)),
+    #("partner_secured", json.bool(p.partner_secured)),
+    #("held_before", json.string(p.held_before)),
+  ])
 }
