@@ -63,8 +63,8 @@ import ui_system/theme
 import ui_system/toggle_group
 import vindor_core/api/matches.{
   type Hit, type Match, type Matches, type Profile, type Question, type Results,
-  type Status, Matches, Profile, Status, matches_decoder, profile_decoder,
-  results_decoder, status_decoder,
+  type Status, Matches, Profile, Status, matches_decoder, profile_body,
+  profile_decoder, results_decoder, status_decoder,
 }
 import vindor_core/api/monitor.{
   type Alerts, type Check, type Event, type Health, type JevStats, type Monitor,
@@ -639,16 +639,7 @@ fn get_matches() -> Effect(Msg) {
 }
 
 fn save_profile(p: Profile) -> Effect(Msg) {
-  let body =
-    json.object([
-      #("name", json.string(p.name)),
-      #("capabilities", json.string(p.capabilities)),
-      #("naics", json.array(p.naics, json.string)),
-      #("certifications", json.array(p.certifications, json.string)),
-      #("states", json.array(p.states, json.string)),
-      #("first_contract", json.bool(p.first_contract)),
-    ])
-    |> json.to_string
+  let body = profile_body(p) |> json.to_string
   let handler = rsvp.expect_json(profile_decoder(), ApiSavedProfile)
   case rsvp.parse_relative_uri("/api/profile") |> result.try(request.from_uri) {
     Ok(req) ->

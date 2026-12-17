@@ -3,6 +3,7 @@
 //// in vindor-server's api_test.
 
 import gleam/dynamic/decode
+import gleam/json.{type Json}
 import gleam/option.{type Option}
 import vindor_core/api/wire.{number}
 
@@ -135,6 +136,19 @@ pub type Results {
     hits: List(Hit),
     tracked: List(String),
   )
+}
+
+/// The body the page sends with PUT /api/profile. `own` is the server's to
+/// say, so it is not sent.
+pub fn profile_body(p: Profile) -> Json {
+  json.object([
+    #("name", json.string(p.name)),
+    #("capabilities", json.string(p.capabilities)),
+    #("naics", json.array(p.naics, json.string)),
+    #("certifications", json.array(p.certifications, json.string)),
+    #("states", json.array(p.states, json.string)),
+    #("first_contract", json.bool(p.first_contract)),
+  ])
 }
 
 pub fn status_decoder() -> decode.Decoder(Status) {

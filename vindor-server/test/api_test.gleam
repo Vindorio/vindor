@@ -116,6 +116,40 @@ pub fn profile_reads_back_test() {
   assert saved.name == "Cabling Co"
 }
 
+/// The body the page sends is the one the server reads: every field of a
+/// saved profile comes back, after the server's tidying (certifications in
+/// lower case, states in upper case). A key renamed on either side would
+/// otherwise save an empty list, and certifications decide who may bid.
+pub fn a_saved_profile_keeps_every_field_test() {
+  let ctx = context("profile-fields")
+  let sent =
+    matches.Profile(
+      name: "Cabling Co",
+      capabilities: "Network cabling and wireless surveys",
+      naics: ["238210", "541512"],
+      certifications: ["WOSB", "8a"],
+      states: ["va", "md"],
+      first_contract: True,
+      own: False,
+    )
+  let expected =
+    matches.Profile(
+      ..sent,
+      certifications: ["wosb", "8a"],
+      states: ["VA", "MD"],
+      own: True,
+    )
+  let saved =
+    read(
+      ctx,
+      simulate.request(http.Put, "/api/profile")
+        |> simulate.json_body(matches.profile_body(sent)),
+      matches.profile_decoder(),
+    )
+  assert saved == expected
+  assert read(ctx, get("/api/profile"), matches.profile_decoder()) == expected
+}
+
 pub fn matches_read_back_test() {
   let ctx = context("matches")
   let found = read(ctx, get("/api/matches?limit=12"), matches.matches_decoder())
