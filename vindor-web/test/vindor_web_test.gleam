@@ -4,6 +4,7 @@ import gleam/uri
 import gleeunit
 import pursuit/page
 import route
+import vindor_core/api/pursuit as pursuit_api
 
 pub fn main() -> Nil {
   gleeunit.main()
@@ -48,7 +49,7 @@ pub fn a_pursuit_reads_in_words_test() {
   assert page.days_text(Some(0)) == "Closes today"
   assert page.days_text(Some(-3)) == "Closed 3 days ago"
   assert page.days_text(None) == "No deadline on record"
-  let to = fn(stage, label) { page.Move(stage:, label:) }
+  let to = fn(stage, label) { pursuit_api.Move(stage:, label:) }
   assert page.move_label("tracking", to("pursuing", "Pursuing"))
     == #("Move to Pursuing", True)
   assert page.move_label("pursuing", to("tracking", "Tracking"))

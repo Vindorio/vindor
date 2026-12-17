@@ -5,7 +5,6 @@
 //// (`io.vindor.teaming.lookingFor`). The server writes it there; this only
 //// asks.
 
-import gleam/dynamic/decode
 import gleam/int
 import gleam/json
 import gleam/list
@@ -26,18 +25,7 @@ import ui_system/layout/stack
 import ui_system/role
 import ui_system/textarea
 import ui_system/toggle_group
-
-pub type Post {
-  Post(
-    notice: String,
-    handle: Option(String),
-    /// The poster's business name, when they have published a profile.
-    name: Option(String),
-    offering: String,
-    summary: String,
-    mine: Bool,
-  )
-}
+import vindor_core/api/going.{type Post} as going_api
 
 /// The open form: one at a time, on one notice.
 pub type Form {
@@ -72,18 +60,9 @@ pub type Msg {
 
 /// Ask for every post. Cheap: one request, whatever the number of cards.
 pub fn load() -> Effect(Msg) {
-  let post = {
-    use notice <- decode.field("notice_id", decode.string)
-    use handle <- decode.field("handle", decode.optional(decode.string))
-    use name <- decode.field("name", decode.optional(decode.string))
-    use offering <- decode.field("offering", decode.string)
-    use summary <- decode.field("summary", decode.string)
-    use mine <- decode.field("mine", decode.bool)
-    decode.success(Post(notice:, handle:, name:, offering:, summary:, mine:))
-  }
   rsvp.get(
     "/api/going",
-    rsvp.expect_json(decode.at(["posts"], decode.list(post)), ApiReturnedPosts),
+    rsvp.expect_json(going_api.posts_decoder(), ApiReturnedPosts),
   )
 }
 

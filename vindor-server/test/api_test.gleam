@@ -1,0 +1,214 @@
+//// The page and the server agree on every JSON shape: each endpoint the page
+//// reads is called here through the router, and its body is read with the
+//// decoder the page uses, from vindor_core/api. A field renamed on either
+//// side fails here instead of in the browser.
+
+import gleam/dynamic/decode
+import gleam/http
+import gleam/json
+import gleam/list
+import gleam/option.{None, Some}
+import simplifile
+import sqlight
+import stand_in
+import vindor/atproto/account
+import vindor/db
+import vindor/ingest
+import vindor/router
+import vindor/vectors
+import vindor_core/api/going as going_api
+import vindor_core/api/matches
+import vindor_core/api/monitor
+import vindor_core/api/pursuit
+import vindor_core/contract.{Contract}
+import wisp
+import wisp/simulate
+
+const notice = "api-open-notice"
+
+/// A fresh, seeded database with sign-in on and one notice open until 2099.
+fn context(name: String) -> router.Context {
+  let path = "build/api-" <> name <> ".db"
+  list.each(["", "-wal", "-shm"], fn(suffix) {
+    simplifile.delete(path <> suffix)
+  })
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
+  let assert Ok(model) = vectors.load(priv)
+  let assert Ok(conn) = db.open(path)
+  let assert Ok(Nil) = db.migrate(conn)
+  let assert Ok(_) = db.seed(conn, priv)
+  ingest.apply(
+    conn,
+    [
+      Contract(
+        id: notice,
+        title: "Structured cabling and fiber for a federal building",
+        agency: "GENERAL SERVICES ADMINISTRATION",
+        office: "PBS",
+        kind: "Solicitation",
+        naics: "238210",
+        set_aside: "SBA",
+        set_aside_label: "Total Small Business Set-Aside",
+        state: "VA",
+        deadline: "2099-01-01",
+        link: "https://sam.gov/" <> notice,
+        description: "Install structured cabling and fiber optic lines.",
+      ),
+    ],
+    "2026-12-01T06:00:00Z",
+  )
+  let _ = db.embed_missing(conn, model)
+  let _ = sqlight.close(conn)
+  router.Context(
+    db_path: path,
+    static: priv <> "/static",
+    assets: priv <> "/assets",
+    model:,
+    jev_key: fn() { None },
+    readonly: False,
+    outreach: None,
+    atproto: Some(account.auth(None, 3000, "a secret only the tests know")),
+    pds: fn(_) { stand_in.pds() },
+    graph: "build/no-graph.db",
+  )
+}
+
+/// Call the router and read the body with the page's decoder.
+fn read(
+  ctx: router.Context,
+  req: wisp.Request,
+  decoder: decode.Decoder(a),
+) -> a {
+  let res = router.handle(req, ctx)
+  assert res.status == 200
+  let assert Ok(value) = json.parse(simulate.read_body(res), decoder)
+  value
+}
+
+fn get(path: String) -> wisp.Request {
+  simulate.request(http.Get, path)
+}
+
+pub fn status_reads_back_test() {
+  let ctx = context("status")
+  let status = read(ctx, get("/api/status"), matches.status_decoder())
+  assert status.contracts > 0
+}
+
+pub fn profile_reads_back_test() {
+  let ctx = context("profile")
+  let _ = read(ctx, get("/api/profile"), matches.profile_decoder())
+  let body =
+    json.object([
+      #("name", json.string("Cabling Co")),
+      #("capabilities", json.string("Network cabling and wireless surveys")),
+      #("naics", json.array(["238210"], json.string)),
+      #("certifications", json.array(["WOSB"], json.string)),
+      #("states", json.array(["va"], json.string)),
+      #("first_contract", json.bool(True)),
+    ])
+  let saved =
+    read(
+      ctx,
+      simulate.request(http.Put, "/api/profile") |> simulate.json_body(body),
+      matches.profile_decoder(),
+    )
+  assert saved.name == "Cabling Co"
+}
+
+pub fn matches_read_back_test() {
+  let ctx = context("matches")
+  let found = read(ctx, get("/api/matches?limit=12"), matches.matches_decoder())
+  assert found.matches != []
+}
+
+pub fn search_reads_back_for_both_kinds_test() {
+  let ctx = context("search")
+  let contracts =
+    read(
+      ctx,
+      get("/api/search?kind=contract&q=fiber%20cabling"),
+      matches.results_decoder(),
+    )
+  assert list.any(contracts.hits, fn(hit) { hit.id == notice })
+  let _ =
+    read(
+      ctx,
+      get("/api/search?kind=partner&q=fiber%20cabling"),
+      matches.results_decoder(),
+    )
+  Nil
+}
+
+pub fn monitor_reads_back_test() {
+  let ctx = context("monitor")
+  let _ = read(ctx, get("/api/matches?limit=3"), matches.matches_decoder())
+  let seen = read(ctx, get("/api/monitor?after=0"), monitor.monitor_decoder())
+  assert seen.events != []
+}
+
+pub fn a_pursuit_reads_back_at_every_step_test() {
+  let ctx = context("pursuit")
+  let tracked =
+    read(
+      ctx,
+      simulate.request(http.Post, "/api/pursuits/" <> notice)
+        |> simulate.json_body(json.object([])),
+      decode.at(["pursuit", "id"], decode.string),
+    )
+  assert tracked == notice
+
+  let all =
+    read(
+      ctx,
+      get("/api/pursuits"),
+      decode.at(["pursuits"], decode.list(pursuit.pursuit_decoder())),
+    )
+  assert list.map(all, fn(p) { p.id }) == [notice]
+
+  let detail =
+    read(ctx, get("/api/pursuits/" <> notice), pursuit.detail_decoder())
+  assert detail.pursuit.contract.id == notice
+
+  let noted =
+    read(
+      ctx,
+      simulate.request(http.Post, "/api/pursuits/" <> notice <> "/notes")
+        |> simulate.json_body(
+          json.object([#("text", json.string("Called the office."))]),
+        ),
+      pursuit.detail_decoder(),
+    )
+  assert list.any(noted.events, fn(e) { e.text == "Called the office." })
+}
+
+pub fn going_posts_read_back_test() {
+  let ctx = context("going")
+  let assert Some(auth) = ctx.atproto
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(Nil) =
+    stand_in.sign_in(conn, auth, "session-api", "did:plc:api", "api.example")
+  let _ = sqlight.close(conn)
+  let res =
+    router.handle(
+      simulate.request(http.Post, "/api/notices/" <> notice <> "/going")
+        |> simulate.json_body(
+          json.object([
+            #("offering", json.string("prime")),
+            #("summary", json.string("We do this work.")),
+          ]),
+        )
+        |> simulate.cookie("vindor_session", "session-api", wisp.Signed),
+      ctx,
+    )
+  assert res.status == 200
+
+  let posts =
+    read(
+      ctx,
+      get("/api/going")
+        |> simulate.cookie("vindor_session", "session-api", wisp.Signed),
+      going_api.posts_decoder(),
+    )
+  assert list.map(posts, fn(p) { #(p.notice, p.mine) }) == [#(notice, True)]
+}
