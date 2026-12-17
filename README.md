@@ -100,7 +100,7 @@ questions to another server that speaks the same API, such as a local
 2. **Vector search picks partners.** For each of those contracts, the 4 partners closest to
    the notice are candidates.
 3. **Jev answers five questions** about your profile, the notice and those partners, in one
-   request per contract (`vindor-server/src/vindor/matcher.gleam`):
+   request per contract (`vindor-server/src/vindor/matching/matcher.gleam`):
 
    | Question | Type | Answer |
    |---|---|---|
@@ -267,7 +267,7 @@ firm reach, and who should it contact about each one. It is a command, not a pag
    labour the work needs, and whether it is software work, asks for past performance, needs a
    clearance, is tied to a site, invites a capability statement, or is going to one named firm.
    The business is not in that second request, so its answers are cached once for every profile.
-3. Code does the rest (`vindor-server/src/vindor/leads.gleam`):
+3. Code does the rest (`vindor-server/src/vindor/matching/leads.gleam`):
    - **Reach** adds the answers up with weights written there. A notice going to one named firm
      is multiplied by 0.4.
    - **Score** is half the match rank and half the reach.
@@ -480,23 +480,23 @@ only, unless the host sets `PORT` (see [The public site](#the-public-site)).
 
 ```
 vindor-server/src/vindor_server.gleam        start: load model, open db, seed, embed, serve
-vindor-server/src/vindor/jev.gleam       Jev client: questions, answers, retries, cache
-vindor-server/src/vindor/matcher.gleam   the five questions, the seven notice questions, the rules stand-in, the ranking
-vindor-server/src/vindor/vectors.gleam   encode, blobs, cosine, nearest
-vindor-server/src/vindor/ingest.gleam    make ingest: new, changed and closed notices
-vindor-server/src/vindor/alert.gleam     make alert: choose, render, record; reminders for tracked notices
-vindor-server/src/vindor/leads.gleam     make leads: the lead board; reach, stage and who to contact
+vindor-server/src/vindor/matching/jev.gleam       Jev client: questions, answers, retries, cache
+vindor-server/src/vindor/matching/matcher.gleam   the five questions, the seven notice questions, the rules stand-in, the ranking
+vindor-server/src/vindor/embed/vectors.gleam   encode, blobs, cosine, nearest
+vindor-server/src/vindor/ops/ingest.gleam    make ingest: new, changed and closed notices
+vindor-server/src/vindor/alerts/alert.gleam     make alert: choose, render, record; reminders for tracked notices
+vindor-server/src/vindor/matching/leads.gleam     make leads: the lead board; reach, stage and who to contact
 vindor-server/src/vindor/pursuit.gleam   pursuits: the stage table, facts, history, the saved reading
-vindor-server/src/vindor/mailer.gleam    one email through Resend, or a file on a dry run
+vindor-server/src/vindor/alerts/mailer.gleam    one email through Resend, or a file on a dry run
 vindor-core/src/vindor_core/clock.gleam  now in UTC, today's date here, days to a deadline
 vindor-server/src/vindor/db.gleam        SQLite: schema, seed, reads, Jev cache, events, health results
-vindor-server/src/vindor/router.gleam    /api/status, /api/profile, /api/matches, /api/search, /api/monitor, /health
+vindor-server/src/vindor/web/router.gleam    /api/status, /api/profile, /api/matches, /api/search, /api/monitor, /health
 vindor-server/src/vindor/config.gleam    port, interface, read-only and refresh settings from the environment
-vindor-server/src/vindor/refresh.gleam   the daily refresh inside the server, and its 06:15 New York schedule
-vindor-server/src/vindor/unsubscribe.gleam /unsubscribe/<token>: the old portal's email links, into email_suppressions
-vindor-server/src/vindor/monitor.gleam   the Monitor tab's numbers, from the event log
-vindor-server/src/vindor/health.gleam    the health checks, their loop, and the fake feature
-vindor-server/src/vindor/eval.gleam      make eval: rules and Jev against the golden set
+vindor-server/src/vindor/ops/refresh.gleam   the daily refresh inside the server, and its 06:15 New York schedule
+vindor-server/src/vindor/web/unsubscribe.gleam /unsubscribe/<token>: the old portal's email links, into email_suppressions
+vindor-server/src/vindor/ops/monitor.gleam   the Monitor tab's numbers, from the event log
+vindor-server/src/vindor/ops/health.gleam    the health checks, their loop, and the fake feature
+vindor-server/src/vindor/matching/eval.gleam      make eval: rules and Jev against the golden set
 vindor-server/priv/eval/golden.jsonl  the hand-labelled pairs
 vindor-server/priv/eval/notices.jsonl the hand-labelled answers to the notice questions
 vindor-server/src/vindor/stats/          Stats: catalog (sources and facts), math, store (stats.db),

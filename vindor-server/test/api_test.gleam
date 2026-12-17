@@ -13,9 +13,9 @@ import sqlight
 import stand_in
 import vindor/atproto/account
 import vindor/db
-import vindor/ingest
-import vindor/router
-import vindor/vectors
+import vindor/embed/vectors
+import vindor/ops/ingest
+import vindor/web/router
 import vindor_core/api/going as going_api
 import vindor_core/api/matches
 import vindor_core/api/monitor

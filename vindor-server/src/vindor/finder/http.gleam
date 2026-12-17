@@ -14,13 +14,13 @@ import gleam/uri
 import sqlight.{type Connection}
 import vindor/atproto/board
 import vindor/config
+import vindor/embed/model2vec.{type Model}
 import vindor/finder
 import vindor/finder/awards
 import vindor/finder/pages
 import vindor/finder/partners
 import vindor/finder/seo
 import vindor/graph/http as graph_http
-import vindor/model2vec.{type Model}
 import vindor_core/clock
 import wisp.{type Request, type Response}
 

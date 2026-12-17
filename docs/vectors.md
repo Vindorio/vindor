@@ -73,12 +73,12 @@ A recipe is three or four parts: `blink-8M/256/1` or `blink-8M/256/1/i8`.
 ### From text to vector
 
 1. Split the text into WordPiece tokens with the model's `tokenizer.json`: lowercased,
-   accents stripped, unknown pieces dropped (`vindor-server/src/vindor/wordpiece.gleam`).
+   accents stripped, unknown pieces dropped (`vindor-server/src/vindor/embed/wordpiece.gleam`).
 2. Take the model's row for each token, and its first 256 numbers.
 3. Take the mean of those rows, dimension by dimension.
 4. Scale the result to length 1.
 
-That is `vindor-server/src/vindor/model2vec.gleam`. A text with no known word piece has no vector.
+That is `vindor-server/src/vindor/embed/model2vec.gleam`. A text with no known word piece has no vector.
 
 - A notice's vector is stored as it is: 256 four-byte floats. The published file prints six
   decimal places.

@@ -29,10 +29,10 @@ import gleam/time/timestamp
 import sqlight.{type Connection}
 import vindor/config
 import vindor/db
+import vindor/embed/model2vec
+import vindor/embed/vectors
 import vindor/finder/awards
 import vindor/finder/store as finder_store
-import vindor/model2vec
-import vindor/vectors
 import vindor_core/clock
 import vindor_core/contract.{type Contract}
 import wisp

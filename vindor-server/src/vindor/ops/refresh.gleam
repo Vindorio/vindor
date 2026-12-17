@@ -27,8 +27,8 @@ import gleam/time/duration.{type Duration}
 import gleam/time/timestamp.{type Timestamp}
 import sqlight
 import vindor/db
-import vindor/ingest
-import vindor/model2vec.{type Model}
+import vindor/embed/model2vec.{type Model}
+import vindor/ops/ingest
 import vindor/stats/ingest as stats_ingest
 import vindor/stats/store
 import vindor_core/clock

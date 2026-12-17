@@ -43,11 +43,11 @@ import simplifile
 import sqlight.{type Connection}
 import vindor/config
 import vindor/db.{type Profile}
-import vindor/jev.{type Answer, NoulAnswer}
-import vindor/matcher.{type Match}
-import vindor/model2vec.{type Model}
-import vindor/monitor
-import vindor/vectors
+import vindor/embed/model2vec.{type Model}
+import vindor/embed/vectors
+import vindor/matching/jev.{type Answer, NoulAnswer}
+import vindor/matching/matcher.{type Match}
+import vindor/ops/monitor
 import vindor_core/clock
 import vindor_core/contract.{type Contract}
 import wisp

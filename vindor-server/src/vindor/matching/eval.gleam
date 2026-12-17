@@ -28,10 +28,10 @@ import gleam/string
 import simplifile
 import vindor/config
 import vindor/db
-import vindor/jev
-import vindor/leads
-import vindor/matcher.{type Match}
-import vindor/vectors
+import vindor/embed/vectors
+import vindor/matching/jev
+import vindor/matching/leads
+import vindor/matching/matcher.{type Match}
 import vindor_core/clock
 import wisp
 

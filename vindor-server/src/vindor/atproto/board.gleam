@@ -106,7 +106,7 @@ pub fn project(
   }
 }
 
-/// Count a change to who the members are. `vindor/members` compares this
+/// Count a change to who the members are. `vindor/matching/members` compares this
 /// number with the one it last synced at, so it does no work in between.
 fn touch(conn: Connection) -> Result(Nil, sqlight.Error) {
   exec(

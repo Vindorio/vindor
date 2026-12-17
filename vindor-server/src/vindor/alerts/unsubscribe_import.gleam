@@ -1,6 +1,6 @@
 //// `make import-unsubscribes`: copies every unsubscribe token, and the
 //// do-not-email list, from the portal's Postgres into Vindor's own tables
-//// (`vindor/unsubscribe`), so the links in emails already sent keep working
+//// (`vindor/web/unsubscribe`), so the links in emails already sent keep working
 //// after that database is deleted. Only SHA-256 hashes of addresses are
 //// kept. It only reads the portal's database, and running it again adds
 //// nothing twice.
@@ -17,7 +17,7 @@ import gleam/string
 import pog
 import vindor/config
 import vindor/db
-import vindor/unsubscribe
+import vindor/web/unsubscribe
 
 const tokens_sql = "
 select unsubscribe_token, coalesce(email, ''), 'warm'

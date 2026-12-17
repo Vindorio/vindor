@@ -16,13 +16,13 @@ import gleam/order
 import gleam/result
 import gleam/string
 import sqlight
+import vindor/embed/vectors
 import vindor/finder/naics
 import vindor/finder/store
 import vindor/graph/search.{
   type Company, type Ctx, type Evidence, type Meaning, Award, Company, Evidence,
   Sub, Subbed, count, filled, json_strings, near_cte, near_json,
 }
-import vindor/vectors
 import vindor_core/finder/breakin
 import vindor_core/finder/text
 

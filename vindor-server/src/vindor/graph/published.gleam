@@ -18,10 +18,10 @@ import gleam/result
 import gleam/string
 import gleam/uri
 import sqlight.{type Connection}
+import vindor/embed/vectors
 import vindor/finder/store
 import vindor/graph
 import vindor/graph/embed
-import vindor/vectors
 import vindor_core/clock
 import wisp.{type Request, type Response}
 

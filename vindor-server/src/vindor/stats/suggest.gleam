@@ -25,7 +25,7 @@ import gleam/uri
 import sqlight.{type Connection}
 import vindor/config
 import vindor/db
-import vindor/jev
+import vindor/matching/jev
 import vindor/stats/federal
 import vindor/stats/names
 import vindor/stats/store

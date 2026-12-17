@@ -1,4 +1,4 @@
-%% Helpers for `vindor/refresh`: run one of the repo's shell scripts and say how
+%% Helpers for `vindor/ops/refresh`: run one of the repo's shell scripts and say how
 %% it ended, and run a function where any crash comes back as a value.
 -module(vindor_refresh_ffi).
 -export([run_script/1]).

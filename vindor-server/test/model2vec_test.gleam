@@ -13,8 +13,8 @@ import gleam/io
 import gleam/json
 import gleam/list
 import simplifile
-import vindor/model2vec
-import vindor/wordpiece.{Vocab}
+import vindor/embed/model2vec
+import vindor/embed/wordpiece.{Vocab}
 
 // --- without the model ----------------------------------------------------------
 

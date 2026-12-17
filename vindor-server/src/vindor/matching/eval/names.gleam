@@ -41,8 +41,8 @@ import simplifile
 import sqlight.{type Connection}
 import vindor/config
 import vindor/db
-import vindor/jev
-import vindor/vectors
+import vindor/embed/vectors
+import vindor/matching/jev
 import wisp
 
 // --- the data -----------------------------------------------------------------

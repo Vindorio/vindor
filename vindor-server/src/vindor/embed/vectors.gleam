@@ -9,7 +9,7 @@ import gleam/float
 import gleam/list
 import gleam/order
 import gleam/result
-import vindor/model2vec.{type Model}
+import vindor/embed/model2vec.{type Model}
 
 pub const model_name = "blink-8M"
 

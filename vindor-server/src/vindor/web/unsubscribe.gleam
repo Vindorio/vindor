@@ -20,7 +20,7 @@
 //// Two places hold tokens, asked in this order:
 ////
 //// 1. Vindor's own SQLite tables (`schema` below), filled once from the
-////    portal by `make import-unsubscribes` (`vindor/unsubscribe_import`).
+////    portal by `make import-unsubscribes` (`vindor/alerts/unsubscribe_import`).
 ////    They keep no address: each token maps to the SHA-256 of its lower-cased
 ////    address, and the do-not-email list is a list of those hashes. A future
 ////    sender checks an address by hashing it. This is what keeps the links

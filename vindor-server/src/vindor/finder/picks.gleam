@@ -14,10 +14,10 @@ import gleam/string
 import gleam/uri
 import vindor/config
 import vindor/db
+import vindor/embed/vectors
 import vindor/finder
 import vindor/finder/naics
 import vindor/finder/store
-import vindor/vectors
 import vindor_core/clock
 import vindor_core/finder/breakin.{type Found, BidNow, Upcoming}
 import vindor_core/finder/notice.{type Notice}

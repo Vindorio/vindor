@@ -85,13 +85,13 @@ dev: $(MODEL) $(BUNDLE)
 
 # Score the rules, and Jev when there is a key, against priv/eval/golden.jsonl.
 eval: $(MODEL)
-	cd vindor-server && $(GLEAM) run -m vindor/eval
+	cd vindor-server && $(GLEAM) run -m vindor/matching/eval
 
 # The name-match eval: every contender it can reach reads priv/eval/names.jsonl,
 # and the scores go to docs/eval-report.md. Jev is asked when there is a key; a
 # model on this computer when VINDOR_LOCAL_ENDPOINT and VINDOR_LOCAL_MODELS are set.
 eval-names: $(MODEL)
-	cd vindor-server && $(GLEAM) run -m vindor/eval/names
+	cd vindor-server && $(GLEAM) run -m vindor/matching/eval/names
 
 # Save the Jev key that is on the clipboard to .env, then check it works.
 key:
@@ -124,7 +124,7 @@ backfill:
 # Copy the old portal's unsubscribe tokens and do-not-email list into
 # vindor.db (hashes of addresses only). Reads VINDOR_OUTREACH_DATABASE_URL.
 import-unsubscribes:
-	cd vindor-server && $(GLEAM) run -m vindor/unsubscribe_import
+	cd vindor-server && $(GLEAM) run -m vindor/alerts/unsubscribe_import
 
 # Append a file of older events (one JSON object a line) to the event log.
 import-log:
@@ -176,11 +176,11 @@ graph-pack:
 # Load data/notices.jsonl into the database: new, changed and closed notices,
 # and the award notices in data/awards.jsonl.
 ingest: $(MODEL)
-	cd vindor-server && $(GLEAM) run -m vindor/ingest
+	cd vindor-server && $(GLEAM) run -m vindor/ops/ingest
 
 # Email the new notices worth a look (a dry run without a Resend key).
 alert: $(MODEL)
-	cd vindor-server && $(GLEAM) run -m vindor/alert
+	cd vindor-server && $(GLEAM) run -m vindor/alerts/alert
 
 # What a daily timer runs.
 daily: pull ingest alert
@@ -188,11 +188,11 @@ daily: pull ingest alert
 # The lead board: which open notices you could reach and who to contact. This
 # is a dry run: it says what asking Jev would cost and sends nothing.
 leads: $(MODEL)
-	cd vindor-server && $(GLEAM) run -m vindor/leads
+	cd vindor-server && $(GLEAM) run -m vindor/matching/leads
 
 # Ask Jev and print the board. Refused above VINDOR_LEADS_MAX_USD (0.25).
 leads-go: $(MODEL)
-	cd vindor-server && VINDOR_LEADS_GO=1 $(GLEAM) run -m vindor/leads
+	cd vindor-server && VINDOR_LEADS_GO=1 $(GLEAM) run -m vindor/matching/leads
 
 # Fetch the open data behind the Stats pages into vindor-server/stats.db. `make reset`
 # does not touch that file.

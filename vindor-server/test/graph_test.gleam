@@ -11,9 +11,9 @@ import simplifile
 import sqlight
 import vindor/atproto/going
 import vindor/db
+import vindor/embed/vectors
 import vindor/graph
-import vindor/router
-import vindor/vectors
+import vindor/web/router
 import wisp
 import wisp/simulate
 

@@ -27,7 +27,7 @@
 ////                                       the old site's addresses: 301 to where they live now
 //// GET  /api/stats/…                     the Stats screens: see `vindor/stats/api`
 //// POST /api/stats/verdict/<id>/<answer> an answer about names that match
-//// GET or POST /unsubscribe/<token>      an email's unsubscribe link: see `vindor/unsubscribe`
+//// GET or POST /unsubscribe/<token>      an email's unsubscribe link: see `vindor/web/unsubscribe`
 //// /oauth/…, GET /api/me, POST /api/me/profile, GET /api/records, GET /api/members
 ////                                       atproto sign-in and records: see `vindor/atproto/account`
 ////
@@ -53,27 +53,27 @@ import gleam/time/timestamp
 import pog
 import simplifile
 import sqlight
-import vindor/alert
+import vindor/alerts/alert
+import vindor/alerts/mailer
 import vindor/atproto/account as atproto
 import vindor/atproto/going
 import vindor/db
+import vindor/embed/model2vec.{type Model}
+import vindor/embed/vectors
 import vindor/finder/http as finder_http
 import vindor/finder/sources
 import vindor/graph
 import vindor/graph/http as graph_http
 import vindor/graph/published
-import vindor/health
-import vindor/jev
-import vindor/mailer
-import vindor/matcher
-import vindor/members
-import vindor/model2vec.{type Model}
-import vindor/monitor
-import vindor/portal_moved
+import vindor/matching/jev
+import vindor/matching/matcher
+import vindor/matching/members
+import vindor/ops/health
+import vindor/ops/monitor
 import vindor/pursuit
 import vindor/stats/api as stats_api
-import vindor/unsubscribe
-import vindor/vectors
+import vindor/web/portal_moved
+import vindor/web/unsubscribe
 import vindor_core/clock
 import wisp.{type Request, type Response}
 
@@ -215,7 +215,7 @@ pub fn handle(req: Request, ctx: Context) -> Response {
 /// An address of the old site (find.vindor.io) answers with where the same
 /// thing lives now, so links people saved and search engines hold still work.
 ///
-/// The same for addresses of the old Rails portal (`vindor/portal_moved`).
+/// The same for addresses of the old Rails portal (`vindor/web/portal_moved`).
 fn moved(req: Request, next: fn() -> Response) -> Response {
   case req.method, finder_http.moved(req) {
     http.Get, option.Some(to) -> redirect(to)

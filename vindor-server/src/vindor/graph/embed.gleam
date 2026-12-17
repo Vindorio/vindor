@@ -1,7 +1,7 @@
 //// Give every description in the contract graph its vector: `make
 //// graph-vectors`, after `make graph`.
 ////
-//// The same model and recipe as the notices' vectors (`vindor/vectors`),
+//// The same model and recipe as the notices' vectors (`vindor/embed/vectors`),
 //// stored as one signed byte a dimension. Only descriptions used as
 //// evidence get one (an award's, or a subaward's). A run picks up where
 //// the last one stopped.
@@ -13,9 +13,9 @@ import gleam/list
 import gleam/result
 import simplifile
 import sqlight.{type Connection}
+import vindor/embed/model2vec.{type Model}
+import vindor/embed/vectors
 import vindor/graph
-import vindor/model2vec.{type Model}
-import vindor/vectors
 import wisp
 
 /// What went into a stored vector: the notices' recipe, then how it is kept.

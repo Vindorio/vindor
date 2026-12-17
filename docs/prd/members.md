@@ -69,7 +69,7 @@ The old repo had all of this working on Postgres. This stage brings it over on S
    member's repository from a notice. Partner matching and the partner search read the members
    table; the 12 made-up partners stay only as the sample for a fresh local copy. From the old
    repo: `match.gleam`, `api/search.gleam`, and the `lookingFor` writes in `api/account.gleam`.
-   *Built 2026-12-11:* `vindor/members.gleam` keeps the `partners` table in line with the
+   *Built 2026-12-11:* `vindor/matching/members.gleam` keeps the `partners` table in line with the
    board (each active member with a valid profile, with a vector); the made-up 12 are used
    only while there is no member, never beside real ones. `vindor/atproto/going.gleam`:
    `POST` and `DELETE /api/notices/:id/going` write and delete the member's `lookingFor`

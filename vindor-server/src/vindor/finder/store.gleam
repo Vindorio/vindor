@@ -15,7 +15,7 @@ import gleam/string
 import simplifile
 import sqlight.{type Connection}
 import vindor/db
-import vindor/vectors
+import vindor/embed/vectors
 import vindor_core/contract.{Contract}
 import vindor_core/finder/notice.{type Notice, Notice}
 import vindor_core/finder/signals.{type Signals, Signals}

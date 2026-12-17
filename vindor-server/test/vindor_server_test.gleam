@@ -9,16 +9,17 @@ import gleam/string
 import gleam/time/timestamp
 import gleeunit
 import sqlight
-import vindor/alert
+import vindor/alerts/alert
+import vindor/alerts/mailer
 import vindor/db
-import vindor/eval
-import vindor/health
-import vindor/ingest
-import vindor/jev
-import vindor/leads
-import vindor/mailer
-import vindor/matcher
-import vindor/monitor
+import vindor/embed/vectors
+import vindor/matching/eval
+import vindor/matching/jev
+import vindor/matching/leads
+import vindor/matching/matcher
+import vindor/ops/health
+import vindor/ops/ingest
+import vindor/ops/monitor
 import vindor/pursuit
 import vindor/stats/federal
 import vindor/stats/federal_pages
@@ -31,7 +32,6 @@ import vindor/stats/store
 import vindor/stats/suggest
 import vindor/stats/supply
 import vindor/stats/txdot
-import vindor/vectors
 import vindor_core/contract.{type Contract, Contract}
 import vindor_core/stats/catalog
 import vindor_core/stats/doc

@@ -12,7 +12,7 @@ import gleam/option
 import sqlight.{type Connection}
 import vindor/atproto/board
 import vindor/db
-import vindor/model2vec.{type Model}
+import vindor/embed/model2vec.{type Model}
 
 /// Bring the partner pool in line with the board. Cheap to call on every
 /// request: it does nothing unless the members have changed since last time.

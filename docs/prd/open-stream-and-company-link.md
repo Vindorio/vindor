@@ -79,7 +79,7 @@ replay recent ones from a cursor.
   sleeps when it has caught up. It never touches Postgres.
 - One new Kafka call: the offset for a time, next to `latest_offset` in
   `src/vindor_brod_ffi.erl`.
-- Open connections and events sent are counters in `src/vindor/health.gleam`, so they show on
+- Open connections and events sent are counters in `src/vindor/ops/health.gleam`, so they show on
   `/status` and in Grafana. Connects and disconnects are logged with the address's request id,
   never the query string.
 

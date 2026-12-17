@@ -14,6 +14,8 @@ import sqlight
 import vindor/atproto/going
 import vindor/atproto/log
 import vindor/db
+import vindor/embed/model2vec.{type Model}
+import vindor/embed/vectors
 import vindor/finder
 import vindor/finder/awards
 import vindor/finder/naics
@@ -22,10 +24,8 @@ import vindor/finder/picks
 import vindor/finder/seo
 import vindor/finder/sources
 import vindor/finder/store
-import vindor/ingest
-import vindor/model2vec.{type Model}
-import vindor/router
-import vindor/vectors
+import vindor/ops/ingest
+import vindor/web/router
 import vindor_core/atproto/jetstream
 import vindor_core/contract.{type Contract, Contract}
 import vindor_core/finder/breakin.{

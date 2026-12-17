@@ -16,10 +16,10 @@ import gleam/set
 import gleam/string
 import sqlight.{type Connection}
 import vindor/atproto/board
+import vindor/embed/model2vec.{type Model}
+import vindor/embed/vectors
 import vindor/finder/naics
 import vindor/finder/store
-import vindor/model2vec.{type Model}
-import vindor/vectors
 import vindor_core/finder/breakin.{type Found}
 import vindor_core/finder/notice.{type Notice}
 

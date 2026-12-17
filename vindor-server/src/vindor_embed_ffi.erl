@@ -1,4 +1,4 @@
-%% Helpers for `vindor/wordpiece` and `vindor/model2vec`: Unicode character
+%% Helpers for `vindor/embed/wordpiece` and `vindor/embed/model2vec`: Unicode character
 %% classes the BERT tokenizer needs, and the one hot loop (averaging rows of
 %% the embedding table), which is much faster on binaries than on lists.
 -module(vindor_embed_ffi).

@@ -10,7 +10,7 @@
 //// - Old query strings are dropped: some held reset or invite tokens.
 //// - What other services used to call (Stripe, Resend and Tango webhooks,
 ////   checkout) answers 410 Gone, so they stop retrying.
-//// - `/unsubscribe/<token>` is not here: it still works (`vindor/unsubscribe`).
+//// - `/unsubscribe/<token>` is not here: it still works (`vindor/web/unsubscribe`).
 //// - `/terms` and `/privacy` are not here either: they need pages of their
 ////   own, which the owner writes.
 

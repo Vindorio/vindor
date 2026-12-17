@@ -23,8 +23,8 @@ import gleam/time/timestamp.{type Timestamp}
 import sqlight.{type Connection}
 import vindor/atproto/jetstream_live
 import vindor/db.{type Check, Check}
-import vindor/model2vec.{type Model}
-import vindor/vectors
+import vindor/embed/model2vec.{type Model}
+import vindor/embed/vectors
 import vindor_core/clock
 
 /// How often the background loop checks, in milliseconds.
@@ -244,7 +244,7 @@ fn notices(conn: Connection, now: Timestamp) -> #(String, String) {
   )
 }
 
-/// Did the server's own daily refresh (`vindor/refresh`) run, and did every
+/// Did the server's own daily refresh (`vindor/ops/refresh`) run, and did every
 /// step of it work? Off where the server doesn't refresh by itself.
 fn refresh(conn: Connection, now: Timestamp) -> #(String, String) {
   daily(

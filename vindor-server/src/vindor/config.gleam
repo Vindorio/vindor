@@ -79,7 +79,7 @@ pub fn readonly(env: Env) -> Bool {
 }
 
 /// Whether the server runs pull, ingest and stats by itself once a day
-/// (`vindor/refresh`). The Docker image turns it on; `make run` leaves it to
+/// (`vindor/ops/refresh`). The Docker image turns it on; `make run` leaves it to
 /// you and `make daily`.
 pub fn daily_refresh(env: Env) -> Bool {
   flag(env, "VINDOR_DAILY_REFRESH")

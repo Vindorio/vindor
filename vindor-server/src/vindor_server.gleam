@@ -5,7 +5,7 @@
 //// Env: TYPESAFE_API_KEY (Jev; without it matches use simple rules),
 //// VINDOR_PORT (3000), VINDOR_DB (vindor.db, next to gleam.toml).
 //// Hosted: PORT (listen on 0.0.0.0), VINDOR_READONLY=1 (no writes, no Jev),
-//// VINDOR_DAILY_REFRESH=1 (see `vindor/refresh`), VINDOR_OUTREACH_DATABASE_URL (for
+//// VINDOR_DAILY_REFRESH=1 (see `vindor/ops/refresh`), VINDOR_OUTREACH_DATABASE_URL (for
 //// unsubscribe links). See `vindor/config`.
 //// atproto: VINDOR_SECRET_KEY (seals sign-ins and signs the session cookie;
 //// without it sign-ins last until restart), VINDOR_OAUTH_URL (this server's
@@ -31,16 +31,16 @@ import vindor/atproto/going
 import vindor/atproto/jetstream_live
 import vindor/config
 import vindor/db
+import vindor/embed/vectors
 import vindor/finder/naics
 import vindor/finder/store as finder_store
 import vindor/graph
-import vindor/health
-import vindor/ingest
-import vindor/jev
-import vindor/refresh
-import vindor/router
-import vindor/unsubscribe
-import vindor/vectors
+import vindor/matching/jev
+import vindor/ops/health
+import vindor/ops/ingest
+import vindor/ops/refresh
+import vindor/web/router
+import vindor/web/unsubscribe
 import wisp
 import wisp/wisp_mist
 

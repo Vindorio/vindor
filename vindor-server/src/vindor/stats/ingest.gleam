@@ -2,7 +2,7 @@
 //// stats.db. Safe to run again: bids are replaced, and item prices are fetched
 //// only for the letting months that changed at the source.
 ////
-//// The server's daily refresh (`vindor/refresh`) calls `run` too.
+//// The server's daily refresh (`vindor/ops/refresh`) calls `run` too.
 
 import gleam/int
 import gleam/io

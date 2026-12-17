@@ -17,11 +17,11 @@ import vindor/atproto/log
 import vindor/atproto/repo
 import vindor/config
 import vindor/db
-import vindor/ingest
-import vindor/matcher
-import vindor/members
-import vindor/router
-import vindor/vectors
+import vindor/embed/vectors
+import vindor/matching/matcher
+import vindor/matching/members
+import vindor/ops/ingest
+import vindor/web/router
 import vindor_core/atproto/jetstream
 import vindor_core/contract.{type Contract, Contract}
 import wisp

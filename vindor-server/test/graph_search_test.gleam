@@ -14,6 +14,8 @@ import simplifile
 import sqlight
 import vindor/atproto/going
 import vindor/db
+import vindor/embed/model2vec.{type Model}
+import vindor/embed/vectors
 import vindor/finder/naics
 import vindor/finder/store
 import vindor/graph
@@ -21,9 +23,7 @@ import vindor/graph/companies
 import vindor/graph/embed
 import vindor/graph/published
 import vindor/graph/search.{type Ctx, Ctx}
-import vindor/model2vec.{type Model}
-import vindor/router
-import vindor/vectors
+import vindor/web/router
 import vindor_core/contract.{type Contract, Contract}
 import wisp
 import wisp/simulate

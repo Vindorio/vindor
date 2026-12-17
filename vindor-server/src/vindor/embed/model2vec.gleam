@@ -13,7 +13,7 @@ import gleam/json
 import gleam/list
 import gleam/result
 import simplifile
-import vindor/wordpiece.{type Vocab, Vocab}
+import vindor/embed/wordpiece.{type Vocab, Vocab}
 
 pub type Model {
   Model(

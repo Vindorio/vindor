@@ -14,10 +14,10 @@ import sqlight.{type Connection}
 import vindor/atproto/board as atproto_board
 import vindor/atproto/log as atproto_log
 import vindor/atproto/sessions as atproto_sessions
+import vindor/embed/model2vec.{type Model}
+import vindor/embed/vectors
 import vindor/finder/schema as finder_schema
-import vindor/model2vec.{type Model}
-import vindor/unsubscribe
-import vindor/vectors
+import vindor/web/unsubscribe
 import vindor_core/contract.{type Contract, Contract}
 
 pub type Partner {
@@ -170,7 +170,7 @@ pub fn migrate(conn: Connection) -> Result(Nil, sqlight.Error) {
     },
   )
   // Where a partner came from: 'seed' (the made-up sample) or 'network' (a
-  // member's own record, `vindor/members`).
+  // member's own record, `vindor/matching/members`).
   use _ <- result.try(
     case
       scalar(

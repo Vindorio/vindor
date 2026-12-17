@@ -28,14 +28,14 @@ import gleam/time/calendar
 import gleam/time/duration
 import gleam/time/timestamp
 import sqlight.{type Connection}
+import vindor/alerts/mailer.{type Config, type Email, Email}
 import vindor/config
 import vindor/db.{type Profile}
-import vindor/jev
-import vindor/mailer.{type Config, type Email, Email}
-import vindor/matcher.{type Match}
-import vindor/model2vec.{type Model}
+import vindor/embed/model2vec.{type Model}
+import vindor/embed/vectors
+import vindor/matching/jev
+import vindor/matching/matcher.{type Match}
 import vindor/pursuit
-import vindor/vectors
 import vindor_core/clock
 import vindor_core/contract.{type Contract}
 import wisp

@@ -39,11 +39,11 @@ import vindor/atproto/jetstream_live
 import vindor/atproto/oauth
 import vindor/config
 import vindor/db
+import vindor/embed/vectors
 import vindor/finder/naics
 import vindor/finder/store as finder_store
 import vindor/graph
-import vindor/router
-import vindor/vectors
+import vindor/web/router
 import wisp.{type Request, type Response}
 import wisp/wisp_mist
 

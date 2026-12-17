@@ -22,10 +22,10 @@ import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import sqlight.{type Connection}
+import vindor/embed/model2vec.{type Model}
+import vindor/embed/vectors
 import vindor/finder
 import vindor/finder/naics
-import vindor/model2vec.{type Model}
-import vindor/vectors
 import vindor_core/finder/breakin
 import vindor_core/finder/text
 

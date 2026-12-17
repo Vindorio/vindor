@@ -20,8 +20,8 @@ import gleam/result
 import gleam/string
 import sqlight.{type Connection}
 import vindor/db
-import vindor/jev
-import vindor/matcher.{type Match}
+import vindor/matching/jev
+import vindor/matching/matcher.{type Match}
 import vindor_core/clock
 import vindor_core/contract.{type Contract}
 

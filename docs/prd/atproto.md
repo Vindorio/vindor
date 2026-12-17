@@ -54,7 +54,7 @@ How each box maps to this repo:
 The notes ask "what are the processes?". After M1:
 
 1. The Mist HTTP server (already there).
-2. The daily refresh at 06:15 New York (already there, `vindor/refresh.gleam`).
+2. The daily refresh at 06:15 New York (already there, `vindor/ops/refresh.gleam`).
 3. The Jetstream reader (new). It runs under a supervisor that restarts it with backoff, resumes
    from its saved cursor, and writes socket → `atproto_events` → `records`. It starts only with
    `VINDOR_JETSTREAM=1`, so tests and the hosted site open no socket.

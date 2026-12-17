@@ -16,10 +16,10 @@ import sqlight
 import vindor/atproto/going
 import vindor/config
 import vindor/db
-import vindor/refresh
-import vindor/router
-import vindor/unsubscribe
-import vindor/vectors
+import vindor/embed/vectors
+import vindor/ops/refresh
+import vindor/web/router
+import vindor/web/unsubscribe
 import wisp
 import wisp/simulate
 

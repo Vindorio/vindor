@@ -20,9 +20,9 @@ import simplifile
 import sqlight
 import vindor/config
 import vindor/db
+import vindor/embed/vectors
 import vindor/graph
 import vindor/graph/search.{type Role, Award, Subbed}
-import vindor/vectors
 import vindor_core/clock
 import wisp
 
