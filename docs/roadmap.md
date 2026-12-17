@@ -36,6 +36,9 @@ moves here in three stages. When stage C is done the old repo is archived.
 Not moving, ever: anything about prices, the Kafka and Postgres plumbing, the paid embedding
 arm, the ArcadeDB trial, the Grafana setup.
 
+What still moves lands in the three-package layout (`T404`, README "Layout"): pure rules and
+anything the page reads go in `vindor-core`, the rest in `vindor-server`.
+
 ## Now
 
 | Work | PRD | Epic | Left to do |

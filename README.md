@@ -478,68 +478,85 @@ only, unless the host sets `PORT` (see [The public site](#the-public-site)).
 
 ## Layout
 
+Three Gleam packages, laid out like the Gleam compiler's `compiler-core`:
+
+| Package | Builds for | Holds |
+|---|---|---|
+| `vindor-core/` (`vindor_core`) | Erlang and JavaScript | The rules and the wire format: what needs no database, network, files or FFI |
+| `vindor-server/` (`vindor_server`) | Erlang | Everything that does I/O: SQLite, HTTP, Jev, email, the network |
+| `vindor-web/` (`vindor_web`) | JavaScript | The page: Lustre screens on ui_system |
+
+Server and web both depend on core by path. **Where new code goes:**
+
+- A JSON shape the page reads: one type and its decoder in `vindor_core/api/`, and a call
+  through the router in `vindor-server/test/api_test.gleam` that reads it back.
+- A rule that only computes (scoring, parsing, math): `vindor-core`. If it needs FFI or I/O,
+  it belongs in the server; core stays pure so it builds for both targets.
+- Anything else on the server: the folder for its job, below.
+
+`make test` runs core's tests on both targets, then the server's and the web's.
+
 ```
-vindor-server/src/vindor_server.gleam        start: load model, open db, seed, embed, serve
-vindor-server/src/vindor/matching/jev.gleam       Jev client: questions, answers, retries, cache
-vindor-server/src/vindor/matching/matcher.gleam   the five questions, the seven notice questions, the rules stand-in, the ranking
-vindor-server/src/vindor/embed/vectors.gleam   encode, blobs, cosine, nearest
-vindor-server/src/vindor/ops/ingest.gleam    make ingest: new, changed and closed notices
-vindor-server/src/vindor/alerts/alert.gleam     make alert: choose, render, record; reminders for tracked notices
-vindor-server/src/vindor/matching/leads.gleam     make leads: the lead board; reach, stage and who to contact
-vindor-server/src/vindor/pursuit.gleam   pursuits: the stage table, facts, history, the saved reading
-vindor-server/src/vindor/alerts/mailer.gleam    one email through Resend, or a file on a dry run
-vindor-core/src/vindor_core/clock.gleam  now in UTC, today's date here, days to a deadline
-vindor-server/src/vindor/db.gleam        SQLite: schema, seed, reads, Jev cache, events, health results
-vindor-server/src/vindor/web/router.gleam    /api/status, /api/profile, /api/matches, /api/search, /api/monitor, /health
-vindor-server/src/vindor/config.gleam    port, interface, read-only and refresh settings from the environment
-vindor-server/src/vindor/ops/refresh.gleam   the daily refresh inside the server, and its 06:15 New York schedule
-vindor-server/src/vindor/web/unsubscribe.gleam /unsubscribe/<token>: the old portal's email links, into email_suppressions
-vindor-server/src/vindor/ops/monitor.gleam   the Monitor tab's numbers, from the event log
-vindor-server/src/vindor/ops/health.gleam    the health checks, their loop, and the fake feature
-vindor-server/src/vindor/matching/eval.gleam      make eval: rules and Jev against the golden set
-vindor-server/priv/eval/golden.jsonl  the hand-labelled pairs
-vindor-server/priv/eval/notices.jsonl the hand-labelled answers to the notice questions
-vindor-server/src/vindor/stats/          Stats: catalog (sources and facts), math, store (stats.db),
-                               txdot, items and federal (the pulls), screens, federal_pages,
-                               supply and pages (the documents), api
-vindor-web/src/vindor_web.gleam        the Lustre app: Matches, Search and Monitor
-vindor-web/src/route.gleam         URLs to screens and back
-vindor-web/src/pursuit/            the Pursuits list and the workspace for one pursuit
-vindor-web/src/stats/              the Stats screens: one renderer for every page (types: vindor_core/api/stats)
-vindor-web/src/ui/                 shared view pieces (on ui_system), number formatting and the charts
-vindor-server/priv/assets/            ui_system.css (copied by make ui-css), app.css (fonts, the old
-                               colour names mapped onto ui_system's tokens), fonts/
-vindor-server/priv/assets/css/        each screen's own rules: shell, matches, monitor, stats, pursuits
-scripts/fetch-model.sh         get blink-8M, checked against its sha256
-scripts/set-key.sh             make key
-scripts/refresh-contracts.py   make data (a sample), and --all for make pull
-scripts/pull-notices.sh        make pull
-scripts/fetch-awards.sh, fetch-subawards.sh, fetch-mentors.sh, filter-awards.py
-                               download what the contract graph is built from
-scripts/build-graph.py         make graph: those files -> vindor-server/graph.db
-scripts/browser.py             a headless Chromium, driven through chromedriver (Python stdlib)
-scripts/browser-check.py       make browser-check: walk the site in it, signed out, signed in,
-                               and as a new member signing up on a local rookery
-scripts/dev.sh                 make dev: rookery and Vindor together
-vindor-server/dev/                    gleam dev: the dev server the check runs against; never in the shipped build
-scripts/pull-graph.sh          a host fetches a finished graph.db
-vindor-server/priv/graph/             the graph's tables and indexes
-vindor-server/src/vindor/graph.gleam  open graph.db read-only; what it holds
-vindor-server/src/vindor/graph/       search (evidence and scores), companies (the queries), http and
-                               page (the io.vindor.gov.* queries and /company/<uei>), embed
-                               (make graph-vectors), check (make graph-check), published
-                               (/vectors/<kind>.jsonl)
-lexicons/io/vindor/gov/        the graph queries, as other programs see them
-vindor-server/src/vindor/atproto/        AT Protocol: identity, OAuth + DPoP, sessions, PDS writes, the
-                               stream reader, the event log, the records folded from it
-                               and the teaming board (board.gleam) read out of those
-lexicons/io/vindor/teaming/    the record types Vindor reads and writes on the network
-docs/roadmap.md                where this is going, and what is being worked on
-docs/vectors.md                the vectors Vindor searches over, and how to rebuild them
-docs/prd/atproto.md            the plan for the AT Protocol side
-docs/prd/stats.md              the plan for Stats: six pages, the sources, what is deferred
-Dockerfile                     the public site's image: build stage, then slim Erlang
-vindor-web/vendor/ui_system/       a copy of ui_system (make vendor-ui)
+vindor-core/src/vindor_core/
+  api/                 the wire format the page reads: stats, matches (status, profile,
+                       matches, search), monitor, pursuit, going; wire.number
+  finder/              set-asides, wording signals, search words, break-in scoring, notice
+  stats/               catalog (sources and facts), doc (a Stats page as the server
+                       builds it), math, papers
+  atproto/             teaming records and Jetstream parsing
+  contract.gleam       a contract notice, as stored
+  clock.gleam          now in UTC, today's date here, days to a deadline
+
+vindor-server/src/
+  vindor_server.gleam  start: load model, open db, seed, embed, serve
+  vindor/db.gleam      SQLite: schema, seed, reads, Jev cache, events, health results
+  vindor/config.gleam  port, interface, read-only and refresh settings from the environment
+  vindor/pursuit.gleam pursuits: the stage table, facts, history, the saved reading
+  vindor/web/          router (/api/*, the page everywhere else), unsubscribe
+                       (/unsubscribe/<token>), portal_moved (the old portal's addresses)
+  vindor/matching/     jev (the Jev client), matcher (the questions, the rules stand-in,
+                       the ranking), leads (make leads), members (members as partners),
+                       eval and eval/names (make eval, make eval-names)
+  vindor/embed/        model2vec, wordpiece and vectors: search on this computer
+  vindor/alerts/       alert (make alert), mailer (Resend, or a file on a dry run),
+                       unsubscribe_import (make import-unsubscribes)
+  vindor/ops/          ingest (make ingest), refresh (the daily refresh and its 06:15
+                       New York schedule), health (the checks and their loop), monitor
+                       (the Monitor tab's numbers, from the event log)
+  vindor/finder.gleam, finder/
+                       the first-timer finder: store, schema, naics, awards, partners,
+                       pages and http, seo, picks (make picks), sources (make sources)
+  vindor/stats/        Stats: store (stats.db), txdot, items and federal (the pulls),
+                       screens, federal_pages, supply and pages (the documents), api
+  vindor/graph.gleam, graph/
+                       the contract graph: open graph.db read-only; search, companies,
+                       http and page (io.vindor.gov.*, /company/<uei>), embed (make
+                       graph-vectors), check (make graph-check), published (/vectors/)
+  vindor/atproto/      AT Protocol: identity, OAuth + DPoP, sessions, PDS writes, the
+                       stream reader, the event log, and the teaming board
+vindor-server/dev/     gleam dev: the dev server the browser check runs against
+vindor-server/priv/    eval/ (the hand-labelled sets), graph/ (the graph's tables),
+                       assets/ (ui_system.css from make ui-css, app.css, each screen's
+                       css/, fonts/), static/ (the built page)
+
+vindor-web/src/
+  vindor_web.gleam     the Lustre app: Matches, Search and Monitor
+  route.gleam          URLs to screens and back
+  pursuit/             the Pursuits list and the workspace for one pursuit
+  stats/               the Stats screens: one renderer for every page
+  ui/                  shared view pieces (on ui_system), number formatting and the charts
+vindor-web/vendor/ui_system/
+                       a copy of ui_system (make vendor-ui)
+
+lexicons/io/vindor/    gov/ (the graph queries), teaming/ (the records Vindor reads and
+                       writes on the network)
+scripts/               fetch-model.sh, set-key.sh, refresh-contracts.py (make data),
+                       pull-notices.sh (make pull), fetch-awards.sh, fetch-subawards.sh,
+                       fetch-mentors.sh, filter-awards.py and build-graph.py (make graph),
+                       pull-graph.sh (a host fetches graph.db), browser.py and
+                       browser-check.py (make browser-check), dev.sh (make dev)
+docs/                  roadmap.md, vectors.md, prd/ (one plan per feature)
+Dockerfile             the public site's image: build stage, then slim Erlang
 ```
 
 ## Testing in a browser
