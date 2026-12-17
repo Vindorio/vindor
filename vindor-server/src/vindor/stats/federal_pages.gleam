@@ -13,14 +13,14 @@ import gleam/order
 import gleam/result
 import gleam/string
 import sqlight.{type Connection}
-import vindor/stats/catalog
-import vindor/stats/doc.{
+import vindor/stats/federal.{type History}
+import vindor/stats/txdot.{thousands}
+import vindor_core/stats/catalog
+import vindor_core/stats/doc.{
   type Document, Bars, Basis, Cell, Column, Columns, Count, Definition, Document,
   Dollars, Excluded, Range, Ranges, Series, Share, Steps, Table, Tile, Words,
 }
-import vindor/stats/federal.{type History}
-import vindor/stats/math
-import vindor/stats/txdot.{thousands}
+import vindor_core/stats/math
 
 const how_to_load = "Run `make stats-data` in the project folder. Reading the federal awards takes about four minutes the first time; the answers are kept, so later runs ask for nothing."
 

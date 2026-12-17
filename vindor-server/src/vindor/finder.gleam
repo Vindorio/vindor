@@ -2,7 +2,7 @@
 ////
 //// Plain words in, open notices out, best for a company with no federal
 //// track record first, each with reasons. SQLite and the vectors find the
-//// candidates; `vindor/finder/breakin` ranks them and says why.
+//// candidates; `vindor_core/finder/breakin` ranks them and says why.
 
 import gleam/dict.{type Dict}
 import gleam/float
@@ -16,12 +16,12 @@ import gleam/set
 import gleam/string
 import sqlight.{type Connection}
 import vindor/atproto/board
-import vindor/finder/breakin.{type Found}
 import vindor/finder/naics
-import vindor/finder/notice.{type Notice}
 import vindor/finder/store
 import vindor/model2vec.{type Model}
 import vindor/vectors
+import vindor_core/finder/breakin.{type Found}
+import vindor_core/finder/notice.{type Notice}
 
 pub type Params {
   Params(

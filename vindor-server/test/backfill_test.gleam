@@ -11,11 +11,11 @@ import gleam/string
 import sqlight
 import vindor/atproto/backfill.{type Listed, type Source, Home, Listed, Source}
 import vindor/atproto/board
-import vindor/atproto/jetstream
 import vindor/atproto/log
 import vindor/atproto/old_log
-import vindor/atproto/teaming
 import vindor/db
+import vindor_core/atproto/jetstream
+import vindor_core/atproto/teaming
 
 const alice = "did:plc:alice"
 

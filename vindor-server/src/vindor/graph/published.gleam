@@ -18,11 +18,11 @@ import gleam/result
 import gleam/string
 import gleam/uri
 import sqlight.{type Connection}
-import vindor/clock
 import vindor/finder/store
 import vindor/graph
 import vindor/graph/embed
 import vindor/vectors
+import vindor_core/clock
 import wisp.{type Request, type Response}
 
 pub const kinds = ["notice", "evidence"]

@@ -14,13 +14,13 @@ import sqlight
 import vindor/atproto/account
 import vindor/atproto/dpop
 import vindor/atproto/identity
-import vindor/atproto/jetstream
 import vindor/atproto/log
 import vindor/atproto/oauth
 import vindor/atproto/repo
-import vindor/atproto/teaming
 import vindor/atproto/vault
 import vindor/db
+import vindor_core/atproto/jetstream
+import vindor_core/atproto/teaming
 import wisp/simulate
 
 const did = "did:plc:abc123"
@@ -123,25 +123,6 @@ pub fn replay_rebuilds_records_from_the_log_test() {
   assert log.records(conn, teaming.nsid_profile) == before
   assert list.length(before) == 1
 }
-
-pub fn subscribe_url_rewinds_cursor_test() {
-  let url =
-    jetstream.subscribe_url(
-      stream: "ws://localhost:2583/subscribe",
-      collections: ["io.vindor.teaming.*"],
-      cursor: Some(10_000_000),
-    )
-  assert url
-    == "ws://localhost:2583/subscribe?wantedCollections=io.vindor.teaming.*&cursor=5000000"
-  assert jetstream.subscribe_url(
-      stream: "wss://pds.vindor.io/subscribe",
-      collections: ["io.vindor.teaming.*"],
-      cursor: None,
-    )
-    == "wss://pds.vindor.io/subscribe?wantedCollections=io.vindor.teaming.*"
-}
-
-// --- what we write ----------------------------------------------------------------
 
 /// What we write to a member's repo must pass our own validate-on-read
 /// decoders, or it would never show up when it comes back.

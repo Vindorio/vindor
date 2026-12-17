@@ -9,13 +9,13 @@ import gleam/io
 import gleam/list
 import gleam/result
 import sqlight
-import vindor/clock
 import vindor/stats/federal
 import vindor/stats/http
 import vindor/stats/items
 import vindor/stats/store
 import vindor/stats/supply
 import vindor/stats/txdot
+import vindor_core/clock
 
 pub fn main() -> Nil {
   case run(io.println) {

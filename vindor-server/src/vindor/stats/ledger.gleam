@@ -7,8 +7,10 @@ import gleam/int
 import gleam/json.{type Json}
 import gleam/list
 import sqlight.{type Connection}
-import vindor/stats/catalog.{type Review, Handled, InApp, LeftOut, Review, Yours}
 import vindor/stats/store
+import vindor_core/stats/catalog.{
+  type Review, Handled, InApp, LeftOut, Review, Yours,
+}
 
 /// How a finding from a data pull ended up. `page` is the problem page it
 /// belongs on.

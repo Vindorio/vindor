@@ -11,7 +11,8 @@ import gleam/result
 import gleam/string
 import simplifile
 import sqlight.{type Connection}
-import vindor/db.{type Contract}
+import vindor/db
+import vindor_core/contract.{type Contract}
 
 pub type Award {
   Award(

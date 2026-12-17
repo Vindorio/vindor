@@ -4,7 +4,7 @@
 pub const sql = "
 -- What the finder and the public pages know about a notice beyond the
 -- contract row: when it was posted, its solicitation number, where the work
--- is, and the wording found in its full text (`vindor/finder/signals`).
+-- is, and the wording found in its full text (`vindor_core/finder/signals`).
 create table if not exists notice_facts (
   id text primary key,
   posted text not null default '', solicitation text not null default '',

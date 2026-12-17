@@ -3,7 +3,7 @@
 //// closed and the authors' working paper was read in its place. Nothing
 //// here is cited from memory.
 
-import vindor/stats/doc.{type Reference, Reference}
+import vindor_core/stats/doc.{type Reference, Reference}
 
 pub fn bid_rigging() -> List(Reference) {
   [

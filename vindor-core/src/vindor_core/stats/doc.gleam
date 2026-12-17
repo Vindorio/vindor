@@ -6,7 +6,7 @@
 
 import gleam/json.{type Json}
 import gleam/option.{type Option, None, Some}
-import vindor/stats/catalog.{type Source}
+import vindor_core/stats/catalog.{type Source}
 
 pub type Value {
   Count(Int)

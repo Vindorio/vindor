@@ -38,12 +38,12 @@ import simplifile
 import sqlight.{type Connection}
 import vindor/atproto/board
 import vindor/atproto/identity
-import vindor/atproto/jetstream
 import vindor/atproto/log
 import vindor/atproto/note
-import vindor/atproto/teaming
 import vindor/config
 import vindor/db
+import vindor_core/atproto/jetstream
+import vindor_core/atproto/teaming
 
 /// One record as an account's server lists it.
 pub type Listed {

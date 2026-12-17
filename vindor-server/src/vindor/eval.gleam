@@ -26,13 +26,13 @@ import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import simplifile
-import vindor/clock
 import vindor/config
 import vindor/db
 import vindor/jev
 import vindor/leads
 import vindor/matcher.{type Match}
 import vindor/vectors
+import vindor_core/clock
 import wisp
 
 pub type Golden {

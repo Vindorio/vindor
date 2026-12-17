@@ -11,7 +11,7 @@ import gleam/result
 import gleam/string
 import vindor/atproto/note
 import vindor/atproto/oauth.{type Config, type Session}
-import vindor/atproto/teaming
+import vindor_core/atproto/teaming
 
 /// What the member's server says it stored.
 pub type Written {

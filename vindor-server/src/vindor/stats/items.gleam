@@ -16,13 +16,13 @@ import gleam/option.{Some}
 import gleam/result
 import gleam/string
 import sqlight.{type Connection}
-import vindor/clock
 import vindor/config
 import vindor/db
 import vindor/stats/http
-import vindor/stats/math
 import vindor/stats/store.{Finding}
 import vindor/stats/txdot
+import vindor_core/clock
+import vindor_core/stats/math
 
 /// Findings from the item rows are filed under this name.
 pub const findings_source = "txdot-items"

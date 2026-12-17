@@ -17,10 +17,10 @@ import gleam/result
 import gleam/string
 import gleam/uri
 import sqlight.{type Connection}
-import vindor/clock
 import vindor/config
 import vindor/stats/http
 import vindor/stats/store.{Finding}
+import vindor_core/clock
 
 pub const source_id = "usaspending-api"
 

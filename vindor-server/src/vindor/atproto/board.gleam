@@ -2,7 +2,7 @@
 ////
 //// `records` keeps every record as it came, valid or not. The `net_*`
 //// tables here hold only the ones that pass their check
-//// (`vindor/atproto/teaming`), with the columns a query filters on beside
+//// (`vindor_core/atproto/teaming`), with the columns a query filters on beside
 //// the checked JSON. They follow the ingester pattern from Dan Abramov's
 //// "A Social Filesystem": a commit upserts or deletes by at-uri, an account
 //// event hides or shows everything an account posted, an identity event
@@ -20,7 +20,7 @@ import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import sqlight.{type Connection}
-import vindor/atproto/teaming
+import vindor_core/atproto/teaming
 
 pub const schema = "
 create table if not exists net_accounts (
@@ -56,7 +56,7 @@ create table if not exists signin_handles (
   did text primary key, handle text not null, time_us integer not null);
 "
 
-/// Raise this when the tables or a check in `vindor/atproto/teaming`
+/// Raise this when the tables or a check in `vindor_core/atproto/teaming`
 /// change: `db.migrate` replays the log once for each new value.
 pub const version = "1"
 

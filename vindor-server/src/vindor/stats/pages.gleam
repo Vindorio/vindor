@@ -2,12 +2,12 @@
 
 import gleam/list
 import sqlight.{type Connection}
-import vindor/stats/doc.{type Document, type Tile}
 import vindor/stats/federal_pages
 import vindor/stats/ledger
 import vindor/stats/screens
 import vindor/stats/supply
 import vindor/stats/txdot
+import vindor_core/stats/doc.{type Document, type Tile}
 
 pub type Page {
   Page(

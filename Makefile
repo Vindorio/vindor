@@ -19,8 +19,8 @@ endif
 GLEAM = mise exec -- gleam
 MODEL = vindor-server/priv/model/blink-8M/model.safetensors
 BUNDLE = vindor-server/priv/static/vindor_web.js
-# Every file under vindor-web/src, at any depth.
-CLIENT_SRC = $(shell find vindor-web/src -type f) vindor-web/gleam.toml
+# Every file under vindor-web/src and vindor-core/src, at any depth.
+CLIENT_SRC = $(shell find vindor-web/src vindor-core/src -type f) vindor-web/gleam.toml vindor-core/gleam.toml
 DB = vindor-server/vindor.db
 
 # Where a checkout of ui_system is, for `make ui-css` and `make vendor-ui`.
@@ -55,6 +55,7 @@ vendor-ui:
 		| tar -C vindor-web/vendor/ui_system -xf -
 
 test: $(MODEL)
+	cd vindor-core && $(GLEAM) test --target erlang && $(GLEAM) test --target javascript
 	cd vindor-server && $(GLEAM) test
 	cd vindor-web && $(GLEAM) test
 

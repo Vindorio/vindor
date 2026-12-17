@@ -14,10 +14,11 @@ import gleam/result
 import gleam/string
 import simplifile
 import sqlight.{type Connection}
-import vindor/db.{Contract}
-import vindor/finder/notice.{type Notice, Notice}
-import vindor/finder/signals.{type Signals, Signals}
+import vindor/db
 import vindor/vectors
+import vindor_core/contract.{Contract}
+import vindor_core/finder/notice.{type Notice, Notice}
+import vindor_core/finder/signals.{type Signals, Signals}
 
 /// What `scripts/refresh-contracts.py --all` writes about a notice besides
 /// the contract. Older files have none of these, so each one is optional.

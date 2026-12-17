@@ -13,17 +13,17 @@ import gleam/order
 import gleam/result
 import gleam/string
 import sqlight.{type Connection}
-import vindor/stats/catalog.{type Review}
-import vindor/stats/doc.{
-  type Document, Basis, Cell, Column, Columns, Count, Definition, Document,
-  Dollars, Share, Table, Tile, Words,
-}
 import vindor/stats/federal
 import vindor/stats/items
 import vindor/stats/ledger
-import vindor/stats/math
 import vindor/stats/store
 import vindor/stats/txdot.{thousands}
+import vindor_core/stats/catalog.{type Review}
+import vindor_core/stats/doc.{
+  type Document, Basis, Cell, Column, Columns, Count, Definition, Document,
+  Dollars, Share, Table, Tile, Words,
+}
+import vindor_core/stats/math
 
 /// How many rows a detail table shows at most.
 const shown = 50

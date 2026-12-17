@@ -24,10 +24,11 @@ import gleam/string
 import gleam/time/duration
 import gleam/time/timestamp
 import sqlight.{type Connection}
-import vindor/db.{type Contract, type Partner, type Profile}
+import vindor/db.{type Partner, type Profile}
 import vindor/jev.{type Answer, ChoiceAnswer, NoulAnswer, ScoreAnswer}
 import vindor/model2vec.{type Model}
 import vindor/vectors
+import vindor_core/contract.{type Contract}
 
 pub type Source {
   FromJev(model: String)

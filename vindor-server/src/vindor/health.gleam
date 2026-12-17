@@ -22,10 +22,10 @@ import gleam/time/duration
 import gleam/time/timestamp.{type Timestamp}
 import sqlight.{type Connection}
 import vindor/atproto/jetstream_live
-import vindor/clock
 import vindor/db.{type Check, Check}
 import vindor/model2vec.{type Model}
 import vindor/vectors
+import vindor_core/clock
 
 /// How often the background loop checks, in milliseconds.
 pub const every_ms = 5000

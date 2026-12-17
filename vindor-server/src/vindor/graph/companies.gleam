@@ -16,15 +16,15 @@ import gleam/order
 import gleam/result
 import gleam/string
 import sqlight
-import vindor/finder/breakin
 import vindor/finder/naics
 import vindor/finder/store
-import vindor/finder/text
 import vindor/graph/search.{
   type Company, type Ctx, type Evidence, type Meaning, Award, Company, Evidence,
   Sub, Subbed, count, filled, json_strings, near_cte, near_json,
 }
 import vindor/vectors
+import vindor_core/finder/breakin
+import vindor_core/finder/text
 
 @external(erlang, "vindor_graph_ffi", "dot_all")
 fn dot_all(query: BitArray, rows: List(#(id, BitArray))) -> List(#(id, Float))

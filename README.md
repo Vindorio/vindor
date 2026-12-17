@@ -488,7 +488,7 @@ vindor-server/src/vindor/alert.gleam     make alert: choose, render, record; rem
 vindor-server/src/vindor/leads.gleam     make leads: the lead board; reach, stage and who to contact
 vindor-server/src/vindor/pursuit.gleam   pursuits: the stage table, facts, history, the saved reading
 vindor-server/src/vindor/mailer.gleam    one email through Resend, or a file on a dry run
-vindor-server/src/vindor/clock.gleam     now in UTC, today's date here, days to a deadline
+vindor-core/src/vindor_core/clock.gleam  now in UTC, today's date here, days to a deadline
 vindor-server/src/vindor/db.gleam        SQLite: schema, seed, reads, Jev cache, events, health results
 vindor-server/src/vindor/router.gleam    /api/status, /api/profile, /api/matches, /api/search, /api/monitor, /health
 vindor-server/src/vindor/config.gleam    port, interface, read-only and refresh settings from the environment

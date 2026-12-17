@@ -13,7 +13,6 @@ import gleam/string
 import gleam/uri
 import sqlight.{type Connection}
 import vindor/atproto/board
-import vindor/clock
 import vindor/config
 import vindor/finder
 import vindor/finder/awards
@@ -22,6 +21,7 @@ import vindor/finder/partners
 import vindor/finder/seo
 import vindor/graph/http as graph_http
 import vindor/model2vec.{type Model}
+import vindor_core/clock
 import wisp.{type Request, type Response}
 
 /// How long a browser or a cache may keep a public page: the notices change

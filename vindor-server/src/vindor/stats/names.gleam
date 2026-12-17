@@ -13,8 +13,8 @@ import gleam/int
 import gleam/list
 import gleam/result
 import gleam/string
-import vindor/stats/doc.{type Suggestion, Suggestion}
 import vindor/stats/federal.{type Recipient}
+import vindor_core/stats/doc.{type Suggestion, Suggestion}
 
 /// The yes/no question a model answers about the field `company_name`.
 /// Asked without criteria: on 20 other names from the same reports, labelled

@@ -3,9 +3,9 @@
 
 import gleam/json.{type Json}
 import gleam/list
-import vindor/db.{type Contract}
-import vindor/finder/setaside
-import vindor/finder/signals.{type Signals}
+import vindor_core/contract.{type Contract}
+import vindor_core/finder/setaside
+import vindor_core/finder/signals.{type Signals}
 
 pub type Notice {
   Notice(

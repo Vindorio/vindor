@@ -17,11 +17,11 @@ import gleam/uri
 import vindor/atproto/board
 import vindor/finder.{type Params, type Results, type Trade}
 import vindor/finder/awards.{type Award}
-import vindor/finder/breakin.{type Found}
-import vindor/finder/notice.{type Notice}
 import vindor/finder/picks
-import vindor/finder/setaside
-import vindor/finder/text.{capitalise, clip, long_date, soften}
+import vindor_core/finder/breakin.{type Found}
+import vindor_core/finder/notice.{type Notice}
+import vindor_core/finder/setaside
+import vindor_core/finder/text.{capitalise, clip, long_date, soften}
 import wisp
 
 /// An industry page is listed and indexed once it has this many notices.

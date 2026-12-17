@@ -23,15 +23,15 @@ import gleam/result
 import gleam/string
 import gleam/uri
 import sqlight.{type Connection}
-import vindor/clock
 import vindor/config
 import vindor/db
 import vindor/jev
-import vindor/stats/doc
 import vindor/stats/federal
 import vindor/stats/names
 import vindor/stats/store
 import vindor/stats/supply
+import vindor_core/clock
+import vindor_core/stats/doc
 
 /// The name a model is asked about: the registered name of the identifier
 /// most reports use (the first such in the group's order), or the name as

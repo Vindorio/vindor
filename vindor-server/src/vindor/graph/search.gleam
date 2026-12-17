@@ -23,11 +23,11 @@ import gleam/result
 import gleam/string
 import sqlight.{type Connection}
 import vindor/finder
-import vindor/finder/breakin
 import vindor/finder/naics
-import vindor/finder/text
 import vindor/model2vec.{type Model}
 import vindor/vectors
+import vindor_core/finder/breakin
+import vindor_core/finder/text
 
 /// What a search needs: the app's database (notices, the NAICS index), the
 /// graph, the embedding model and today's date.

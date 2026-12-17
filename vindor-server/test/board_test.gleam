@@ -9,10 +9,10 @@ import gleam/string
 import sqlight
 import vindor/atproto/account
 import vindor/atproto/board
-import vindor/atproto/jetstream
 import vindor/atproto/log
-import vindor/atproto/teaming
 import vindor/db
+import vindor_core/atproto/jetstream
+import vindor_core/atproto/teaming
 import wisp/simulate
 
 const alice = "did:plc:alice"

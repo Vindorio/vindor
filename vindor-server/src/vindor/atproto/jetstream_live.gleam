@@ -26,12 +26,12 @@ import gleam/set.{type Set}
 import gleam/string
 import sqlight
 import stratus
-import vindor/atproto/jetstream
 import vindor/atproto/log
 import vindor/atproto/note
 import vindor/atproto/worker
 import vindor/config
 import vindor/db
+import vindor_core/atproto/jetstream
 
 /// The name this loop goes by in the log.
 pub const worker_name = "jetstream"

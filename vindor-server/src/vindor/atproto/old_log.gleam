@@ -18,10 +18,10 @@ import gleam/string
 import simplifile
 import sqlight.{type Connection}
 import vindor/atproto/board
-import vindor/atproto/jetstream
 import vindor/atproto/log
 import vindor/config
 import vindor/db
+import vindor_core/atproto/jetstream
 
 pub type Summary {
   Summary(added: Int, already: Int, skipped: Int)

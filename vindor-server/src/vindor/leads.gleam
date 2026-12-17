@@ -41,7 +41,6 @@ import gleam/result
 import gleam/string
 import simplifile
 import sqlight.{type Connection}
-import vindor/clock
 import vindor/config
 import vindor/db.{type Profile}
 import vindor/jev.{type Answer, NoulAnswer}
@@ -49,6 +48,8 @@ import vindor/matcher.{type Match}
 import vindor/model2vec.{type Model}
 import vindor/monitor
 import vindor/vectors
+import vindor_core/clock
+import vindor_core/contract.{type Contract}
 import wisp
 
 // --- stage: read from the notice type, in code ---------------------------------
@@ -463,7 +464,7 @@ fn read(options: matcher.Options, match: Match) -> Result(Reading, String) {
 pub fn ask_notice(
   conn: Connection,
   key: String,
-  contract: db.Contract,
+  contract: Contract,
 ) -> Result(jev.Reply, String) {
   jev.ask(
     conn,

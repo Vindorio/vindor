@@ -12,18 +12,18 @@ import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import gleam/uri
-import vindor/clock
 import vindor/config
 import vindor/db
 import vindor/finder
-import vindor/finder/breakin.{type Found, BidNow, Upcoming}
 import vindor/finder/naics
-import vindor/finder/notice.{type Notice}
-import vindor/finder/setaside
-import vindor/finder/signals
 import vindor/finder/store
-import vindor/finder/text
 import vindor/vectors
+import vindor_core/clock
+import vindor_core/finder/breakin.{type Found, BidNow, Upcoming}
+import vindor_core/finder/notice.{type Notice}
+import vindor_core/finder/setaside
+import vindor_core/finder/signals
+import vindor_core/finder/text
 import wisp
 
 /// Bluesky's limit on a post, in characters.

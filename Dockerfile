@@ -28,6 +28,7 @@ RUN curl -fsSL -o /tmp/gleam.tar.gz \
 WORKDIR /src
 
 # Dependencies first, so a code change doesn't fetch them again.
+COPY vindor-core vindor-core
 COPY vindor-server/gleam.toml vindor-server/manifest.toml vindor-server/
 COPY vindor-web/gleam.toml vindor-web/manifest.toml vindor-web/
 COPY vindor-web/vendor vindor-web/vendor

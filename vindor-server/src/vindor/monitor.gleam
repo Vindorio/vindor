@@ -11,12 +11,12 @@ import gleam/result
 import simplifile
 import sqlight.{type Connection}
 import vindor/alert
-import vindor/clock
 import vindor/db.{type Event}
 import vindor/health
 import vindor/jev
 import vindor/mailer
 import vindor/vectors
+import vindor_core/clock
 
 /// Jev's price: dollars per million input tokens. Output tokens are free.
 pub const usd_per_million_tokens = 0.042

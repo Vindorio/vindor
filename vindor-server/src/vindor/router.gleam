@@ -56,7 +56,6 @@ import sqlight
 import vindor/alert
 import vindor/atproto/account as atproto
 import vindor/atproto/going
-import vindor/clock
 import vindor/db
 import vindor/finder/http as finder_http
 import vindor/finder/sources
@@ -75,6 +74,7 @@ import vindor/pursuit
 import vindor/stats/api as stats_api
 import vindor/unsubscribe
 import vindor/vectors
+import vindor_core/clock
 import wisp.{type Request, type Response}
 
 pub type Context {

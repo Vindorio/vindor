@@ -13,7 +13,6 @@ import sqlight
 import stand_in
 import vindor/atproto/account
 import vindor/atproto/board
-import vindor/atproto/jetstream
 import vindor/atproto/log
 import vindor/atproto/repo
 import vindor/config
@@ -23,6 +22,8 @@ import vindor/matcher
 import vindor/members
 import vindor/router
 import vindor/vectors
+import vindor_core/atproto/jetstream
+import vindor_core/contract.{type Contract, Contract}
 import wisp
 import wisp/simulate
 
@@ -193,8 +194,8 @@ pub fn matches_are_for_the_members_own_profile_test() {
 }
 
 /// A notice in the database that no ingest has closed yet.
-fn a_listed_notice(id: String, deadline: String) -> db.Contract {
-  db.Contract(
+fn a_listed_notice(id: String, deadline: String) -> Contract {
+  Contract(
     id:,
     title: "Structured cabling and fiber for building " <> id,
     agency: "GENERAL SERVICES ADMINISTRATION",

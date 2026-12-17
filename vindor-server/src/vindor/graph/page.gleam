@@ -10,9 +10,9 @@ import gleam/option.{None, Some}
 import gleam/string
 import gleam/uri
 import vindor/finder/pages.{esc, layout}
-import vindor/finder/text.{clip, long_date}
 import vindor/graph/companies.{type Edge, type Profile}
 import vindor/graph/search.{type Company, type Evidence}
+import vindor_core/finder/text.{clip, long_date}
 
 pub fn company_url(uei: String) -> String {
   "/company/" <> uri.percent_encode(uei)

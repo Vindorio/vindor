@@ -23,8 +23,8 @@ import vindor/atproto/note
 import vindor/atproto/oauth.{type Session}
 import vindor/atproto/repo.{type Written}
 import vindor/atproto/sessions
-import vindor/atproto/teaming
 import vindor/db
+import vindor_core/atproto/teaming
 import wisp.{type Request, type Response}
 
 /// The three writes a post needs, as functions, so a test can stand in for

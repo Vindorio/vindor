@@ -23,7 +23,7 @@ import gleam/uri
 import vindor/atproto/dpop
 import vindor/atproto/identity
 import vindor/atproto/note as logger
-import vindor/atproto/teaming
+import vindor_core/atproto/teaming
 
 pub type Config {
   Config(client_id: String, redirect_uri: String, scope: String)

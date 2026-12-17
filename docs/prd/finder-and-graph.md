@@ -50,7 +50,7 @@ answers the old site does, and a search engine can crawl them.
 1. First-timer scoring and signals, without prices; plain words to NAICS codes.
    **Built 2026-12-11.** `GET /xrpc/io.vindor.breakin.findNotices?q=…` answers from SQLite in
    about a tenth of a second over 4,300 open notices. How it is put together:
-   - `vindor/finder/breakin` scores, `signals` reads the wording, `setaside` the codes: the old
+   - `vindor_core/finder/breakin` scores, `signals` reads the wording, `setaside` the codes: the old
      modules, with every price part taken out. That includes the "lowest price" wording and the
      "similar awards are small" reason, not only the price fields.
    - `notice_facts` keeps what a contract row lacks: posted date, solicitation number, city,

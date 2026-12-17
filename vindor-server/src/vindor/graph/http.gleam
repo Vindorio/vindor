@@ -11,8 +11,6 @@ import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import sqlight.{type Connection}
-import vindor/clock
-import vindor/finder/notice.{type Notice}
 import vindor/finder/pages
 import vindor/finder/store
 import vindor/graph
@@ -22,6 +20,8 @@ import vindor/graph/companies.{
 import vindor/graph/page
 import vindor/graph/search.{type Company, type Ctx, type Evidence, type Meaning}
 import vindor/model2vec.{type Model}
+import vindor_core/clock
+import vindor_core/finder/notice.{type Notice}
 import wisp.{type Request, type Response}
 
 /// Run `read` with the graph open. `Error` when there is no graph file, or

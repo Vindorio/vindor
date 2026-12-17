@@ -18,9 +18,9 @@ import gleam/string
 import gleam/time/timestamp
 import sqlight.{type Connection}
 import vindor/atproto/board
-import vindor/finder/notice.{type Notice}
-import vindor/finder/setaside
 import vindor/finder/store
+import vindor_core/finder/notice.{type Notice}
+import vindor_core/finder/setaside
 
 pub type Params {
   Params(

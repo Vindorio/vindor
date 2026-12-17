@@ -13,16 +13,16 @@ import gleam/order
 import gleam/result
 import gleam/string
 import sqlight.{type Connection}
-import vindor/stats/catalog
-import vindor/stats/doc.{
-  type Document, Basis, Column, Columns, Count, Definition, Document, Dollars,
-  Excluded, Link, Links, Match, MatchRecord, Share, Table, Tile, Words,
-}
 import vindor/stats/federal.{type Recipient, type Report, Report}
-import vindor/stats/math
 import vindor/stats/names.{parent_of}
 import vindor/stats/store.{Finding}
 import vindor/stats/txdot.{thousands}
+import vindor_core/stats/catalog
+import vindor_core/stats/doc.{
+  type Document, Basis, Column, Columns, Count, Definition, Document, Dollars,
+  Excluded, Link, Links, Match, MatchRecord, Share, Table, Tile, Words,
+}
+import vindor_core/stats/math
 
 /// The source name the findings of this pull are filed under.
 pub const findings_source = "usaspending-subawards"

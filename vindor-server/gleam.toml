@@ -28,6 +28,7 @@ gleam_time = ">= 1.11.0 and < 2.0.0"
 pog = ">= 4.1.0 and < 5.0.0"
 exception = ">= 2.1.1 and < 3.0.0"
 stratus = ">= 3.0.0 and < 4.0.0"
+vindor_core = { path = "../vindor-core" }
 
 [dev_dependencies]
 gleeunit = ">= 1.0.0 and < 2.0.0"

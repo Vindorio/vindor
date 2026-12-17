@@ -8,7 +8,7 @@
 //// log again.
 ////
 //// Records are untrusted input ("there is no lexicon police"). They are
-//// stored as they came and checked when read (`vindor/atproto/teaming`).
+//// stored as they came and checked when read (`vindor_core/atproto/teaming`).
 
 import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode
@@ -18,7 +18,7 @@ import gleam/option.{type Option, None, Some}
 import gleam/result
 import sqlight.{type Connection}
 import vindor/atproto/board
-import vindor/atproto/jetstream.{type Event}
+import vindor_core/atproto/jetstream.{type Event}
 
 pub const schema = "
 create table if not exists atproto_events (

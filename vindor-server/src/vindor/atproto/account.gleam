@@ -33,12 +33,12 @@ import vindor/atproto/note
 import vindor/atproto/oauth.{type Session}
 import vindor/atproto/repo
 import vindor/atproto/sessions
-import vindor/atproto/teaming
 import vindor/atproto/vault.{type Vault}
-import vindor/clock
 import vindor/config
 import vindor/db
 import vindor/finder/sources
+import vindor_core/atproto/teaming
+import vindor_core/clock
 import wisp.{type Request, type Response}
 
 /// What sign-in needs: who we are to the authorization server, the key

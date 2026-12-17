@@ -14,17 +14,17 @@ import gleam/option.{None, Some}
 import gleam/result
 import gleam/string
 import sqlight.{type Connection}
-import vindor/clock
 import vindor/db
-import vindor/stats/catalog
-import vindor/stats/doc.{
+import vindor/stats/http
+import vindor/stats/store.{Finding}
+import vindor_core/clock
+import vindor_core/stats/catalog
+import vindor_core/stats/doc.{
   type Document, Basis, Column, Columns, Count, Definition, Document, Excluded,
   Range, Ranges, Ratio, Share, Table, Tile, Words,
 }
-import vindor/stats/http
-import vindor/stats/math
-import vindor/stats/papers
-import vindor/stats/store.{Finding}
+import vindor_core/stats/math
+import vindor_core/stats/papers
 
 pub const source_id = "txdot-bid-tabs"
 

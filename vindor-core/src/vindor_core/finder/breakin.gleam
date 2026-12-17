@@ -14,9 +14,9 @@ import gleam/result
 import gleam/string
 import gleam/time/duration
 import gleam/time/timestamp
-import vindor/finder/notice.{type Notice}
-import vindor/finder/setaside
-import vindor/finder/signals
+import vindor_core/finder/notice.{type Notice}
+import vindor_core/finder/setaside
+import vindor_core/finder/signals
 
 pub type Query {
   Query(

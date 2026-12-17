@@ -19,10 +19,11 @@ import gleam/option
 import gleam/result
 import gleam/string
 import sqlight.{type Connection}
-import vindor/clock
-import vindor/db.{type Contract}
+import vindor/db
 import vindor/jev
 import vindor/matcher.{type Match}
+import vindor_core/clock
+import vindor_core/contract.{type Contract}
 
 /// Whose pursuit this is. One person uses this copy, so it is a constant;
 /// accounts will put a user here without rebuilding the tables.

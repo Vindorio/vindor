@@ -11,14 +11,14 @@ import gleam/json.{type Json}
 import gleam/list
 import gleam/option
 import sqlight.{type Connection}
-import vindor/clock
-import vindor/stats/catalog
-import vindor/stats/doc
 import vindor/stats/ledger
 import vindor/stats/pages
 import vindor/stats/review_pages
 import vindor/stats/screens
 import vindor/stats/store
+import vindor_core/clock
+import vindor_core/stats/catalog
+import vindor_core/stats/doc
 import wisp.{type Request, type Response}
 
 pub fn handle(req: Request, path: List(String)) -> Response {

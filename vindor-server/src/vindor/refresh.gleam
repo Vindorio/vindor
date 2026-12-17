@@ -26,12 +26,12 @@ import gleam/time/calendar.{type Date, Date}
 import gleam/time/duration.{type Duration}
 import gleam/time/timestamp.{type Timestamp}
 import sqlight
-import vindor/clock
 import vindor/db
 import vindor/ingest
 import vindor/model2vec.{type Model}
 import vindor/stats/ingest as stats_ingest
 import vindor/stats/store
+import vindor_core/clock
 
 /// When the refresh runs, New York time. SAM.gov's file is rebuilt
 /// overnight; vindor-atproto's refresh ran at the same minute.

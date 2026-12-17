@@ -13,7 +13,7 @@ import graph_test
 import simplifile
 import sqlight
 import vindor/atproto/going
-import vindor/db.{type Contract, Contract}
+import vindor/db
 import vindor/finder/naics
 import vindor/finder/store
 import vindor/graph
@@ -24,6 +24,7 @@ import vindor/graph/search.{type Ctx, Ctx}
 import vindor/model2vec.{type Model}
 import vindor/router
 import vindor/vectors
+import vindor_core/contract.{type Contract, Contract}
 import wisp
 import wisp/simulate
 

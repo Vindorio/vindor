@@ -18,23 +18,7 @@ import vindor/finder/schema as finder_schema
 import vindor/model2vec.{type Model}
 import vindor/unsubscribe
 import vindor/vectors
-
-pub type Contract {
-  Contract(
-    id: String,
-    title: String,
-    agency: String,
-    office: String,
-    kind: String,
-    naics: String,
-    set_aside: String,
-    set_aside_label: String,
-    state: String,
-    deadline: String,
-    link: String,
-    description: String,
-  )
-}
+import vindor_core/contract.{type Contract, Contract}
 
 pub type Partner {
   Partner(

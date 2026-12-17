@@ -28,15 +28,16 @@ import gleam/time/calendar
 import gleam/time/duration
 import gleam/time/timestamp
 import sqlight.{type Connection}
-import vindor/clock
 import vindor/config
-import vindor/db.{type Contract, type Profile}
+import vindor/db.{type Profile}
 import vindor/jev
 import vindor/mailer.{type Config, type Email, Email}
 import vindor/matcher.{type Match}
 import vindor/model2vec.{type Model}
 import vindor/pursuit
 import vindor/vectors
+import vindor_core/clock
+import vindor_core/contract.{type Contract}
 import wisp
 
 /// Two route answers this close together are a close call (the same rule the

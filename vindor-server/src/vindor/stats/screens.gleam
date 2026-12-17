@@ -15,17 +15,17 @@ import gleam/option.{None, Some}
 import gleam/result
 import gleam/string
 import sqlight.{type Connection}
-import vindor/stats/catalog
-import vindor/stats/doc.{
+import vindor/stats/items.{type Priced, type Scored}
+import vindor/stats/ledger
+import vindor/stats/store
+import vindor/stats/txdot.{type Letting, thousands}
+import vindor_core/stats/catalog
+import vindor_core/stats/doc.{
   type Document, Bars, Basis, Cell, Column, Columns, Count, Definition, Document,
   Dollars, Excluded, Range, Ranges, Ratio, Share, Table, Tile, Words,
 }
-import vindor/stats/items.{type Priced, type Scored}
-import vindor/stats/ledger
-import vindor/stats/math
-import vindor/stats/papers
-import vindor/stats/store
-import vindor/stats/txdot.{type Letting, thousands}
+import vindor_core/stats/math
+import vindor_core/stats/papers
 
 // --- shared ---------------------------------------------------------------------
 
