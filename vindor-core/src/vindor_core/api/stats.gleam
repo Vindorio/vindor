@@ -1,5 +1,6 @@
-//// What the Stats API sends, as types, with a decoder for each. The server's
-//// `vindor/stats/doc` and `vindor/stats/catalog` write these shapes.
+//// What the Stats API sends, as the page reads it: plain types with a
+//// decoder for each. `vindor_core/stats/doc` and `vindor_core/stats/catalog`
+//// write these shapes; the round trip is tested in `stats_api_test`.
 
 import gleam/dynamic/decode.{type Decoder}
 import gleam/float

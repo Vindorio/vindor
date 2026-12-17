@@ -505,7 +505,7 @@ vindor-server/src/vindor/stats/          Stats: catalog (sources and facts), mat
 vindor-web/src/vindor_web.gleam        the Lustre app: Matches, Search and Monitor
 vindor-web/src/route.gleam         URLs to screens and back
 vindor-web/src/pursuit/            the Pursuits list and the workspace for one pursuit
-vindor-web/src/stats/              the Stats screens: one renderer for every page
+vindor-web/src/stats/              the Stats screens: one renderer for every page (types: vindor_core/api/stats)
 vindor-web/src/ui/                 shared view pieces (on ui_system), number formatting and the charts
 vindor-server/priv/assets/            ui_system.css (copied by make ui-css), app.css (fonts, the old
                                colour names mapped onto ui_system's tokens), fonts/

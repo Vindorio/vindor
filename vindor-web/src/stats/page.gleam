@@ -24,10 +24,6 @@ import remote.{type Remote, Failed, Loaded, Loading, NotAsked}
 import route.{type StatsRoute}
 import rsvp
 import site
-import stats/doc.{
-  type Card, type Document, type Figure, type Index, type Review, type Source,
-  type Unit, type Value,
-}
 import ui/chart
 import ui/kit
 import ui_system/alert
@@ -42,6 +38,10 @@ import ui_system/prose
 import ui_system/role
 import ui_system/table
 import ui_system/tag
+import vindor_core/api/stats.{
+  type Card, type Document, type Figure, type Index, type Review, type Source,
+  type Unit, type Value,
+} as doc
 
 pub type Model {
   Model(
