@@ -3,6 +3,7 @@
 //// decoder the page uses, from vindor_core/api. A field renamed on either
 //// side fails here instead of in the browser.
 
+import gleam/dict
 import gleam/dynamic/decode
 import gleam/http
 import gleam/json
@@ -14,6 +15,8 @@ import stand_in
 import vindor/atproto/account
 import vindor/db
 import vindor/embed/vectors
+import vindor/matching/jev
+import vindor/matching/matcher
 import vindor/ops/ingest
 import vindor/stats/api as stats_api
 import vindor/stats/pages as stats_pages
@@ -43,26 +46,7 @@ fn context(name: String) -> router.Context {
   let assert Ok(conn) = db.open(path)
   let assert Ok(Nil) = db.migrate(conn)
   let assert Ok(_) = db.seed(conn, priv)
-  ingest.apply(
-    conn,
-    [
-      Contract(
-        id: notice,
-        title: "Structured cabling and fiber for a federal building",
-        agency: "GENERAL SERVICES ADMINISTRATION",
-        office: "PBS",
-        kind: "Solicitation",
-        naics: "238210",
-        set_aside: "SBA",
-        set_aside_label: "Total Small Business Set-Aside",
-        state: "VA",
-        deadline: "2099-01-01",
-        link: "https://sam.gov/" <> notice,
-        description: "Install structured cabling and fiber optic lines.",
-      ),
-    ],
-    "2026-12-01T06:00:00Z",
-  )
+  ingest.apply(conn, [open_notice()], "2026-12-01T06:00:00Z")
   let _ = db.embed_missing(conn, model)
   let _ = sqlight.close(conn)
   router.Context(
@@ -80,6 +64,24 @@ fn context(name: String) -> router.Context {
 }
 
 /// Call the router and read the body with the page's decoder.
+/// The one notice every test here can find: open until 2099.
+fn open_notice() -> contract.Contract {
+  Contract(
+    id: notice,
+    title: "Structured cabling and fiber for a federal building",
+    agency: "GENERAL SERVICES ADMINISTRATION",
+    office: "PBS",
+    kind: "Solicitation",
+    naics: "238210",
+    set_aside: "SBA",
+    set_aside_label: "Total Small Business Set-Aside",
+    state: "VA",
+    deadline: "2099-01-01",
+    link: "https://sam.gov/" <> notice,
+    description: "Install structured cabling and fiber optic lines.",
+  )
+}
+
 fn read(
   ctx: router.Context,
   req: wisp.Request,
@@ -160,6 +162,81 @@ pub fn matches_read_back_test() {
   let ctx = context("matches")
   let found = read(ctx, get("/api/matches?limit=12"), matches.matches_decoder())
   assert found.matches != []
+}
+
+/// A card Jev judged, with a partner, as the page reads it. Tests run with
+/// no Jev key, so the matches endpoint only ever sends rule-based cards; this
+/// one is built by hand and goes through the same encoder. It checks the
+/// parts a rules card leaves empty: the five questions and their rows, the
+/// route's confidence, and the partner.
+pub fn a_jev_match_with_a_partner_reads_back_whole_test() {
+  let acme =
+    db.Partner(
+      did: "did:plc:acme",
+      name: "Acme Cabling",
+      capabilities: "Fiber splicing and testing",
+      naics: ["238210"],
+      certifications: ["wosb"],
+      states: ["VA"],
+      first_contract: False,
+    )
+  let level_odds = dict.from_list([#("2", 0.2), #("3", 0.7), #("4", 0.1)])
+  let judged =
+    matcher.Match(
+      contract: open_notice(),
+      similarity: 0.5,
+      source: matcher.FromJev("test-model"),
+      fit: jev.ScoreAnswer(3.0, 3, 0.7, level_odds),
+      capacity: jev.ScoreAnswer(2.0, 2, 0.6, level_odds),
+      eligible: 0.9,
+      route: jev.ChoiceAnswer(
+        "team",
+        0.7,
+        dict.from_list([#("prime", 0.2), #("team", 0.7), #("pass", 0.1)]),
+      ),
+      partner: Some(#(acme, 0.8)),
+      rank: 0.6,
+      rules_route: "prime",
+      boost: 0.0,
+      position: 1,
+      pool: 1,
+      candidates: [#("p1", acme)],
+      partner_answer: Some(jev.ChoiceAnswer(
+        "p1",
+        0.8,
+        dict.from_list([#("p1", 0.8), #("none", 0.2)]),
+      )),
+      tokens: 900,
+    )
+  let assert Ok(card) =
+    json.parse(json.to_string(matcher.to_json(judged)), matches.match_decoder())
+
+  assert #(card.source, card.source_detail) == #("jev", "test-model")
+  assert #(card.route, card.route_confidence, card.rules_route)
+    == #("team", 0.7, "prime")
+  assert card.partner
+    == Some(matches.Partner(
+      name: "Acme Cabling",
+      capabilities: "Fiber splicing and testing",
+      certifications: ["wosb"],
+      probability: 0.8,
+    ))
+  let questions = card.evidence.questions
+  assert list.map(questions, fn(q) { q.id })
+    == ["route", "fit", "eligible", "capacity", "partner"]
+  let chosen = fn(id) {
+    let assert Ok(q) = list.find(questions, fn(q) { q.id == id })
+    list.filter_map(q.rows, fn(row) {
+      case row.chosen {
+        True -> Ok(row.key)
+        False -> Error(Nil)
+      }
+    })
+  }
+  assert chosen("route") == ["team"]
+  assert chosen("partner") == ["p1"]
+  assert chosen("eligible") == ["yes"]
+  assert card.evidence.tokens == 900
 }
 
 pub fn search_reads_back_for_both_kinds_test() {
