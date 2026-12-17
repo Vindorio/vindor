@@ -7,7 +7,7 @@ A same-UEI pair is the same entity by definition. A two-UEI pair is labelled
 "different", and that can be wrong: one company can hold two registrations.
 scripts/build-names-eval.py marks the two-UEI pairs that Jev reads as the
 same company; this shows each one with both sides' address and parent from
-server/stats.db and asks for your verdict. Your answer becomes the label.
+vindor-server/stats.db and asks for your verdict. Your answer becomes the label.
 Answers are saved after every row, so quitting loses nothing.
 
     y  same company       n  different companies
@@ -19,8 +19,8 @@ import pathlib
 import sqlite3
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-FILE = ROOT / "server" / "priv" / "eval" / "names.jsonl"
-DB = ROOT / "server" / "stats.db"
+FILE = ROOT / "vindor-server" / "priv" / "eval" / "names.jsonl"
+DB = ROOT / "vindor-server" / "stats.db"
 
 
 def evidence(db, uei):

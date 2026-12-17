@@ -5,7 +5,7 @@ Two modes:
 
     scripts/refresh-contracts.py --all      # every open notice -> data/notices.jsonl
                                             # and who won what   -> data/awards.jsonl
-    scripts/refresh-contracts.py            # a small sample    -> server/priv/seed/contracts.jsonl
+    scripts/refresh-contracts.py            # a small sample    -> vindor-server/priv/seed/contracts.jsonl
 
 `--all` is the daily one (`make pull` then `make ingest`): every active
 solicitation, combined synopsis, sources sought and presolicitation whose
@@ -36,7 +36,7 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-OUT = ROOT / "server/priv/seed/contracts.jsonl"
+OUT = ROOT / "vindor-server/priv/seed/contracts.jsonl"
 ALL_OUT = ROOT / "data/notices.jsonl"
 AWARDS_OUT = ROOT / "data/awards.jsonl"
 ALL = "--all" in sys.argv[1:]

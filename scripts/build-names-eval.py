@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the name-match eval set (E1 in docs/prd/model-evals.md).
 
-    scripts/build-names-eval.py          # server/stats.db -> server/priv/eval/names.jsonl
+    scripts/build-names-eval.py          # vindor-server/stats.db -> vindor-server/priv/eval/names.jsonl
 
 Each row is two company names and whether they are the same registered entity.
 The labels come from USAspending's own identifiers, not from a model:
@@ -15,7 +15,7 @@ One UEI is one registration, so a same-UEI pair is the same entity by
 definition and needs no check. Two UEIs can still be one company, so those
 labels can be wrong. Jev picks the ones a person should look at: a two-UEI
 pair is marked `"sample": true` when Jev's saved reading
-(server/priv/eval/results/names-jev.jsonl, from `make eval-names`) says
+(vindor-server/priv/eval/results/names-jev.jsonl, from `make eval-names`) says
 "same" at 50% or more. scripts/check-names.py shows those with each side's
 address and parent. Rows already checked keep their verdict when this is
 rerun.
@@ -35,9 +35,9 @@ import re
 import sqlite3
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-DB = ROOT / "server" / "stats.db"
-OUT = ROOT / "server" / "priv" / "eval" / "names.jsonl"
-JEV = ROOT / "server" / "priv" / "eval" / "results" / "names-jev.jsonl"
+DB = ROOT / "vindor-server" / "stats.db"
+OUT = ROOT / "vindor-server" / "priv" / "eval" / "names.jsonl"
+JEV = ROOT / "vindor-server" / "priv" / "eval" / "results" / "names-jev.jsonl"
 
 SEED = 20261208
 POSITIVES = 100

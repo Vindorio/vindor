@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Put the embedding model vector search uses into server/priv/model/blink-8M/.
+# Put the embedding model vector search uses into vindor-server/priv/model/blink-8M/.
 # blink-8M is an MIT-licensed Model2Vec static model: a WordPiece tokenizer and
 # one table of vectors (30 MB). Pinned to a Hugging Face revision and checked
 # against a sha256. If vindor-atproto is checked out next door and already has
@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 
 repo=minishlab/blink-8M
 rev=593ed556e9a417e80b3b251a28ba8f412bed026e
-dir=server/priv/model/blink-8M
+dir=vindor-server/priv/model/blink-8M
 local_copy="${VINDOR_LEGACY_REPO:-$HOME/github/vindor/atproto}/priv/model/blink-8M"
 
 files=(

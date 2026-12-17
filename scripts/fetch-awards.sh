@@ -6,7 +6,7 @@
 # resume.
 #
 #   scripts/fetch-awards.sh 2021-10 2026-10      # FY2022 onwards
-#   make graph                                   # build server/graph.db
+#   make graph                                   # build vindor-server/graph.db
 #
 # A month is ~200 MB zipped and ~1.8 GB unzipped; only the cut file is kept
 # (~9% of rows, ~35 of ~300 columns, none of them a dollar amount). Set

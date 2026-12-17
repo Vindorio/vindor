@@ -34,7 +34,7 @@ fn context(name: String, readonly: Bool) -> router.Context {
   list.each(["", "-wal", "-shm"], fn(suffix) {
     simplifile.delete(path <> suffix)
   })
-  let assert Ok(priv) = wisp.priv_directory("server")
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
   let assert Ok(model) = vectors.load(priv)
   let assert Ok(conn) = db.open(path)
   let assert Ok(Nil) = db.migrate(conn)

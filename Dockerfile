@@ -28,21 +28,21 @@ RUN curl -fsSL -o /tmp/gleam.tar.gz \
 WORKDIR /src
 
 # Dependencies first, so a code change doesn't fetch them again.
-COPY server/gleam.toml server/manifest.toml server/
-COPY client/gleam.toml client/manifest.toml client/
-COPY client/vendor client/vendor
-RUN cd server && gleam deps download \
- && cd ../client && gleam deps download
+COPY vindor-server/gleam.toml vindor-server/manifest.toml vindor-server/
+COPY vindor-web/gleam.toml vindor-web/manifest.toml vindor-web/
+COPY vindor-web/vendor vindor-web/vendor
+RUN cd vindor-server && gleam deps download \
+ && cd ../vindor-web && gleam deps download
 
 COPY scripts scripts
 RUN scripts/fetch-model.sh
 
-COPY client client
-COPY server server
-RUN cd client && gleam run -m lustre/dev build --minify
-RUN cd server && gleam export erlang-shipment \
- && test -f build/erlang-shipment/server/priv/static/client.js \
- && test -f build/erlang-shipment/server/priv/model/blink-8M/model.safetensors
+COPY vindor-web vindor-web
+COPY vindor-server vindor-server
+RUN cd vindor-web && gleam run -m lustre/dev build --minify
+RUN cd vindor-server && gleam export erlang-shipment \
+ && test -f build/erlang-shipment/vindor_server/priv/static/vindor_web.js \
+ && test -f build/erlang-shipment/vindor_server/priv/model/blink-8M/model.safetensors
 
 
 FROM erlang:29.1.2-slim
@@ -52,7 +52,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY --from=build /src/server/build/erlang-shipment shipment
+COPY --from=build /src/vindor-server/build/erlang-shipment shipment
 COPY scripts scripts
 # The scripts write next to themselves, into /app/data: that is the volume.
 RUN ln -s /data/sam /app/data

@@ -50,7 +50,7 @@ pub fn main() -> Nil {
   let host = config.host(envoy.get)
   let readonly = config.readonly(envoy.get)
   let db_path = config.get("VINDOR_DB") |> result.unwrap("vindor.db")
-  let assert Ok(priv) = wisp.priv_directory("server")
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
 
   let model = must("load the Model2Vec model", vectors.load(priv))
   let conn = must("open " <> db_path, db.open(db_path))

@@ -43,7 +43,7 @@ Also `/stats` (overview), `/stats/sources` (every source with its verdict) and `
 - Same app as Matches, Search and Monitor, with real URLs (2026-12-05).
 - The whole app moves to a look based on vindor.io: navy, teal, warm white, Inter and
   JetBrains Mono, fonts served from this server (2026-12-05).
-- Stats data lives in its own SQLite file, `server/stats.db`, so `make reset` leaves it alone.
+- Stats data lives in its own SQLite file, `vindor-server/stats.db`, so `make reset` leaves it alone.
 - A TxDOT letting is (`controlling_project_id_ccsj`, `project_actual_let_date`); a bid is a
   letting plus `bid_rank_sequence_number`.
 - The live cost metric is called "obligation growth", not "cost overrun".

@@ -64,7 +64,7 @@ A recipe is three or four parts: `blink-8M/256/1` or `blink-8M/256/1/i8`.
 ### Which text
 
 - **A notice:** its title, its agency, `NAICS <code>`, and the first 2,000 characters of its
-  description, joined by `. ` (`contract_text` in `server/src/vindor/db.gleam`).
+  description, joined by `. ` (`contract_text` in `vindor-server/src/vindor/db.gleam`).
 - **A description:** an award's base description or a subaward's description as USAspending
   reports it, trimmed, with each run of whitespace made one space, cut to 2,000 characters.
   One shorter than 12 characters, or one word long, is left out
@@ -73,17 +73,17 @@ A recipe is three or four parts: `blink-8M/256/1` or `blink-8M/256/1/i8`.
 ### From text to vector
 
 1. Split the text into WordPiece tokens with the model's `tokenizer.json`: lowercased,
-   accents stripped, unknown pieces dropped (`server/src/vindor/wordpiece.gleam`).
+   accents stripped, unknown pieces dropped (`vindor-server/src/vindor/wordpiece.gleam`).
 2. Take the model's row for each token, and its first 256 numbers.
 3. Take the mean of those rows, dimension by dimension.
 4. Scale the result to length 1.
 
-That is `server/src/vindor/model2vec.gleam`. A text with no known word piece has no vector.
+That is `vindor-server/src/vindor/model2vec.gleam`. A text with no known word piece has no vector.
 
 - A notice's vector is stored as it is: 256 four-byte floats. The published file prints six
   decimal places.
 - A description's vector is stored as bytes: each number times 127, rounded
-  (`quantize` in `server/src/vindor_graph_ffi.erl`).
+  (`quantize` in `vindor-server/src/vindor_graph_ffi.erl`).
 
 ### Comparing
 
@@ -106,7 +106,7 @@ scripts/fetch-model.sh                       # the model, checked against its sh
 scripts/fetch-awards.sh 2021-10 2026-10      # USAspending awards, a month at a time
 scripts/fetch-subawards.sh 2021-10 2026-10   # USAspending subawards
 scripts/fetch-mentors.sh                     # SBA's mentor-protégé list
-make graph                                   # the files -> server/graph.db
+make graph                                   # the files -> vindor-server/graph.db
 make graph-vectors                           # a vector for each description
 ```
 

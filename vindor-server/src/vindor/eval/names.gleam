@@ -591,7 +591,7 @@ fn run(contender: Contender, pairs: List(Pair)) -> List(Reading) {
 }
 
 pub fn main() -> Nil {
-  let assert Ok(priv) = wisp.priv_directory("server")
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
   let assert Ok(pairs) = read_pairs(priv <> "/eval/names.jsonl")
   let results = priv <> "/eval/results"
   let assert Ok(Nil) = simplifile.create_directory_all(results)

@@ -32,7 +32,7 @@ fn pmap(f: fn(a) -> b, items: List(a)) -> List(b)
 
 pub fn main() -> Nil {
   let path = graph.path()
-  let assert Ok(priv) = wisp.priv_directory("server")
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
   case simplifile.is_file(path), vectors.load(priv) {
     Ok(True), Ok(model) -> {
       let assert Ok(conn) = sqlight.open(path)

@@ -25,7 +25,7 @@ reader already parses Jetstream-shaped events, so the change is mostly where thi
 
 | Today | After |
 |---|---|
-| Top bar asks for a handle (`client/src/client.gleam`) | "Sign in" and "Create account" buttons, no handle box |
+| Top bar asks for a handle (`vindor-web/src/vindor_web.gleam`) | "Sign in" and "Create account" buttons, no handle box |
 | `account.gleam` `/oauth/login?handle=` resolves the handle to its server | Sign-in starts at rookery directly (`VINDOR_PDS_URL`); "Create account" asks rookery's page to open on sign-up |
 | Any atproto server is accepted | After the token exchange, the account's DID document must name `VINDOR_PDS_URL` as its server; anything else is refused |
 | DID documents from `https://plc.directory` (`identity.gleam`) | From `VINDOR_PLC_URL` (rookery's stand-in locally, the public directory in production) |
@@ -57,7 +57,7 @@ records).
 Steps 1 to 4 are built, on branch `t378-own-network`, not merged:
 
 - **Settings.** `VINDOR_PDS_URL`, `VINDOR_PLC_URL` and `VINDOR_STREAM_URL` in
-  `server/src/vindor/config.gleam`, defaulting to a rookery on `http://localhost:2583`.
+  `vindor-server/src/vindor/config.gleam`, defaulting to a rookery on `http://localhost:2583`.
   `identity.allowed` lets through public https and exactly those two origins.
 - **Sign-in.** "Sign in" and "Create account" call `/oauth/login`, which starts at rookery with
   `oauth.begin_at` (PAR, PKCE and DPoP unchanged; "Create account" adds `prompt=create`). After
@@ -70,7 +70,7 @@ Steps 1 to 4 are built, on branch `t378-own-network`, not merged:
   so "came back" is the socket's count of bytes received. `make backfill` asks rookery's
   `listReposByCollection` and reads records there; `VINDOR_RELAY` still overrides where the
   accounts are asked.
-- **`make dev`** starts rookery (`ROOKERY_DIR`, accounts in `server/build/rookery`) and Vindor
+- **`make dev`** starts rookery (`ROOKERY_DIR`, accounts in `vindor-server/build/rookery`) and Vindor
   (on `127.0.0.1:3000`, reading rookery's stream); Ctrl-C stops both.
 - **`make browser-check`** starts a fresh rookery on a temporary folder, signs up a new account
   on rookery's page at 1280 px, publishes a profile, waits for it to come back through the

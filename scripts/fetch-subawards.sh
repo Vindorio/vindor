@@ -5,7 +5,7 @@
 # to resume.
 #
 #   scripts/fetch-subawards.sh 2021-10 2026-10     # FY2022 onwards
-#   make graph                                     # build server/graph.db
+#   make graph                                     # build vindor-server/graph.db
 #
 # One month is ~4 MB zipped (~25-30 MB of CSV, ~15-25K rows). Bulk
 # downloads filter by date and agency only, so every agency comes back.

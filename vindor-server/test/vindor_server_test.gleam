@@ -429,7 +429,7 @@ pub fn ingest_closes_nothing_when_too_many_go_missing_test() {
 /// real file lists few of them; that is not a bad download.
 pub fn first_ingest_closes_the_seed_sample_test() {
   use conn <- memory
-  let assert Ok(priv) = wisp.priv_directory("server")
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
   let assert Ok(#(seeded, _)) = db.seed(conn, priv)
   let assert [kept, ..] = open_ids(conn)
   let report =

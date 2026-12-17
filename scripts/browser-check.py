@@ -26,7 +26,7 @@ It prints one line a step and exits 1 if any failed.
 
 --url     check a dev server that is already running; none is started,
           and neither is rookery, so the rookery steps are skipped
---out     where the pictures go (default server/build/browser/shots)
+--out     where the pictures go (default vindor-server/build/browser/shots)
 --query   what to search the finder for (default "construction", which
           the sample notices have)
 
@@ -534,7 +534,7 @@ def start_server(out, rookery=None):
         )
     server = subprocess.Popen(
         command,
-        cwd=os.path.join(ROOT, "server"),
+        cwd=os.path.join(ROOT, "vindor-server"),
         env=env,
         stdout=log,
         stderr=subprocess.STDOUT,
@@ -576,7 +576,7 @@ def main(argv):
     if "-h" in argv or "--help" in argv:
         print(__doc__.strip())
         return 0
-    out = os.path.abspath(option(argv, "--out", os.path.join(ROOT, "server", "build", "browser", "shots")))
+    out = os.path.abspath(option(argv, "--out", os.path.join(ROOT, "vindor-server", "build", "browser", "shots")))
     os.makedirs(out, exist_ok=True)
     query = option(argv, "--query", "construction")
     only = option(argv, "--only", None)

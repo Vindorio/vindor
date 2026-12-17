@@ -100,7 +100,7 @@ pub fn the_network_defaults_to_a_local_rookery_test() {
 const test_db = "build/hosting-test.db"
 
 fn context(readonly: Bool) -> router.Context {
-  let assert Ok(priv) = wisp.priv_directory("server")
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
   let assert Ok(model) = vectors.load(priv)
   let assert Ok(conn) = db.open(test_db)
   let assert Ok(Nil) = db.migrate(conn)

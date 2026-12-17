@@ -43,7 +43,7 @@ How each box maps to this repo:
 
 | Box | Here |
 |---|---|
-| atproto | `server/src/vindor/atproto/`: identity, OAuth + DPoP, sessions, PDS writes, Jetstream reader |
+| atproto | `vindor-server/src/vindor/atproto/`: identity, OAuth + DPoP, sessions, PDS writes, Jetstream reader |
 | NoSQL db | SQLite used as a document store: table `records`, one row per record, keyed by its `at://` URI, the record kept as JSON (decided 2026-12-11) |
 | event log | table `atproto_events`: every Jetstream commit, append-only, never trimmed. `records` is folded from it and can be rebuilt by replaying it |
 | view | the Lustre client |

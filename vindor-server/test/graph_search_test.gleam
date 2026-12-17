@@ -54,7 +54,7 @@ fn world(name: String) -> #(String, String, Model) {
   list.each(["", "-wal", "-shm"], fn(suffix) {
     simplifile.delete(app_path <> suffix)
   })
-  let assert Ok(priv) = wisp.priv_directory("server")
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
   let assert Ok(model) = vectors.load(priv)
   let assert Ok(conn) = sqlight.open(graph_path)
   let assert 4 = embed.fill(conn, model, fn(_) { Nil })
@@ -256,7 +256,7 @@ pub fn a_company_has_its_links_and_its_newest_awards_test() {
 }
 
 fn context(app_path: String, graph_path: String, model: Model) {
-  let assert Ok(priv) = wisp.priv_directory("server")
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
   router.Context(
     db_path: app_path,
     static: priv <> "/static",

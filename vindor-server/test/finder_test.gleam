@@ -455,7 +455,7 @@ fn database(name: String) -> #(String, sqlight.Connection, Model) {
   list.each(["", "-wal", "-shm"], fn(suffix) {
     simplifile.delete(path <> suffix)
   })
-  let assert Ok(priv) = wisp.priv_directory("server")
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
   let assert Ok(model) = vectors.load(priv)
   let assert Ok(conn) = db.open(path)
   let assert Ok(Nil) = db.migrate(conn)
@@ -489,7 +489,7 @@ pub fn the_naics_index_turns_plain_words_into_codes_test() {
   assert naics.indexed_codes(conn, []) == []
   // Loading twice adds nothing.
   let before = db.count(conn, "naics_index")
-  let assert Ok(priv) = wisp.priv_directory("server")
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
   let assert Ok(Nil) = naics.ensure(conn, priv)
   assert db.count(conn, "naics_index") == before
 }
@@ -598,7 +598,7 @@ pub fn the_answer_has_the_lexicon_shape_and_no_prices_test() {
 }
 
 fn context(path: String, model: Model) -> router.Context {
-  let assert Ok(priv) = wisp.priv_directory("server")
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
   router.Context(
     db_path: path,
     static: priv <> "/static",

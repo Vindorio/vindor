@@ -764,7 +764,7 @@ pub fn main() -> Nil {
   let out = env("VINDOR_LEADS_OUT", "../data")
   let page_size = env("VINDOR_LEADS_PAGE", "5") |> int.parse |> result.unwrap(5)
 
-  let assert Ok(priv) = wisp.priv_directory("server")
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
   let assert Ok(model) = vectors.load(priv)
   let assert Ok(conn) = db.open(db_path)
   let assert Ok(Nil) = db.migrate(conn)

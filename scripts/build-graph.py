@@ -16,7 +16,7 @@ No dollar column is read. From SBA's sheet only names, UEIs, NAICS, states,
 certifications and the approval date are kept; it also lists phone numbers
 and street addresses, and those are never loaded.
 
-The tables are in server/priv/graph/schema.sql. Vectors are added
+The tables are in vindor-server/priv/graph/schema.sql. Vectors are added
 afterwards by `make graph-vectors`.
 """
 
@@ -33,7 +33,7 @@ import zipfile
 from xml.etree import ElementTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SQL = os.path.join(HERE, "..", "server", "priv", "graph")
+SQL = os.path.join(HERE, "..", "vindor-server", "priv", "graph")
 # Shorter than this, or a single word, says nothing about the work.
 MIN_TEXT = 12
 MAX_TEXT = 2000

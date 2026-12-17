@@ -55,7 +55,7 @@ pub fn main() -> Nil {
       }
     })
     |> option.from_result
-  let assert Ok(priv) = wisp.priv_directory("server")
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
   let assert Ok(model) = vectors.load(priv)
   let assert Ok(conn) = db.open(db_path)
   let assert Ok(Nil) = db.migrate(conn)

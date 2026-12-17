@@ -30,7 +30,7 @@ import wisp
 fn dot_all(query: BitArray, rows: List(#(id, BitArray))) -> List(#(id, Float))
 
 pub fn main() -> Nil {
-  let assert Ok(priv) = wisp.priv_directory("server")
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
   let assert Ok(model) = vectors.load(priv)
   let app_path = config.get("VINDOR_DB") |> result.unwrap("vindor.db")
   case config.get("VINDOR_CHECK_ROLE"), config.get("VINDOR_CHECK_FILE") {

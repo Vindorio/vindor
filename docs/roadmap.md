@@ -102,7 +102,7 @@ the first epic that calls it, not before.
 
 | Package | What it is | Where Vindor uses it | State |
 |---|---|---|---|
-| ui_system | Lustre components | The whole client (`client/vendor/ui_system`) | In use |
+| ui_system | Lustre components | The whole client (`vindor-web/vendor/ui_system`) | In use |
 | waggle | Agent runs as BEAM processes: a pure `apply`, an event log, replay, `race`, `gather` | The model tiers (`T366`): tier 1, 2 and 3 are a `race` that keeps the first answer that is sure enough. A run per pursuit for Jev's guidance (`T338`). A run per member for the daily check-in over the event log. `gather` for the lead board's Jev calls | Planned |
 | scream | Polite fetching, HTML and XML parsing, CSS selectors, page to Markdown | State and local bids (`T342`, proven in the `sled-spike` branch). The company link's domain check (`T170`). Any page that is scraped rather than published | Planned |
 | uei_did | Checks that a business controls its record | The company link and entities (`T170`, `T306`) | Planned |

@@ -201,7 +201,7 @@ pub fn the_status_says_what_the_graph_holds_test() {
   let assert Ok(conn) = db.open(db_path)
   let assert Ok(Nil) = db.migrate(conn)
   let _ = sqlight.close(conn)
-  let assert Ok(priv) = wisp.priv_directory("server")
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
   let assert Ok(model) = vectors.load(priv)
   let ctx = fn(graph_path) {
     router.Context(

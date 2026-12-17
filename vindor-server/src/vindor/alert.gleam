@@ -75,7 +75,7 @@ pub type Outcome {
 
 pub fn main() -> Nil {
   let db_path = config.get("VINDOR_DB") |> result.unwrap("vindor.db")
-  let assert Ok(priv) = wisp.priv_directory("server")
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
   let assert Ok(model) = vectors.load(priv)
   let assert Ok(conn) = db.open(db_path)
   let assert Ok(Nil) = db.migrate(conn)
