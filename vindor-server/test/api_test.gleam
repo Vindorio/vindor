@@ -15,12 +15,17 @@ import vindor/atproto/account
 import vindor/db
 import vindor/embed/vectors
 import vindor/ops/ingest
+import vindor/stats/api as stats_api
+import vindor/stats/pages as stats_pages
+import vindor/stats/store as stats_store
 import vindor/web/router
 import vindor_core/api/going as going_api
 import vindor_core/api/matches
 import vindor_core/api/monitor
 import vindor_core/api/pursuit
+import vindor_core/api/stats
 import vindor_core/contract.{Contract}
+import vindor_core/stats/catalog
 import wisp
 import wisp/simulate
 
@@ -245,4 +250,47 @@ pub fn going_posts_read_back_test() {
       going_api.posts_decoder(),
     )
   assert list.map(posts, fn(p) { #(p.notice, p.mine) }) == [#(notice, True)]
+}
+
+// --- Stats --------------------------------------------------------------------
+
+/// The Stats handler on a fresh database in memory: never the real stats.db.
+fn stats_get(path: List(String), decoder: decode.Decoder(a)) -> a {
+  use conn <- sqlight.with_connection(":memory:")
+  let assert Ok(Nil) = stats_store.migrate(conn)
+  let res = stats_api.respond(get("/api/stats"), path, conn)
+  assert res.status == 200
+  let assert Ok(value) = json.parse(simulate.read_body(res), decoder)
+  value
+}
+
+pub fn the_stats_overview_reads_back_test() {
+  let got = stats_get(["index"], stats.index_decoder())
+  assert list.map(got.problems, fn(card) { card.slug })
+    == list.map(stats_pages.pages, fn(page) { page.slug })
+  assert list.map(got.fetched, fn(pull) { pull.0 })
+    == ["TxDOT bids", "Federal awards", "Subaward reports"]
+  // The overview's counts add up to the review queue the page lists.
+  let queue = stats_get(["review"], stats.review_decoder())
+  let settled = got.review
+  assert settled.in_app + settled.handled + settled.left_out + settled.yours
+    == list.length(queue)
+}
+
+pub fn the_stats_source_list_reads_back_test() {
+  let got = stats_get(["sources"], stats.sources_decoder())
+  assert list.map(got, fn(source) { source.id })
+    == list.map(catalog.sources(), fn(source) { source.id })
+}
+
+pub fn the_stats_review_queue_reads_back_test() {
+  let got = stats_get(["review"], stats.review_decoder())
+  assert got != []
+}
+
+pub fn every_stats_page_reads_back_test() {
+  list.each(stats_pages.pages, fn(page) {
+    let got = stats_get(["problem", page.slug], stats.document_decoder())
+    assert got.slug == page.slug
+  })
 }

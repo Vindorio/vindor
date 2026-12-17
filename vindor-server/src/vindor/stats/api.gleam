@@ -22,70 +22,68 @@ import vindor_core/stats/doc
 import wisp.{type Request, type Response}
 
 pub fn handle(req: Request, path: List(String)) -> Response {
-  let answer =
-    store.with(fn(conn) {
-      case req.method, path {
-        http.Get, ["index"] -> ok(index(conn))
-        http.Get, ["problem", slug] ->
-          case pages.find(slug) {
-            Ok(page) -> ok(page_json(conn, pages.document(conn, page)))
-            Error(Nil) -> error(404, "no such problem")
-          }
-        http.Get, ["letting"] -> {
-          let query = wisp.get_query(req)
-          case list.key_find(query, "ccsj"), list.key_find(query, "let") {
-            Ok(ccsj), Ok(let_date) ->
-              case screens.letting(conn, ccsj, let_date) {
-                Ok(document) -> ok(page_json(conn, document))
-                Error(Nil) -> error(404, "no such letting")
-              }
-            _, _ -> error(400, "give ccsj and let")
-          }
-        }
-        http.Get, ["sources"] ->
-          ok(
-            json.object([
-              #("checked_on", json.string(catalog.checked_on)),
-              #(
-                "sources",
-                json.array(ledger.sources(conn), catalog.source_to_json),
-              ),
-            ]),
-          )
-        http.Get, ["review"] -> {
-          let all = ledger.entries(conn)
-          ok(
-            json.object([
-              #("items", json.array(all, catalog.review_to_json)),
-              #("counts", ledger.counts_to_json(ledger.counts(all))),
-            ]),
-          )
-        }
-        // An answer about one group of matching names: "same", "different",
-        // or "none" to take the answer back.
-        http.Post, ["verdict", id, answer] -> {
-          let saved = case answer {
-            "same" | "different" ->
-              store.set_verdict(conn, id, answer, clock.now())
-            "none" -> store.set_verdict(conn, id, "", clock.now())
-            _ -> Error(Nil)
-          }
-          case saved {
-            Ok(Nil) -> ok(json.object([#("saved", json.bool(True))]))
-            Error(Nil) -> error(404, "no such group, or no such answer")
-          }
-        }
-        http.Get, ["review", id] ->
-          case review_pages.page(conn, id) {
-            Ok(document) -> ok(page_json(conn, document))
-            Error(Nil) -> error(404, "no page for that item")
-          }
-        _, _ -> error(404, "no such endpoint")
-      }
-    })
-  case answer {
+  case store.with(respond(req, path, _)) {
     Ok(response) -> response
     Error(message) -> error(500, message)
+  }
+}
+
+/// One request against an open Stats database. `handle` opens stats.db for
+/// it; a test hands it a database of its own.
+pub fn respond(req: Request, path: List(String), conn: Connection) -> Response {
+  case req.method, path {
+    http.Get, ["index"] -> ok(index(conn))
+    http.Get, ["problem", slug] ->
+      case pages.find(slug) {
+        Ok(page) -> ok(page_json(conn, pages.document(conn, page)))
+        Error(Nil) -> error(404, "no such problem")
+      }
+    http.Get, ["letting"] -> {
+      let query = wisp.get_query(req)
+      case list.key_find(query, "ccsj"), list.key_find(query, "let") {
+        Ok(ccsj), Ok(let_date) ->
+          case screens.letting(conn, ccsj, let_date) {
+            Ok(document) -> ok(page_json(conn, document))
+            Error(Nil) -> error(404, "no such letting")
+          }
+        _, _ -> error(400, "give ccsj and let")
+      }
+    }
+    http.Get, ["sources"] ->
+      ok(
+        json.object([
+          #("checked_on", json.string(catalog.checked_on)),
+          #("sources", json.array(ledger.sources(conn), catalog.source_to_json)),
+        ]),
+      )
+    http.Get, ["review"] -> {
+      let all = ledger.entries(conn)
+      ok(
+        json.object([
+          #("items", json.array(all, catalog.review_to_json)),
+          #("counts", ledger.counts_to_json(ledger.counts(all))),
+        ]),
+      )
+    }
+    // An answer about one group of matching names: "same", "different",
+    // or "none" to take the answer back.
+    http.Post, ["verdict", id, answer] -> {
+      let saved = case answer {
+        "same" | "different" -> store.set_verdict(conn, id, answer, clock.now())
+        "none" -> store.set_verdict(conn, id, "", clock.now())
+        _ -> Error(Nil)
+      }
+      case saved {
+        Ok(Nil) -> ok(json.object([#("saved", json.bool(True))]))
+        Error(Nil) -> error(404, "no such group, or no such answer")
+      }
+    }
+    http.Get, ["review", id] ->
+      case review_pages.page(conn, id) {
+        Ok(document) -> ok(page_json(conn, document))
+        Error(Nil) -> error(404, "no page for that item")
+      }
+    _, _ -> error(404, "no such endpoint")
   }
 }
 
