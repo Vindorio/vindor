@@ -19,6 +19,7 @@ import vindor/stats/api as stats_api
 import vindor/stats/pages as stats_pages
 import vindor/stats/store as stats_store
 import vindor/web/router
+import vindor_core/api/account as account_api
 import vindor_core/api/going as going_api
 import vindor_core/api/matches
 import vindor_core/api/monitor
@@ -288,6 +289,38 @@ pub fn going_posts_read_back_test() {
       going_api.posts_decoder(),
     )
   assert list.map(posts, fn(p) { #(p.notice, p.mine) }) == [#(notice, True)]
+}
+
+/// /api/me read with the page's decoder, for a visitor to the public copy
+/// and for a signed-in member. Each answer is read twice, with each default
+/// the page can have, so a renamed "signin" or "can_edit" can't hide behind
+/// its default.
+pub fn me_reads_back_for_a_visitor_and_a_member_test() {
+  let ctx = router.Context(..context("me"), readonly: True)
+  let read_me = fn(req) {
+    let with_true = read(ctx, req, account_api.me_decoder(default: True))
+    let with_false = read(ctx, req, account_api.me_decoder(default: False))
+    assert with_true == with_false
+    with_true
+  }
+
+  assert read_me(get("/api/me"))
+    == account_api.Account(me: None, signin: True, can_edit: False)
+
+  let assert Some(auth) = ctx.atproto
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(Nil) =
+    stand_in.sign_in(conn, auth, "session-me", "did:plc:me", "me.example")
+  let _ = sqlight.close(conn)
+  assert read_me(
+      get("/api/me")
+      |> simulate.cookie("vindor_session", "session-me", wisp.Signed),
+    )
+    == account_api.Account(
+      me: Some(account_api.Me(did: "did:plc:me", handle: "me.example")),
+      signin: True,
+      can_edit: True,
+    )
 }
 
 // --- Stats --------------------------------------------------------------------

@@ -1,0 +1,33 @@
+//// What /api/me sends, as the page reads it: who is signed in, whether this
+//// copy has sign-in at all, and whether the visitor may save a profile. The
+//// server's answer is checked against this decoder in vindor-server's
+//// api_test.
+
+import gleam/dynamic/decode
+import gleam/option.{type Option, None, Some}
+
+pub type Me {
+  Me(did: String, handle: String)
+}
+
+/// On the public copy only a signed-in member may save a profile, and it is
+/// their own.
+pub type Account {
+  Account(me: Option(Me), signin: Bool, can_edit: Bool)
+}
+
+/// `default` stands in for `signin` and `can_edit` when an older server
+/// leaves them out. The page passes "this copy is not read-only".
+pub fn me_decoder(default default: Bool) -> decode.Decoder(Account) {
+  use signed_in <- decode.field("signed_in", decode.bool)
+  use signin <- decode.optional_field("signin", default, decode.bool)
+  use can_edit <- decode.optional_field("can_edit", default, decode.bool)
+  case signed_in {
+    False -> decode.success(Account(me: None, signin:, can_edit:))
+    True -> {
+      use did <- decode.field("did", decode.string)
+      use handle <- decode.field("handle", decode.string)
+      decode.success(Account(me: Some(Me(did:, handle:)), signin:, can_edit:))
+    }
+  }
+}

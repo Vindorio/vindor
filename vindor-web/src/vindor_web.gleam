@@ -61,6 +61,7 @@ import ui_system/table
 import ui_system/textarea
 import ui_system/theme
 import ui_system/toggle_group
+import vindor_core/api/account.{type Account, type Me, me_decoder}
 import vindor_core/api/matches.{
   type Hit, type Match, type Matches, type Profile, type Question, type Results,
   type Status, Matches, Profile, Status, matches_decoder, profile_body,
@@ -83,17 +84,6 @@ pub fn main() -> Nil {
 // --- model ------------------------------------------------------------------
 
 /// Who is signed in with an atproto account (`/api/me`).
-pub type Me {
-  Me(did: String, handle: String)
-}
-
-/// What `/api/me` says about this visit: who is signed in, whether this
-/// copy has sign-in at all, and whether the visitor may save a profile. On
-/// the public copy only a signed-in member may, and it is their own.
-pub type Account {
-  Account(me: Option(Me), signin: Bool, can_edit: Bool)
-}
-
 /// The profile form as typed. The list fields stay raw text until save, so
 /// a comma or space you type isn't reformatted away under the cursor.
 pub type Draft {
@@ -579,23 +569,7 @@ fn get_status() -> Effect(Msg) {
 }
 
 fn get_me() -> Effect(Msg) {
-  let decoder = {
-    use signed_in <- decode.field("signed_in", decode.bool)
-    use signin <- decode.optional_field("signin", !site.readonly(), decode.bool)
-    use can_edit <- decode.optional_field(
-      "can_edit",
-      !site.readonly(),
-      decode.bool,
-    )
-    case signed_in {
-      False -> decode.success(Account(me: None, signin:, can_edit:))
-      True -> {
-        use did <- decode.field("did", decode.string)
-        use handle <- decode.field("handle", decode.string)
-        decode.success(Account(me: Some(Me(did:, handle:)), signin:, can_edit:))
-      }
-    }
-  }
+  let decoder = me_decoder(default: !site.readonly())
   rsvp.get("/api/me", rsvp.expect_json(decoder, ApiReturnedMe))
 }
 
