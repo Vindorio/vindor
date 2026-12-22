@@ -342,6 +342,31 @@ pub fn a_member_publishes_their_own_profile_test() {
   assert string.contains(members, "Alice Cabling LLC")
 }
 
+pub fn a_member_publishes_the_profile_their_browser_sends_test() {
+  let ctx = context("published-from-body", True)
+  let alice = sign_in(ctx, "did:plc:alice", "alice.example")
+  // Nothing saved on the server: the profile comes in the body, and its
+  // name is cleaned like a saved one.
+  let res =
+    simulate.request(http.Post, "/api/me/profile")
+    |> simulate.json_body(a_profile("  Alice Browser Cabling LLC  "))
+    |> as_member(alice)
+    |> router.handle(ctx)
+  assert res.status == 200
+  let members =
+    simulate.request(http.Get, "/api/members")
+    |> router.handle(ctx)
+    |> simulate.read_body
+  assert string.contains(members, "\"Alice Browser Cabling LLC\"")
+
+  // Signed out, a profile in the body is refused all the same.
+  let res =
+    simulate.request(http.Post, "/api/me/profile")
+    |> simulate.json_body(a_profile("Mallory Cabling LLC"))
+    |> router.handle(ctx)
+  assert res.status == 401
+}
+
 pub fn a_profile_is_capped_in_size_test() {
   let ctx = context("caps", True)
   let alice = sign_in(ctx, "did:plc:alice", "alice.example")

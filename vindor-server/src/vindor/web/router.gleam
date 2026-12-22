@@ -37,6 +37,8 @@
 //// GET or POST /unsubscribe/<token>      an email's unsubscribe link: see `vindor/web/unsubscribe`
 //// /oauth/…, GET /api/me, POST /api/me/profile, GET /api/records, GET /api/members
 ////                                       atproto sign-in and records: see `vindor/atproto/account`
+////                                       (POST /api/me/profile publishes the profile in its body,
+////                                       or the saved one when the body is `{}`)
 ////
 //// With `readonly` (VINDOR_READONLY=1, the public site) an `/api` request
 //// other than GET is refused with 403 before it reaches its handler, and
@@ -165,6 +167,27 @@ fn publishable(
       Error(
         "This is still the sample profile. Save your own first, then publish it.",
       )
+  }
+}
+
+/// The profile a member publishes: the one in the body when it is one (on
+/// the public copy it lives in their browser), else the one they saved.
+/// Only a member's body is read, so a visitor is still refused with 401.
+fn to_publish(
+  req: Request,
+  conn: sqlight.Connection,
+  who: Viewer,
+  next: fn(Result(db.Profile, String)) -> Response,
+) -> Response {
+  case who {
+    Member(did:, ..) -> {
+      use body <- wisp.require_json(req)
+      case decode.run(body, db.partner_decoder()) {
+        Ok(p) -> next(Ok(db.Partner(..clean_profile(p), did:)))
+        Error(_) -> next(publishable(conn, who))
+      }
+    }
+    Owner | Visitor -> next(publishable(conn, who))
   }
 }
 
@@ -390,14 +413,10 @@ fn api(req: Request, path: List(String), ctx: Context) -> Response {
     http.Get, ["me"] -> atproto.me(req, conn, ctx.atproto, who != Visitor)
     http.Post, ["me", "profile"] ->
       case ctx.atproto {
-        option.Some(auth) ->
-          atproto.publish_profile(
-            req,
-            conn,
-            auth,
-            ctx.pds(auth).put,
-            publishable(conn, who),
-          )
+        option.Some(auth) -> {
+          use profile <- to_publish(req, conn, who)
+          atproto.publish_profile(req, conn, auth, ctx.pds(auth).put, profile)
+        }
         option.None -> error(404, "sign-in is off on this copy")
       }
     http.Get, ["going"] -> going.list(req, conn, ctx.atproto)

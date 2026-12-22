@@ -343,7 +343,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     }
     UserClickedPublishProfile -> #(
       Model(..model, account_note: "Publishing your profile…"),
-      publish_profile(),
+      publish_profile(model.profile),
     )
     ApiPublishedProfile(Ok(uri)) -> #(
       Model(..model, account_note: "Published " <> uri),
@@ -612,10 +612,16 @@ fn get_me() -> Effect(Msg) {
 }
 
 /// Write your profile to your own atproto repo.
-fn publish_profile() -> Effect(Msg) {
+/// On the public copy the profile lives in this browser, so it goes along;
+/// elsewhere the server publishes the one it holds.
+fn publish_profile(profile: Remote(Profile)) -> Effect(Msg) {
+  let body = case profile, site.readonly() {
+    Loaded(p), True -> profile_body(p)
+    _, _ -> json.object([])
+  }
   rsvp.post(
     "/api/me/profile",
-    json.object([]),
+    body,
     rsvp.expect_json(decode.at(["uri"], decode.string), ApiPublishedProfile),
   )
 }
