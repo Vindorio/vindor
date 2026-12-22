@@ -32,6 +32,7 @@ import vindor/stats/screens
 import vindor/stats/store
 import vindor/stats/suggest
 import vindor/stats/supply
+import vindor/stats/timing
 import vindor/stats/txdot
 import vindor_core/contract.{type Contract, Contract}
 import vindor_core/stats/catalog
@@ -171,6 +172,118 @@ pub fn golden_set_reads_and_uses_known_routes_test() {
   assert list.all(golden, fn(g) {
     list.contains(["prime", "team", "pass"], g.expect)
   })
+}
+
+pub fn the_route_and_notice_sets_hold_about_fifty_rows_each_test() {
+  let assert Ok(golden) = eval.read_golden("priv/eval/golden.jsonl")
+  let assert Ok(labels) = eval.read_notice_golden("priv/eval/notices.jsonl")
+  assert list.length(golden) >= 50
+  assert list.length(labels) >= 50
+  // No pair or label is asked twice.
+  assert list.length(
+      list.unique(list.map(golden, fn(g) { #(g.business, g.contract) })),
+    )
+    == list.length(golden)
+  assert list.length(
+      list.unique(list.map(labels, fn(l) { #(l.contract, l.question) })),
+    )
+    == list.length(labels)
+}
+
+pub fn a_route_is_read_from_a_model_reply_test() {
+  assert eval.parse_route("Team") == Ok("team")
+  assert eval.parse_route("**prime**.") == Ok("prime")
+  assert eval.parse_route("I would pass on this one") == Ok("pass")
+  assert eval.parse_route("teamwork") == Error(Nil)
+  assert eval.parse_route("") == Error(Nil)
+}
+
+pub fn every_labelled_notice_question_has_a_plain_statement_test() {
+  let assert Ok(labels) = eval.read_notice_golden("priv/eval/notices.jsonl")
+  assert list.all(labels, fn(l) {
+    case eval.notice_statement(l.question) {
+      Ok(text) -> text != "" && !string.contains(text, "`notice`")
+      Error(Nil) -> False
+    }
+  })
+  assert eval.notice_statement("work_size") == Error(Nil)
+}
+
+fn route_reading(business, contract, route, rank) {
+  eval.RouteReading(business:, contract:, route:, rank:, tokens: 10, ms: 4)
+}
+
+pub fn route_scores_count_right_routes_and_rank_order_test() {
+  let golden = [
+    eval.Golden("A", "c1", "prime", ""),
+    eval.Golden("A", "c2", "team", ""),
+    eval.Golden("A", "c3", "pass", ""),
+    eval.Golden("B", "c1", "pass", ""),
+  ]
+  let readings = [
+    route_reading("A", "c1", "prime", 0.9),
+    route_reading("A", "c2", "pass", 0.2),
+    route_reading("A", "c3", "pass", 0.3),
+  ]
+  let judged = eval.join_routes(golden, readings)
+  // B has no reading, so it is left out rather than counted wrong.
+  assert list.length(judged) == 3
+  let scores = eval.score_routes(judged)
+  assert scores.right == 2
+  assert scores.by_label == [#("prime", 1, 1), #("team", 0, 1), #("pass", 1, 1)]
+  // c1 above c2 and above c3 are ordered; c2 (team) below c3 (pass) is not.
+  assert #(scores.ordered, scores.pairs) == #(2, 3)
+  assert scores.tokens == 30
+  let rules = eval.join_routes(golden, [route_reading("A", "c2", "team", 0.5)])
+  assert eval.agreement(judged, rules) == #(0, 1)
+}
+
+pub fn notice_scores_count_right_wrong_and_unsettled_test() {
+  let labels = [
+    eval.NoticeGolden("c1", "software", True, ""),
+    eval.NoticeGolden("c1", "onsite", False, ""),
+    eval.NoticeGolden("c2", "software", False, ""),
+  ]
+  let readings = [
+    eval.NoticeReading("c1", "software", 0.9, 5, 1),
+    eval.NoticeReading("c1", "onsite", 0.5, 5, 1),
+    eval.NoticeReading("c2", "software", 0.8, 5, 1),
+  ]
+  let scores = eval.score_notices(eval.join_notices(labels, readings))
+  assert #(scores.right, scores.wrong, scores.unsettled) == #(1, 1, 1)
+  assert scores.by_question == [#("software", 1, 2), #("onsite", 0, 1)]
+  assert float.loosely_equals(scores.brier, 0.3, 0.000001)
+}
+
+pub fn the_task_report_names_every_contender_and_the_bar_test() {
+  let golden = [eval.Golden("A", "c1", "prime", "")]
+  let labels = [eval.NoticeGolden("c1", "software", True, "")]
+  let routes = [
+    #(
+      "rules",
+      eval.join_routes(golden, [route_reading("A", "c1", "prime", 0.9)]),
+    ),
+  ]
+  let answers = [
+    #(
+      "jev",
+      eval.join_notices(labels, [
+        eval.NoticeReading("c1", "software", 0.2, 1000, 3),
+      ]),
+    ),
+  ]
+  let text =
+    eval.report(
+      golden,
+      labels,
+      routes,
+      answers,
+      dict.from_list([#("jev", 0.042)]),
+    )
+  assert string.contains(text, "| rules | 1 | 1/1 | 100.0% |")
+  assert string.contains(text, "Reaching 95.0%: **rules**.")
+  assert string.contains(text, "| jev | 1 | 0 | 1 | 0 | 0.0% |")
+  assert string.contains(text, "No contender reaches 95.0%.")
 }
 
 // --- monitor ------------------------------------------------------------------
@@ -1369,6 +1482,116 @@ pub fn federal_pages_test() {
   assert tile(page, "Firm fixed price") == doc.Share(1.0)
 }
 
+fn table_rows(page: doc.Document, title: String) -> List(List(doc.Value)) {
+  let assert Ok(table) = list.find(page.tables, fn(t) { t.title == title })
+  list.map(table.rows, fn(row) { list.map(row, fn(c) { c.value }) })
+}
+
+/// Growth is split by the reason recorded on each modification, over the
+/// awards whose growth is defined, and the types add up to the whole.
+pub fn growth_is_split_by_the_type_of_modification_test() {
+  use conn <- stats_memory
+  let assert Ok(award) = json.parse(award_sample, federal.award_decoder("A1"))
+  let assert Ok(#(actions, _)) =
+    json.parse(actions_sample, federal.actions_decoder())
+  let assert Ok(Nil) = federal.store_award(conn, award, actions, "now")
+  // No base action: its modifications are left out of the split.
+  let other = federal.Award(..award, id: "A2", piid: "X2")
+  let assert Ok(Nil) =
+    federal.store_award(conn, other, list.drop(actions, 1), "now")
+
+  let page = federal_pages.cost_overrun(conn)
+  assert table_rows(page, "Obligation growth, by type of modification")
+    == [
+      [
+        doc.Words("Supplemental agreement for work within scope"),
+        doc.Count(1),
+        doc.Count(1),
+        doc.Dollars(50.0),
+        doc.Share(0.5),
+      ],
+      [
+        doc.Words("Terminate for convenience (complete or partial)"),
+        doc.Count(1),
+        doc.Count(1),
+        doc.Dollars(0.0),
+        doc.Share(0.0),
+      ],
+      [
+        doc.Words("All modifications"),
+        doc.Count(2),
+        doc.Count(1),
+        doc.Dollars(50.0),
+        doc.Share(0.5),
+      ],
+    ]
+}
+
+/// Terminations are counted by kind, a kind with none shows zero, and each
+/// terminated award is listed with the date it was first terminated.
+pub fn terminations_are_counted_by_kind_test() {
+  use conn <- stats_memory
+  let assert Ok(award) = json.parse(award_sample, federal.award_decoder("A1"))
+  let assert Ok(#(actions, _)) =
+    json.parse(actions_sample, federal.actions_decoder())
+  let assert Ok(Nil) = federal.store_award(conn, award, actions, "now")
+  let other = federal.Award(..award, id: "A2", piid: "X2")
+  let assert Ok(Nil) =
+    federal.store_award(conn, other, list.drop(actions, 1), "now")
+  // A third award with no termination is not listed.
+  let assert Ok(Nil) =
+    federal.store_award(
+      conn,
+      federal.Award(..award, id: "A3", piid: "X3"),
+      list.take(actions, 2),
+      "now",
+    )
+
+  let page = federal_pages.contract_risk(conn)
+  assert table_rows(page, "Terminations, by kind")
+    == [
+      [
+        doc.Words("For default"),
+        doc.Words("E"),
+        doc.Count(0),
+        doc.Count(0),
+        doc.Dollars(0.0),
+      ],
+      [
+        doc.Words("For convenience"),
+        doc.Words("F"),
+        doc.Count(2),
+        doc.Count(2),
+        doc.Dollars(0.0),
+      ],
+      [
+        doc.Words("For cause"),
+        doc.Words("X"),
+        doc.Count(0),
+        doc.Count(0),
+        doc.Dollars(0.0),
+      ],
+    ]
+  let listed = table_rows(page, "Terminated awards")
+  assert list.map(listed, fn(row) { list.first(row) })
+    == [Ok(doc.Words("X1")), Ok(doc.Words("X2"))]
+  let assert [_, [_, _, _, kind, date, at_award, to_date]] = listed
+  assert kind == doc.Words("For convenience")
+  assert date == doc.Words("2021-03-01")
+  // No base action: nothing at award, not a guess.
+  assert at_award == doc.Words("—")
+  assert to_date == doc.Dollars(50.0)
+  let assert Ok(t) = list.find(page.tiles, fn(t) { t.label == "Terminated" })
+  assert string.contains(t.sub, "0 for default, 2 for convenience, 0 for cause")
+
+  // A cohort with no terminations has no termination tables.
+  use conn <- stats_memory
+  let assert Ok(Nil) =
+    federal.store_award(conn, award, list.take(actions, 2), "now")
+  let page = federal_pages.contract_risk(conn)
+  assert list.all(page.tables, fn(t) { t.title != "Terminated awards" })
+}
+
 /// The transaction file gives each award's ceiling at award: the value its
 /// one base action set.
 pub fn ceilings_come_from_the_base_action_test() {
@@ -2096,6 +2319,200 @@ pub fn suggestions_go_to_jev_or_this_computer_test() {
   let assert Error(_) = suggest.run(conn, fn(_) { Error("down") }, "later")
   let assert Error(_) = suggest.run(conn, fn(_) { Ok(#(1.5, "stub")) }, "later")
   assert store.readings(conn) == [#("U2-U3", 0.83, "stub")]
+}
+
+// --- stats: when each item's work is done ----------------------------------------
+
+fn item_timing(
+  description: String,
+  label: String,
+  confidence: Float,
+  reversed_label: String,
+  reversed_confidence: Float,
+) -> store.ItemTiming {
+  store.ItemTiming(
+    description:,
+    unit: "CY",
+    label:,
+    confidence:,
+    reversed_label:,
+    reversed_confidence:,
+    model: "stub",
+    at: "now",
+  )
+}
+
+/// The fixture's bids and items, with one item paid by the day.
+fn timing_fixture(conn: sqlight.Connection) -> Nil {
+  let assert Ok(bids) = txdot.parse_bids(txdot_sample)
+  let assert Ok(_) = txdot.store_bids(conn, bids, "now", "then")
+  let assert Ok(rows) = items.parse_items(txdot_item_sample)
+  let assert Ok(Nil) =
+    items.store_month(conn, items.digest("2026-01", rows), "9|x")
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "insert into txdot_line values ('0001-01-001', '2026-01-08', 4, '1-1', 'WORKING DAYS', '$/D', 1000.0);
+       insert into txdot_item values ('0001-01-001', '2026-01-08', 1, 4, 30.0, 1000.0);",
+      conn,
+    )
+  Nil
+}
+
+/// An answer is used only when both orders agree, each at the cutoff or
+/// above; a changed answer is dropped even when the model was sure.
+pub fn a_timing_label_is_used_only_when_both_orders_agree_with_confidence_test() {
+  assert timing.label(item_timing("A", "early", 0.7, "early", 0.95))
+    == Ok("early")
+  assert timing.label(item_timing("A", "early", 0.9, "late", 0.9))
+    == Error(timing.Flipped)
+  assert timing.label(item_timing("A", "early", 0.5, "late", 0.5))
+    == Error(timing.Flipped)
+  assert timing.label(item_timing("A", "early", 0.69, "early", 0.9))
+    == Error(timing.Unsure)
+  assert timing.label(item_timing("A", "early", 0.9, "early", 0.69))
+    == Error(timing.Unsure)
+}
+
+/// The largest items by bid dollars come first, and the list stops once
+/// their dollars reach the share asked for. Items paid by the day are out.
+pub fn timing_items_are_the_biggest_first_up_to_a_share_test() {
+  use conn <- stats_memory
+  timing_fixture(conn)
+  // ITEM 2: 1,500 + 4,000; ITEM 3: 5,000; ITEM 1: 1,200 + 2,000.
+  let all = timing.items(conn, 1.0)
+  assert list.map(all, fn(i) { i.description })
+    == ["ITEM 2", "ITEM 3", "ITEM 1"]
+  assert list.map(all, fn(i) { i.dollars }) == [5500.0, 5000.0, 3200.0]
+  assert list.map(timing.items(conn, 0.4), fn(i) { i.description })
+    == ["ITEM 2"]
+  assert list.map(timing.items(conn, 0.5), fn(i) { i.description })
+    == ["ITEM 2", "ITEM 3"]
+  assert timing.total_dollars(conn) == 13_700.0
+  // Only the item and its unit are sent.
+  assert json.to_string(timing.state("ITEM 2", "CY"))
+    == "{\"item\":\"ITEM 2\",\"unit\":\"CY\"}"
+}
+
+/// Each answer is stored beside its item; an answer that is not an option,
+/// or a failed call, stores nothing.
+pub fn timing_answers_are_stored_and_bad_ones_refused_test() {
+  use conn <- stats_memory
+  let asked = [
+    timing.Item("ITEM 1", "CY", 10.0),
+    timing.Item("ITEM 2", "CY", 5.0),
+  ]
+  let stub = fn(item: timing.Item) {
+    Ok(timing.Asked(
+      forward: #("early", 0.9),
+      reversed: #(
+        case item.description {
+          "ITEM 1" -> "early"
+          _ -> "late"
+        },
+        0.8,
+      ),
+      model: "stub",
+    ))
+  }
+  assert timing.run(conn, asked, stub, "now") == Ok(2)
+  let assert [one, two] = store.timings(conn)
+  assert one == item_timing("ITEM 1", "early", 0.9, "early", 0.8)
+  assert two == item_timing("ITEM 2", "early", 0.9, "late", 0.8)
+
+  let made_up = fn(_) {
+    Ok(timing.Asked(
+      forward: #("soon", 0.9),
+      reversed: #("early", 0.9),
+      model: "stub",
+    ))
+  }
+  let assert Error(_) =
+    timing.run(conn, [timing.Item("ITEM 3", "CY", 1.0)], made_up, "later")
+  let too_sure = fn(_) {
+    Ok(timing.Asked(
+      forward: #("early", 1.5),
+      reversed: #("early", 0.9),
+      model: "stub",
+    ))
+  }
+  let assert Error(_) =
+    timing.run(conn, [timing.Item("ITEM 3", "CY", 1.0)], too_sure, "later")
+  let assert Error(_) =
+    timing.run(
+      conn,
+      [timing.Item("ITEM 3", "CY", 1.0)],
+      fn(_) { Error("down") },
+      "later",
+    )
+  assert list.length(store.timings(conn)) == 2
+}
+
+pub fn timing_agreement_counts_only_items_with_a_used_label_test() {
+  let timings = [
+    item_timing("A", "early", 0.9, "early", 0.9),
+    item_timing("B", "late", 0.9, "late", 0.9),
+    item_timing("C", "late", 0.9, "early", 0.9),
+  ]
+  assert timing.agreement(timings, []) == #(0, 0)
+  assert timing.agreement(timings, [
+      #("A", "CY", "early"),
+      #("B", "CY", "throughout"),
+      // C's answer changed, so it has no label to agree with.
+      #("C", "CY", "late"),
+      #("D", "CY", "late"),
+    ])
+    == #(1, 2)
+}
+
+/// The early-work figures are a model reading: shown only once items are
+/// labelled, with the question as asked and how far the labels can be
+/// trusted. Every share is computed from the bids.
+pub fn early_work_is_a_model_reading_beside_the_question_test() {
+  use conn <- stats_memory
+  timing_fixture(conn)
+  let page = screens.unbalanced(conn)
+  assert page.readings == []
+
+  store.set_timing(conn, item_timing("ITEM 1", "early", 0.9, "early", 0.8))
+  store.set_timing(conn, item_timing("ITEM 2", "late", 0.95, "late", 0.9))
+  store.set_timing(conn, item_timing("ITEM 3", "early", 0.9, "late", 0.9))
+  let page = screens.unbalanced(conn)
+  let assert [reading] = page.readings
+  assert reading.question == timing.instructions
+  assert reading.options == timing.options()
+  assert reading.model == "stub"
+  let assert [unsure, flipped, cover, checked] = reading.checks
+  assert string.contains(unsure, "0.7")
+  assert string.contains(unsure, "; 0 items fell short")
+  assert string.contains(flipped, "1 items whose answer changed")
+  // ITEM 1 and ITEM 2: 8,700 of 13,700 dollars.
+  assert string.contains(cover, "64%")
+  assert string.contains(checked, "No one has checked")
+  let assert [doc.Ranges(rows: rows, ..), doc.Columns(bars: bars, ..)] =
+    reading.figures
+  // Low bid: 1,200 of 2,700 early; the estimate at its quantities: 1,000
+  // of 3,000; the other bid: 2,000 of 6,000.
+  let mid = fn(label: String) {
+    list.find(rows, fn(r) { r.label == label })
+    |> result.map(fn(r) { r.mid })
+  }
+  assert near(mid("Low bid"), 0.444444)
+  assert near(mid("Engineer's estimate"), 0.333333)
+  assert near(mid("Other bids"), 0.333333)
+  // 0.444 ÷ 0.333 = 1.33.
+  assert bars
+    == [
+      #("Under 0.5", 0.0),
+      #("0.5–0.8", 0.0),
+      #("0.8–1.25", 0.0),
+      #("1.25–2", 1.0),
+      #("2 and over", 0.0),
+    ]
+
+  store.set_timing_check(conn, "ITEM 1", "CY", "early", "now")
+  let assert [reading] = screens.unbalanced(conn).readings
+  let assert [_, _, _, checked] = reading.checks
+  assert checked == "A person checked 1 item by hand: 1 agree (100%)."
 }
 
 pub fn supply_page_without_data_test() {

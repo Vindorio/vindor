@@ -26,7 +26,7 @@ DB = vindor-server/vindor.db
 # Where a checkout of ui_system is, for `make ui-css` and `make vendor-ui`.
 UI_SYSTEM ?= $(HOME)/github/_gleam/ui_system
 
-.PHONY: import-unsubscribes run dev model client ui-css vendor-ui test eval eval-names eval-guide key data reset pull ingest alert daily leads leads-go stats-data stats-suggest replay backfill import-log picks numbers sources graph graph-vectors graph-check graph-pack browser-check
+.PHONY: import-unsubscribes run dev model client ui-css vendor-ui test eval eval-names eval-guide key data reset pull ingest alert daily leads leads-go candidates-read candidates-read-go stats-data stats-suggest stats-timing stats-timing-go stats-timing-check replay backfill import-log picks numbers sources graph graph-vectors graph-neighbours graph-neighbours-fresh graph-check graph-pack browser-check
 
 run: $(MODEL) $(BUNDLE)
 	cd vindor-server && $(GLEAM) run
@@ -83,7 +83,9 @@ ROOKERY_DATA ?= $(CURDIR)/vindor-server/build/rookery
 dev: $(MODEL) $(BUNDLE)
 	ROOKERY_DIR="$(ROOKERY_DIR)" ROOKERY_DATA="$(ROOKERY_DATA)" GLEAM="$(GLEAM)" scripts/dev.sh
 
-# Score the rules, and Jev when there is a key, against priv/eval/golden.jsonl.
+# The route and notice-question evals (priv/eval/golden.jsonl, notices.jsonl):
+# the rules, Jev when there is a key, and the models on this computer named by
+# VINDOR_LOCAL_ENDPOINT and VINDOR_LOCAL_MODELS. Scores go to docs/eval-report-tasks.md.
 eval: $(MODEL)
 	cd vindor-server && $(GLEAM) run -m vindor/matching/eval
 
@@ -163,6 +165,18 @@ graph:
 graph-vectors: $(MODEL)
 	cd vindor-server && $(GLEAM) run -m vindor/graph/embed
 
+# Find, for each live software award's description, the others whose vectors
+# are close (text_neighbours in graph.db), for the open candidates' shared-need
+# signal. Minutes the first time, seconds after; picks up where it stopped.
+# Run it after every make graph-vectors.
+graph-neighbours:
+	cd vindor-server && $(GLEAM) run -m vindor/graph/neighbours
+
+# The same from scratch: clears text_neighbours first, so the texts compared
+# earlier learn of the ones added since.
+graph-neighbours-fresh:
+	cd vindor-server && VINDOR_NEIGHBOURS_FRESH=1 $(GLEAM) run -m vindor/graph/neighbours
+
 # How much a graph search misses by not comparing every description: runs
 # each line of QUERIES both ways and says how many of the exact closest the
 # search found. ROLE is award (what companies won) or sub (what was subbed).
@@ -199,6 +213,14 @@ leads: $(MODEL)
 leads-go: $(MODEL)
 	cd vindor-server && VINDOR_LEADS_GO=1 $(GLEAM) run -m vindor/matching/leads
 
+# What Jev reading each open candidate would cost: a dry run that sends nothing.
+candidates-read:
+	cd vindor-server && $(GLEAM) run -m vindor/candidates/reading
+
+# Ask Jev what each open candidate is mainly for. Refused above VINDOR_CANDIDATES_MAX_USD (0.30).
+candidates-read-go:
+	cd vindor-server && VINDOR_CANDIDATES_GO=1 $(GLEAM) run -m vindor/candidates/reading
+
 # Fetch the open data behind the Stats pages into vindor-server/stats.db. `make reset`
 # does not touch that file.
 stats-data:
@@ -209,3 +231,18 @@ stats-data:
 # card's suggestion. A guess: it changes no number.
 stats-suggest:
 	cd vindor-server && $(GLEAM) run -m vindor/stats/suggest
+
+# When in the job each pay item's work is mostly done, as a model reads its description: a dry
+# run that says how many items would be asked and what it would cost, and sends nothing.
+stats-timing:
+	cd vindor-server && $(GLEAM) run -m vindor/stats/timing
+
+# Ask Jev (or, with VINDOR_JEV_ENDPOINT set, a model on this computer) and keep the labels. Shown
+# on the unbalanced bidding page as a model reading. Refused above VINDOR_TIMING_MAX_USD (0.25).
+stats-timing-go:
+	cd vindor-server && VINDOR_TIMING_GO=1 $(GLEAM) run -m vindor/stats/timing
+
+# Answer the same question by hand for a sample of the labelled items: the page shows how often
+# the model agrees with you.
+stats-timing-check:
+	cd vindor-server && $(GLEAM) run -m vindor/stats/timing_check

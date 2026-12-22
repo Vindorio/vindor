@@ -131,6 +131,9 @@ pub type Model {
     profile: Remote(Profile),
     editing: Bool,
     draft: Draft,
+    /// On the public copy: the visitor chose to look at the sample business
+    /// instead of telling Vindor about their own.
+    trying_sample: Bool,
     matches: Remote(Matches),
     query: String,
     kind: String,
@@ -186,6 +189,7 @@ fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       profile: NotAsked,
       editing: False,
       draft: blank_draft(),
+      trying_sample: False,
       matches: NotAsked,
       query: "",
       kind: "contract",
@@ -221,6 +225,17 @@ fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
   )
 }
 
+/// Whether Matches asks for your business before showing any matches: only
+/// on the public copy, to a visitor who has saved no business of their own
+/// and hasn't chosen to try the sample.
+pub fn asks_for_business(
+  readonly readonly: Bool,
+  own own: Bool,
+  trying_sample trying_sample: Bool,
+) -> Bool {
+  readonly && !own && !trying_sample
+}
+
 /// Load what the current screen needs and doesn't have yet. A deep link to
 /// Stats must not run the matches: that calls Jev.
 fn enter(model: Model) -> #(Model, Effect(Msg)) {
@@ -233,9 +248,16 @@ fn enter(model: Model) -> #(Model, Effect(Msg)) {
         NotAsked, Error(Nil) -> #(Loading, model.draft, get_profile())
         other, _ -> #(other, model.draft, effect.none())
       }
-      let #(matches, load_matches) = case model.matches {
-        NotAsked -> #(Loading, get_matches())
-        other -> #(other, effect.none())
+      // A visitor to the public copy with no business of their own yet is
+      // asked for one first: no matches until then.
+      let own = case profile {
+        Loaded(p) -> p.own
+        _ -> False
+      }
+      let asks = asks_for_business(site.readonly(), own, model.trying_sample)
+      let #(matches, load_matches) = case model.matches, asks {
+        NotAsked, False -> #(Loading, get_matches())
+        other, _ -> #(other, effect.none())
       }
       #(
         Model(..model, profile:, draft:, matches:),
@@ -263,14 +285,20 @@ fn enter(model: Model) -> #(Model, Effect(Msg)) {
       #(Model(..model, pursuit: page), effect.map(loading, PursuitMsg))
     }
     route.Alternatives -> {
-      let #(page, loading) = alternatives.enter(model.alternatives, None)
+      let #(page, loading) =
+        alternatives.enter(model.alternatives, None, alternatives_signin(model))
       #(
         Model(..model, alternatives: page),
         effect.map(loading, AlternativesMsg),
       )
     }
     route.Alternative(id:) -> {
-      let #(page, loading) = alternatives.enter(model.alternatives, Some(id))
+      let #(page, loading) =
+        alternatives.enter(
+          model.alternatives,
+          Some(id),
+          alternatives_signin(model),
+        )
       #(
         Model(..model, alternatives: page),
         effect.map(loading, AlternativesMsg),
@@ -295,6 +323,7 @@ pub type Msg {
   UserToggledNumbers
   UserClickedEdit
   UserClickedCancel
+  UserClickedTrySample
   UserClickedSave
   UserEditedName(String)
   UserEditedCapabilities(String)
@@ -328,15 +357,22 @@ pub type Msg {
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
   case msg {
-    ApiReturnedMe(Ok(account)) -> #(
-      Model(
-        ..model,
-        me: account.me,
-        signin: account.signin,
-        can_edit: account.can_edit || site.readonly(),
-      ),
-      effect.none(),
-    )
+    ApiReturnedMe(Ok(account)) -> {
+      let model =
+        Model(
+          ..model,
+          me: account.me,
+          signin: account.signin,
+          can_edit: account.can_edit || site.readonly(),
+        )
+      // The list may have been entered before we knew who is looking.
+      let news = case model.route, alternatives_signin(model) {
+        route.Alternatives, alternatives.SignedIn ->
+          effect.map(alternatives.load_news(), AlternativesMsg)
+        _, _ -> effect.none()
+      }
+      #(model, news)
+    }
     ApiReturnedMe(Error(_)) -> #(model, effect.none())
     GoingMsg(inner) -> {
       let #(page, then) = going.update(model.going, inner)
@@ -474,15 +510,39 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       effect.none(),
     )
     ApiReturnedStatus(Error(_)) -> #(model, effect.none())
-    ApiReturnedProfile(Ok(p)) -> #(
-      Model(..model, profile: Loaded(p), draft: to_draft(p)),
-      // A member whose profile the server already has: keep a copy in the
-      // browser, which the public copy reads from then on.
-      case site.readonly() && p.own {
-        True -> keep_locally(p)
-        False -> effect.none()
-      },
-    )
+    ApiReturnedProfile(Ok(p)) ->
+      case asks_for_business(site.readonly(), p.own, model.trying_sample) {
+        // The sample came back, but the visitor is asked for their own
+        // business first: an empty form.
+        True -> #(
+          Model(
+            ..model,
+            profile: Loaded(p),
+            draft: blank_draft(),
+            editing: True,
+          ),
+          effect.none(),
+        )
+        False -> {
+          // The matches wait for the profile only when enter held them back.
+          let #(matches, load_matches) = case model.matches {
+            NotAsked -> #(Loading, post_matches(p))
+            other -> #(other, effect.none())
+          }
+          #(
+            Model(..model, profile: Loaded(p), draft: to_draft(p), matches:),
+            effect.batch([
+              // A member whose profile the server already has: keep a copy
+              // in the browser, which the public copy reads from then on.
+              case site.readonly() && p.own {
+                True -> keep_locally(p)
+                False -> effect.none()
+              },
+              load_matches,
+            ]),
+          )
+        }
+      }
     ApiReturnedProfile(Error(e)) -> #(
       Model(..model, profile: Failed(describe(e))),
       effect.none(),
@@ -538,6 +598,22 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         _ -> model.draft
       }
       #(Model(..model, editing: False, draft:), effect.none())
+    }
+    UserClickedTrySample -> {
+      let draft = case model.profile {
+        Loaded(p) -> to_draft(p)
+        _ -> model.draft
+      }
+      #(
+        Model(
+          ..model,
+          draft:,
+          editing: False,
+          trying_sample: True,
+          matches: Loading,
+        ),
+        get_matches(),
+      )
     }
     UserClickedSave -> #(model, save_profile(from_draft(model.draft)))
     UserEditedName(v) -> #(
@@ -855,10 +931,6 @@ fn sidebar(model: Model) -> List(Element(Msg)) {
     route.Stats(screen) -> Some(screen)
     _ -> None
   }
-  let in_pursuits = case model.route {
-    route.Pursuits | route.Pursuit(_) -> True
-    _ -> False
-  }
   let in_alternatives = case model.route {
     route.Alternatives | route.Alternative(_) -> True
     _ -> False
@@ -883,10 +955,7 @@ fn sidebar(model: Model) -> List(Element(Msg)) {
       link(route.Search, "Search", model.route == route.Search),
       link(route.Alternatives, "Open alternatives", in_alternatives),
     ]),
-    shell.group([], "Work", [
-      link(route.Pursuits, "Pursuits", in_pursuits),
-      link(route.Monitor, "Monitor", model.route == route.Monitor),
-    ]),
+    // Pursuits and Monitor are hidden for now (T380): no links to them.
     shell.group([class("shell-group-stats")], "Stats", [
       stats_link(route.Overview, "Overview", in_overview),
       ..list.append(
@@ -1008,100 +1077,116 @@ fn matches_view(model: Model) -> Element(Msg) {
       [],
     ),
     profile_view(model),
-    kit.panel_with(
-      "Closest notices",
-      cluster.cluster([class("matches-actions"), cluster.tight()], [
-        button.button(
-          [
-            button.outline(),
-            button.small(),
-            event.on_click(UserToggledNumbers),
-          ],
-          [
-            html.text(case model.numbers {
-              True -> "Hide the numbers"
-              False -> "Show the numbers"
-            }),
-          ],
-        ),
-        case site.readonly() {
-          True -> element.none()
-          False ->
-            button.button(
-              [
-                button.small(),
-                event.on_click(UserClickedAskJev),
-                attribute.disabled(model.matches == Loading),
-              ],
-              [
-                html.text(case model.matches {
-                  Loading -> "Asking Jev…"
-                  _ -> "Ask Jev again"
-                }),
-              ],
-            )
-        },
-      ]),
-      [
-        case model.matches {
-          NotAsked -> element.none()
-          Loading ->
-            html.p([class("muted")], [
-              // Without a key the rules rank; say Jev only when Jev is asked.
-              html.text(case model.status {
-                Some(Status(jev: "live", ..)) -> "Jev is reading each notice…"
-                _ -> "Finding the closest notices…"
-              }),
-            ])
-          Failed(why) -> failure(why)
-          // Nothing to rank: say why, not "0 closest contracts".
-          Loaded(Matches(matches: [], ..)) ->
-            html.p([class("muted no-open")], [
-              html.text(
-                "No open notices. Every notice this copy holds is past its "
-                <> "deadline or no longer listed.",
-              ),
-            ])
-          Loaded(m) ->
-            stack.stack([], [
-              stack.stack([stack.packed()], [
-                html.p([class("muted")], [
-                  html.text(
-                    int.to_string(list.length(m.matches))
-                    <> " closest contracts, decided in "
-                    <> int.to_string(m.took_ms)
-                    <> " ms"
-                    <> agreement(m.matches),
-                  ),
-                ]),
-                case model.numbers {
-                  True ->
-                    html.p([class("muted small")], [
-                      html.text(
-                        "The numbers: each bar is the probability Jev gave that "
-                        <> "answer. A close call means the two most likely answers "
-                        <> "are within 20 points of each other.",
-                      ),
-                    ])
-                  False -> element.none()
-                },
-              ]),
-              stack.stack(
-                [class("match-list")],
-                list.map(m.matches, fn(match) {
-                  match_card(
-                    match,
-                    model.numbers,
-                    following(model, match.contract.id),
-                    going_view(model, match.contract.id),
-                  )
-                }),
-              ),
-            ])
-        },
-      ],
-    ),
+    case model.editing && asking(model) {
+      True -> element.none()
+      False -> notices_panel(model)
+    },
   ])
+}
+
+/// Whether this visitor is being asked for their business: the form shows
+/// in place of the matches.
+fn asking(model: Model) -> Bool {
+  case model.profile {
+    Loaded(p) -> asks_for_business(site.readonly(), p.own, model.trying_sample)
+    _ -> False
+  }
+}
+
+fn notices_panel(model: Model) -> Element(Msg) {
+  kit.panel_with(
+    "Closest notices",
+    cluster.cluster([class("matches-actions"), cluster.tight()], [
+      button.button(
+        [
+          button.outline(),
+          button.small(),
+          event.on_click(UserToggledNumbers),
+        ],
+        [
+          html.text(case model.numbers {
+            True -> "Hide the numbers"
+            False -> "Show the numbers"
+          }),
+        ],
+      ),
+      case site.readonly() {
+        True -> element.none()
+        False ->
+          button.button(
+            [
+              button.small(),
+              event.on_click(UserClickedAskJev),
+              attribute.disabled(model.matches == Loading),
+            ],
+            [
+              html.text(case model.matches {
+                Loading -> "Asking Jev…"
+                _ -> "Ask Jev again"
+              }),
+            ],
+          )
+      },
+    ]),
+    [
+      case model.matches {
+        NotAsked -> element.none()
+        Loading ->
+          html.p([class("muted")], [
+            // Without a key the rules rank; say Jev only when Jev is asked.
+            html.text(case model.status {
+              Some(Status(jev: "live", ..)) -> "Jev is reading each notice…"
+              _ -> "Finding the closest notices…"
+            }),
+          ])
+        Failed(why) -> failure(why)
+        // Nothing to rank: say why, not "0 closest contracts".
+        Loaded(Matches(matches: [], ..)) ->
+          html.p([class("muted no-open")], [
+            html.text(
+              "No open notices. Every notice this copy holds is past its "
+              <> "deadline or no longer listed.",
+            ),
+          ])
+        Loaded(m) ->
+          stack.stack([], [
+            stack.stack([stack.packed()], [
+              html.p([class("muted")], [
+                html.text(
+                  int.to_string(list.length(m.matches))
+                  <> " closest contracts, decided in "
+                  <> int.to_string(m.took_ms)
+                  <> " ms"
+                  <> agreement(m.matches),
+                ),
+              ]),
+              case model.numbers {
+                True ->
+                  html.p([class("muted small")], [
+                    html.text(
+                      "The numbers: each bar is the probability Jev gave that "
+                      <> "answer. A close call means the two most likely answers "
+                      <> "are within 20 points of each other.",
+                    ),
+                  ])
+                False -> element.none()
+              },
+            ]),
+            stack.stack(
+              [class("match-list")],
+              list.map(m.matches, fn(match) {
+                match_card(
+                  match,
+                  model.numbers,
+                  following(model, match.contract.id),
+                  going_view(model, match.contract.id),
+                )
+              }),
+            ),
+          ])
+      },
+    ],
+  )
 }
 
 /// A request that failed: the reason, in a danger alert.
@@ -1117,50 +1202,45 @@ fn profile_view(model: Model) -> Element(Msg) {
     Loading, _ -> html.p([class("muted")], [html.text("Loading profile…")])
     NotAsked, _ -> element.none()
     Failed(why), _ -> failure(why)
-    Loaded(_), True -> profile_form(model.draft)
-    Loaded(p), False ->
-      kit.panel_with(
-        case p.own, model.can_edit, model.signin {
-          True, _, _ -> "Matching for"
-          False, True, _ -> "Sample business. Edit it to make it yours"
-          False, False, True -> "Sample business. Sign in to match for your own"
-          False, False, False -> "Sample business"
-        },
-        case model.can_edit {
-          False -> element.none()
-          True ->
-            button.button(
-              [
-                button.outline(),
-                button.small(),
-                event.on_click(UserClickedEdit),
-              ],
-              [html.text("Edit")],
-            )
-        },
-        [
-          html.div([class("profile")], [
-            html.h2([class("profile-name")], [html.text(p.name)]),
-            html.p([class("profile-what")], [html.text(p.capabilities)]),
-            cluster.cluster(
-              [cluster.packed()],
-              list.flatten([
-                list.map(p.naics, fn(n) { chip("NAICS " <> n) }),
-                list.map(p.certifications, fn(c) { chip(string.uppercase(c)) }),
-                list.map(p.states, chip),
-                case p.first_contract {
-                  True -> [chip("first federal contract")]
-                  False -> []
-                },
-              ]),
-            ),
-          ]),
-        ],
-      )
+    Loaded(p), True -> profile_form(model.draft, p, asking(model))
+    Loaded(p), False -> profile_bar(p, model.can_edit)
   }
 }
 
-fn profile_form(d: Draft) -> Element(Msg) {
+/// The business the matches are for, in one line: its name, NAICS codes and
+/// certifications, and a button to change it.
+fn profile_bar(p: Profile, can_edit: Bool) -> Element(Msg) {
+  cluster.cluster(
+    [class("profile-bar"), cluster.tight()],
+    list.flatten([
+      [html.strong([class("profile-bar-name")], [html.text(p.name)])],
+      case p.own {
+        True -> []
+        False -> [
+          badge.badge([badge.outline(), role.base()], [
+            html.text("Sample business"),
+          ]),
+        ]
+      },
+      list.map(p.naics, fn(n) { chip("NAICS " <> n) }),
+      list.map(p.certifications, fn(c) { chip(string.uppercase(c)) }),
+      [html.span([class("spacer")], [])],
+      case can_edit {
+        False -> []
+        True -> [
+          button.button(
+            [button.outline(), button.small(), event.on_click(UserClickedEdit)],
+            [html.text("Change")],
+          ),
+        ]
+      },
+    ]),
+  )
+}
+
+/// The profile form. `asking`: the public copy asks a new visitor for their
+/// business, and offers the sample instead; there is nothing to cancel back to.
+fn profile_form(d: Draft, sample: Profile, asking: Bool) -> Element(Msg) {
   let text_field = fn(id, label, value, placeholder, on_input) {
     field.wired(
       [],
@@ -1181,7 +1261,34 @@ fn profile_form(d: Draft) -> Element(Msg) {
       },
     )
   }
-  kit.panel("Matching for", [
+  let title = case asking {
+    True -> "Tell Vindor about your business"
+    False -> "Matching for"
+  }
+  kit.panel(title, [
+    case asking {
+      False -> element.none()
+      True ->
+        html.div([class("profile-ask")], [
+          html.p([class("muted")], [
+            html.text(
+              "Vindor finds the open notices closest to what you do. "
+              <> "It keeps your business in this browser only.",
+            ),
+          ]),
+          button.button(
+            [
+              button.ghost(),
+              button.small(),
+              class("try-sample"),
+              event.on_click(UserClickedTrySample),
+            ],
+            [
+              html.text("Try it with a sample business (" <> sample.name <> ")"),
+            ],
+          ),
+        ])
+    },
     stack.stack([class("profile-form")], [
       text_field("profile-name", "Name", d.name, "", UserEditedName),
       field.wired(
@@ -1227,9 +1334,13 @@ fn profile_form(d: Draft) -> Element(Msg) {
       button.button([event.on_click(UserClickedSave)], [
         html.text("Save and ask Jev"),
       ]),
-      button.button([button.outline(), event.on_click(UserClickedCancel)], [
-        html.text("Cancel"),
-      ]),
+      case asking {
+        True -> element.none()
+        False ->
+          button.button([button.outline(), event.on_click(UserClickedCancel)], [
+            html.text("Cancel"),
+          ])
+      },
     ]),
   ])
 }
@@ -1249,10 +1360,13 @@ fn following(model: Model, id: String) -> Following {
   }
 }
 
+/// Pursuits are hidden for now (T380): no Track button, no links to them.
+const pursuits_shown = False
+
 /// Track a notice: it becomes a pursuit, and the alert email reminds you 7
 /// days and 2 days before it closes. A tracked notice links to its pursuit.
 fn track_button(id: String, state: Following) -> Element(Msg) {
-  case state, site.readonly() {
+  case state, site.readonly() || !pursuits_shown {
     _, True -> element.none()
     Tracked, False ->
       button.link(

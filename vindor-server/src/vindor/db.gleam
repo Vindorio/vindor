@@ -117,6 +117,18 @@ create table if not exists events (
 -- (`vindor/alternatives`): one row, replaced whole.
 create table if not exists alternatives_feed (
   fetched_at text not null, body text not null);
+-- News for the members who follow an open-alternatives entry
+-- (`vindor/alternatives/news`). A watch is when Vindor started looking on a
+-- member's behalf; each happening seen since has a row in follow_news,
+-- baseline 1 when it was already there at the watch (never shown).
+create table if not exists follow_watch (
+  did text not null, subject text not null, since text not null,
+  primary key (did, subject));
+create table if not exists follow_news (
+  did text not null, subject text not null, key text not null,
+  found_at text not null, baseline integer not null, body text not null,
+  primary key (did, subject, key));
+create index if not exists follow_news_found on follow_news (did, found_at);
 -- Live federal software awards the public could build in the open, built
 -- from the contract graph by the daily refresh (`vindor/candidates`) and
 -- replaced whole. One 0/1 column a signal, so filters and counts are SQL;
@@ -128,6 +140,7 @@ create table if not exists open_candidates (
   end_date text not null, signal_count integer not null,
   custom integer not null, one_way_in integer not null,
   long_hold integer not null, rebid_soon integer not null,
+  shared_need integer not null default 0,
   cited integer not null default 0, cited_entry text not null default '',
   not_competed integer not null, one_offer integer not null,
   signals text not null);
@@ -135,6 +148,20 @@ create index if not exists open_candidates_rank
   on open_candidates (signal_count desc, end_date);
 create index if not exists open_candidates_agency
   on open_candidates (agency, signal_count desc, end_date);
+-- Jev's reading of what an open candidate is mainly for
+-- (`vindor/candidates/reading`): one of its option keys, and how sure it is.
+-- Its own table, so the daily rebuild of open_candidates keeps it.
+create table if not exists candidate_readings (
+  piid text not null, office_code text not null,
+  mainly_for text not null, confidence real not null,
+  primary key (piid, office_code));
+-- For each open candidate with the shared-need signal, up to ten of the
+-- other offices that buy similar work, closest first (rank 0 the closest).
+-- Rebuilt with open_candidates.
+create table if not exists candidate_buyers (
+  piid text not null, office_code text not null, buyer_code text not null,
+  buyer_name text not null, buyer_agency text not null, rank integer not null,
+  primary key (piid, office_code, buyer_code));
 "
 
 pub fn open(path: String) -> Result(Connection, sqlight.Error) {
@@ -264,7 +291,7 @@ fn migrate_pursuit_events(conn: Connection) -> Result(Nil, sqlight.Error) {
   })
 }
 
-/// The cited-record signal, added after the first version.
+/// The cited-record and shared-need signals, added after the first version.
 fn migrate_open_candidates(conn: Connection) -> Result(Nil, sqlight.Error) {
   let have =
     sqlight.query(
@@ -277,6 +304,7 @@ fn migrate_open_candidates(conn: Connection) -> Result(Nil, sqlight.Error) {
   [
     #("cited", "integer not null default 0"),
     #("cited_entry", "text not null default ''"),
+    #("shared_need", "integer not null default 0"),
   ]
   |> list.filter(fn(column) { !list.contains(have, column.0) })
   |> list.try_each(fn(column) {

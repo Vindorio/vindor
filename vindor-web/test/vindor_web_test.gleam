@@ -14,6 +14,7 @@ import vindor_core/api/matches.{
   type Profile, Profile, profile_body, profile_decoder,
 }
 import vindor_core/api/pursuit as pursuit_api
+import vindor_web
 
 pub fn main() -> Nil {
   gleeunit.main()
@@ -31,9 +32,6 @@ pub fn route_round_trip_test() {
   [
     route.Matches,
     route.Search,
-    route.Pursuits,
-    route.Pursuit(id: "cb29214cd4324f6fa4ec1f569c543131"),
-    route.Monitor,
     route.Alternatives,
     route.Alternative(id: "acme-case-management"),
     route.Stats(route.Overview),
@@ -45,6 +43,13 @@ pub fn route_round_trip_test() {
   |> list.each(fn(r) {
     assert parse(route.to_path(r)) == r
   })
+}
+
+/// Pursuits and Monitor are hidden for now: their old paths land on Matches.
+pub fn hidden_screens_go_home_test() {
+  assert parse("/pursuits") == route.Matches
+  assert parse("/pursuits/cb29214cd4324f6fa4ec1f569c543131") == route.Matches
+  assert parse("/monitor") == route.Matches
 }
 
 pub fn unknown_paths_are_not_found_test() {
@@ -318,4 +323,88 @@ pub fn nothing_stored_or_garbage_is_no_saved_profile_test() {
   assert local.decode_saved("") == Error(Nil)
   assert local.decode_saved("not json") == Error(Nil)
   assert local.decode_saved("{\"name\":\"only a name\"}") == Error(Nil)
+}
+
+fn news(what: alternatives_api.Happening) -> alternatives_api.News {
+  alternatives_api.News(
+    entry: "example-co",
+    url: "https://example.org/alternatives/example-co/",
+    title: "Example Co",
+    key: "k",
+    found: "2026-12-22",
+    what:,
+  )
+}
+
+/// News for a follower reads as one plain line, and the panel names the
+/// entry and links to it; no news, no panel.
+pub fn news_for_a_follower_reads_in_words_test() {
+  let event =
+    alternatives_api.Event(
+      date: "2026-12",
+      kind: "overbudget",
+      text: "twice the first estimate",
+      vendor_named: True,
+      page: None,
+      sources: [],
+      wcbt_project: None,
+    )
+  assert alternatives.news_line(news(alternatives_api.NewEvent(event)))
+    == "Over budget: twice the first estimate"
+  let award =
+    alternatives_api.Award(
+      piid: "EX-NEAR",
+      office: None,
+      naics: None,
+      current_end: Some("2027-12-31"),
+      potential_end: None,
+      rebid_window: True,
+    )
+  assert alternatives.news_line(news(alternatives_api.RebidWindow(award)))
+    == "Contract EX-NEAR ends 2027-12-31, 6 to 18 months out: a rebid is likely"
+
+  let panel =
+    element.to_string(
+      alternatives.news_panel([news(alternatives_api.NewEvent(event))]),
+    )
+  assert string.contains(panel, "New on what you follow")
+  assert string.contains(panel, "href=\"/alternatives/example-co\"")
+  assert element.to_string(alternatives.news_panel([])) == ""
+}
+
+/// The public copy asks a visitor with no business of their own for one,
+/// before it shows any matches.
+pub fn a_visitor_without_a_business_is_asked_for_one_test() {
+  assert vindor_web.asks_for_business(
+    readonly: True,
+    own: False,
+    trying_sample: False,
+  )
+  // Once they have saved one, it is not asked again.
+  assert !vindor_web.asks_for_business(
+    readonly: True,
+    own: True,
+    trying_sample: False,
+  )
+}
+
+pub fn a_visitor_trying_the_sample_sees_matches_test() {
+  assert !vindor_web.asks_for_business(
+    readonly: True,
+    own: False,
+    trying_sample: True,
+  )
+}
+
+pub fn the_owners_own_copy_never_asks_for_a_business_test() {
+  assert !vindor_web.asks_for_business(
+    readonly: False,
+    own: False,
+    trying_sample: False,
+  )
+  assert !vindor_web.asks_for_business(
+    readonly: False,
+    own: True,
+    trying_sample: False,
+  )
 }

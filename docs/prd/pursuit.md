@@ -1,7 +1,9 @@
 # Vindor rebuilt in Gleam: the pursuit workspace
 
 Status: epic 1 built 2026-12-07 (T337). Epic 2 built 2026-12-22 (T338), in review; Jev
-itself not yet asked (see "Checked against an eval"). Epics 3 to 5 are planned, not started.
+itself not yet asked (see "Checked against an eval"). Epics 3 to 5 are planned, not started, except
+one piece of epic 4: in-app news for members who follow an open-alternatives entry (2026-12-22, on a
+branch).
 
 ## Why
 

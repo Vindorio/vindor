@@ -5,6 +5,7 @@
 //// at the bottom says how it was counted. No amount, price or rate of any
 //// award is on this page, and no contract here is called a failure.
 
+import gleam/float
 import gleam/int
 import gleam/list
 import gleam/result
@@ -76,6 +77,7 @@ pub fn signal_choices() -> List(#(String, String)) {
       "Same company there 8 years or more",
     ),
     #(candidates.kind_code(candidates.Rebid), "Ends in 6 to 18 months"),
+    #(candidates.kind_code(candidates.Shared), "Other offices buy similar work"),
     #(candidates.kind_code(candidates.Cited), "Cited record"),
   ]
 }
@@ -341,6 +343,14 @@ fn how_it_was_counted(listing: Listing) -> Element(msg) {
           "Ends in 6 to 18 months",
           "The current end date, or the potential one when that is empty, is 180 to 540 days away, so a rebid is likely.",
         ),
+        rule(
+          "Other offices buy similar work",
+          "At least "
+            <> int.to_string(candidates.shared_need_offices)
+            <> " other offices hold a live software contract whose description means nearly the same thing (cosine "
+            <> float.to_string(candidates.shared_need_cosine)
+            <> " or more between the two descriptions' vectors).",
+        ),
       ]),
       html.p([], [
         html.text(
@@ -364,6 +374,28 @@ fn how_it_was_counted(listing: Listing) -> Element(msg) {
         html.text("."),
       ]),
     ]),
+  ])
+}
+
+/// The shared-need chip, opening to the other offices that buy similar
+/// work: "Office name — Agency", closest first. A native disclosure, so no
+/// state.
+fn buyers(words: String, buyers: List(#(String, String))) -> Element(msg) {
+  html.details([class("candidate-buyers")], [
+    html.summary([], [kit.chip(words)]),
+    html.ul(
+      [],
+      list.map(buyers, fn(buyer) {
+        let text = case buyer.1 {
+          "" -> buyer.0
+          agency -> buyer.0 <> " — " <> agency
+        }
+        // Names in capitals read as small capitals, as in the office column.
+        html.li([attribute.classes([#("caps", kit.shouts(text))])], [
+          html.text(text),
+        ])
+      }),
+    ),
   ])
 }
 
@@ -397,7 +429,14 @@ fn candidate_row(candidate: Candidate) -> Element(msg) {
               html.a([attribute.href(wcbt_entry_url(candidate.cited_entry))], [
                 kit.chip(signal.1),
               ])
-            False -> kit.chip(signal.1)
+            False ->
+              case
+                signal.0 == candidates.kind_code(candidates.Shared),
+                candidate.buyers
+              {
+                True, [_, ..] -> buyers(signal.1, candidate.buyers)
+                _, _ -> kit.chip(signal.1)
+              }
           }
         }),
       ),

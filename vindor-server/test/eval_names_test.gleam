@@ -60,6 +60,37 @@ pub fn parse_chat_reads_content_and_tokens_test() {
   assert names.parse_chat("{\"error\":\"no\"}") == Error(Nil)
 }
 
+// --- a hosted model's reply -----------------------------------------------------
+
+pub fn hosted_body_asks_for_both_names_test() {
+  let body = names.hosted_body(pair("Acme Inc", True))
+  assert string.contains(body, "Acme Inc")
+  assert string.contains(body, names.hosted_model)
+  assert string.contains(body, "\"disabled\"")
+}
+
+pub fn parse_message_reads_text_and_input_tokens_test() {
+  let body =
+    "{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":\"92\"}],\"usage\":{\"input_tokens\":120,\"output_tokens\":1}}"
+  assert names.parse_message(body) == Ok(#("92", 120))
+}
+
+pub fn parse_message_defaults_tokens_when_usage_is_missing_test() {
+  let body =
+    "{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":\"3\"}]}"
+  assert names.parse_message(body) == Ok(#("3", 0))
+}
+
+pub fn parse_message_refuses_a_refusal_test() {
+  let body =
+    "{\"stop_reason\":\"refusal\",\"content\":[{\"type\":\"text\",\"text\":\"\"}]}"
+  assert names.parse_message(body) == Error(Nil)
+}
+
+pub fn parse_message_refuses_an_unexpected_shape_test() {
+  assert names.parse_message("{\"error\":\"no\"}") == Error(Nil)
+}
+
 // --- scoring ------------------------------------------------------------------
 
 pub fn join_drops_readings_for_pairs_no_longer_in_the_set_test() {

@@ -31,6 +31,8 @@
 ////                                       the old site's addresses: 301 to where they live now
 //// GET  /api/stats/…                     the Stats screens: see `vindor/stats/api`
 //// GET  /api/alternatives                the open-alternatives feed, with each company's live awards
+//// GET  /api/alternatives/news          what is new on the entries the signed-in member
+////                                       follows: see `vindor/alternatives/news`
 //// GET  /api/alternatives/<id>           one entry of it: see `vindor/alternatives`
 //// POST, DELETE /api/alternatives/<id>/follow   follow it, or stop: see `vindor/atproto/follow`
 //// POST, DELETE /api/alternatives/<id>/team     offer to team up on it, or withdraw the offer
@@ -68,6 +70,7 @@ import sqlight
 import vindor/alerts/alert
 import vindor/alerts/mailer
 import vindor/alternatives
+import vindor/alternatives/news
 import vindor/atproto/account as atproto
 import vindor/atproto/follow
 import vindor/atproto/going
@@ -493,6 +496,21 @@ fn open_alternatives(
       |> alternatives_api.listing_to_json
       |> ok
     }
+    // Before `[id]`: news for the member, none for a visitor.
+    http.Get, ["news"] ->
+      case ctx.atproto {
+        option.None -> error(404, "sign-in is off on this copy")
+        option.Some(auth) -> {
+          use conn <- sqlight.with_connection(ctx.db_path)
+          let items = case atproto.current(req, conn, auth) {
+            option.Some(session) -> news.for_member(conn, session.did, 50)
+            option.None -> []
+          }
+          ok(
+            alternatives_api.news_list_to_json(alternatives_api.NewsList(items:)),
+          )
+        }
+      }
     http.Get, [id] -> {
       use conn <- sqlight.with_connection(ctx.db_path)
       let viewer =

@@ -8,7 +8,9 @@
 //// 3. stats: the open data behind the Stats pages into stats.db;
 //// 4. alternatives: the open-alternatives feed at `VINDOR_ALTERNATIVES_URL`
 ////    into the database (skipped, not failed, while that is unset);
-//// 5. candidates: the open candidates, built from the contract graph
+//// 5. news: what is new on the open-alternatives entries members follow
+////    (`vindor/alternatives/news`), from the feed just stored;
+//// 6. candidates: the open candidates, built from the contract graph
 ////    (`vindor/candidates`; skipped, not failed, while there is no graph).
 ////
 //// Each step runs in a process of its own, so a crash in one is a failed
@@ -32,6 +34,7 @@ import gleam/time/timestamp.{type Timestamp}
 import simplifile
 import sqlight
 import vindor/alternatives
+import vindor/alternatives/news
 import vindor/candidates
 import vindor/config
 import vindor/db
@@ -114,8 +117,9 @@ pub fn run(deps: Deps) -> List(Step) {
   }
   let stats = step("stats", fn() { stats() })
   let alternatives = step("alternatives", fn() { fetch_alternatives(deps) })
+  let news = step("news", fn() { follower_news(deps) })
   let candidates = step("candidates", fn() { build_candidates(deps) })
-  let steps = [pull, ingest, stats, alternatives, candidates]
+  let steps = [pull, ingest, stats, alternatives, news, candidates]
   let ok = list.all(steps, fn(s) { s.ok })
   let summary = describe(steps)
   let ms = since_ms(started)
@@ -223,6 +227,18 @@ fn fetch_alternatives(deps: Deps) -> Result(String, String) {
       |> result.replace(int.to_string(list.length(feed.entries)) <> " entries")
     }
   }
+}
+
+/// Store what is new for the members who follow an entry. Without a graph
+/// file the awards are left out, not failed.
+fn follower_news(deps: Deps) -> Result(String, String) {
+  use conn <- result.try(
+    db.open(deps.db_path) |> result.map_error(fn(e) { e.message }),
+  )
+  let stored = news.refresh(conn, graph.path(), clock.today())
+  let _ = sqlight.close(conn)
+  use count <- result.map(stored |> result.map_error(fn(e) { e.message }))
+  int.to_string(count) <> " new for followers"
 }
 
 /// Build the open candidates from the contract graph. On any failure the

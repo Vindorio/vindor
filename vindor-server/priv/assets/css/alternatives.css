@@ -29,16 +29,18 @@
 /* --- One entry --------------------------------------------------------------- */
 
 .alternatives-record, .alternatives-projects, .alternatives-contracts,
-.alternatives-sources, .alternatives-join {
+.alternatives-sources, .alternatives-join, .alternatives-news {
   margin: 0; padding: 0; list-style: none;
 }
 /* Rows in a panel: ruled apart, the first without a rule. */
-.alternatives-event, .alternatives-project, .alternatives-contract, .alternatives-sources > li {
+.alternatives-event, .alternatives-project, .alternatives-contract, .alternatives-sources > li,
+.alternatives-news-item {
   display: grid; gap: var(--ui-space-2xs); padding: var(--ui-space-sm) 0;
   border-top: 1px solid var(--ui-border);
 }
 .alternatives-event:first-child, .alternatives-project:first-child,
-.alternatives-contract:first-child, .alternatives-sources > li:first-child {
+.alternatives-contract:first-child, .alternatives-sources > li:first-child,
+.alternatives-news-item:first-child {
   border-top: 0; padding-top: 0;
 }
 

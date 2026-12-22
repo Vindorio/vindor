@@ -58,7 +58,24 @@ live software awards at 1,430 offices. Of those, 11,821 are custom work, 19,291 
 
 Rank: number of signals 1–6, ties by the soonest end date. Signal 7 filters out awards the
 model reads as licences, hardware, staffing or telecom, and the page says how many it hid.
-Signals 5 and 7 arrive in later epics; until then the page lists what is built.
+Signal 7 arrives in a later epic; until then the page lists what is built.
+
+**Signal 5.** `make graph-neighbours` (after `make graph-vectors`) compares the vector of every
+live software award's description with every other and keeps, for each, its 50 closest at
+cosine 0.80 or more in `graph.db`'s `text_neighbours` table. A 5-minute sample (2026-12-22)
+averaged 13 rows a text, so about 550k rows and 13 MB in all; 2.2M rows if every text hit the
+cap. `make graph-neighbours-fresh` refills it so older texts learn of newer ones. The daily
+build counts, for each candidate, the other offices with a live software award among those
+neighbours, and the signal fires at three or more; with the cap of 50 the count is "at least".
+Measured on 300 random candidates (2026-12-22): at 0.75 a pair only
+shares a category ("software maintenance and support"), at 0.80 to 0.85 it is the same product
+or service ("Graykey license", "Adobe Creative Cloud renewal"), above 0.90 near-duplicates.
+Three other offices at 0.80 fires on about 5 to 6% of candidates (at 0.85, about 2%). Caveat:
+what clears 0.80 is mostly licences, renewals and telecom, the same product at many offices,
+rather than custom work; the chip will often sit on awards signal 7 later hides.
+The screen names those offices: the chip opens to a list of up to 10 of them (office and
+agency), closest first, then by name, never the candidate's own office. The build keeps them in
+`candidate_buyers` next to `open_candidates`.
 
 ## The screen
 
@@ -95,10 +112,13 @@ Before it runs:
 1. A hand-checked sample of 50 awards with the right answer, kept in the repo.
 2. A dry run that prints the request count and token estimate (`jev.estimate_tokens`) and asks
    nothing.
-3. The owner's yes with the dollar figure. Estimate: about 300 tokens a request, so 18,825
-   requests is about 5.7 million tokens, **about $0.24** at $0.042 a million, from the $4.99
-   prepaid balance that cannot be topped up. The dry run gives the real figure. Answers are
-   cached; asking again is free.
+3. The owner's yes with the dollar figure. The dry run (`make candidates-read`, 2026-12-22):
+   18,825 awards read as 18,068 distinct requests (awards with the same words are asked once),
+   about 8.27 million input tokens, **about $0.35** at $0.042 a million, from the $4.99
+   prepaid balance that cannot be topped up. The first guess of 300 tokens a request
+   ($0.24) was low: the six option descriptions ride on every request. Answers are cached;
+   asking again is free. Answers are kept in `candidate_readings`, by award, so the daily
+   rebuild of the candidates does not wipe them.
 4. After the run, the screen shows the sample agreement ("agreed with the hand check on 44 of
    50"). If it agrees on fewer than 40 of 50, the reading is not shown and the question is
    rewritten.

@@ -185,6 +185,12 @@ fn overrun_definitions() -> List(doc.Definition) {
       columns: [],
       note: "The closest measure to cost overrun this data holds. It still counts work added by a modification the same as a higher price for the same work.",
     ),
+    Definition(
+      term: "Type of modification",
+      formula: "The reason for modification recorded on each action after the base award: an option exercised, work added, a change order, funding only, a close-out, and so on. Growth it adds = the net obligation of a type's actions ÷ the obligations at award.",
+      columns: ["action_type", "action_type_description"],
+      note: "USAspending's action_type is the contract record's Reason for Modification. It names the kind of change, not whether it was planned or fairly priced.",
+    ),
     band_definition,
   ]
 }
@@ -419,20 +425,59 @@ pub fn cost_overrun(conn: Connection) -> Document {
         |> list.sort(fn(a, b) {
           int.compare(list.length(b.1), list.length(a.1))
         })
-      let type_rows =
-        list.map(by_type, fn(group) {
-          let #(name, rows) = group
-          [
-            doc.cell(Words(name)),
-            doc.cell(Count(list.length(rows))),
-            doc.cell(Count(
-              list.map(rows, fn(c) { c.0 }) |> list.unique |> list.length,
-            )),
-            doc.cell(
-              Dollars(math.sum(list.map(rows, fn(c) { { c.1 }.obligation }))),
-            ),
-          ]
+      // The same actions on the awards whose growth is defined. A type's net
+      // obligation over the obligations at award is the growth it adds, so
+      // the types add up to the cohort's growth.
+      let growth_changes =
+        list.flat_map(measured, fn(m) {
+          let #(h, _, _, _) = m
+          list.filter(h.actions, fn(a) { a.modification != "0" })
+          |> list.map(fn(a) { #(h.award.id, a) })
         })
+      let growth_row = fn(name: String, rows: List(#(String, federal.Action))) {
+        let net = math.sum(list.map(rows, fn(c) { { c.1 }.obligation }))
+        [
+          doc.cell(Words(name)),
+          doc.cell(Count(list.length(rows))),
+          doc.cell(Count(
+            list.map(rows, fn(c) { c.0 }) |> list.unique |> list.length,
+          )),
+          doc.cell(Dollars(net)),
+          doc.cell(case at_award >. 0.0 {
+            True -> Share(net /. at_award)
+            False -> Words("—")
+          }),
+        ]
+      }
+      let growth_by_type =
+        list.group(growth_changes, fn(c) {
+          sentence({ c.1 }.action_type_description)
+        })
+        |> dict.to_list
+        |> list.map(fn(g) {
+          #(g, math.sum(list.map(g.1, fn(c) { { c.1 }.obligation })))
+        })
+        |> list.sort(fn(a, b) {
+          float.compare(b.1, a.1)
+          |> order.break_tie(string.compare(a.0.0, b.0.0))
+        })
+        |> list.map(fn(g) { growth_row(g.0.0, g.0.1) })
+      let type_rows = case growth_changes {
+        [] -> []
+        _ ->
+          list.append(growth_by_type, [
+            growth_row("All modifications", growth_changes),
+          ])
+      }
+      let type_note =
+        "Over the "
+        <> thousands(list.length(measured))
+        <> " awards whose growth is defined. Growth it adds: the type's net obligation ÷ the obligations at award, so the types add up to the growth of all of them, "
+        <> case at_award >. 0.0 {
+          True -> percent({ to_date -. at_award } /. at_award)
+          False -> "—"
+        }
+        <> ". The type is the reason for modification the contracting officer recorded. It says what kind of change it was, not whether it was planned or whether the same work came to cost more."
 
       let by_dollars =
         list.sort(measured, fn(a, b) { float.compare(b.2 -. b.1, a.2 -. a.1) })
@@ -564,15 +609,16 @@ pub fn cost_overrun(conn: Connection) -> Document {
           ceiling_tables,
           [
             Table(
-              title: "Where the dollars moved, by type of action",
+              title: "Obligation growth, by type of modification",
               columns: [
-                Column("Type of action", False),
+                Column("Type of modification", False),
                 Column("Actions", True),
                 Column("Awards", True),
                 Column("Net obligation", True),
+                Column("Growth it adds", True),
               ],
               rows: type_rows,
-              note: "The type is the reason the contracting officer recorded. It does not say whether the change was planned.",
+              note: type_note,
             ),
             Table(
               title: "Awards with the largest growth in dollars",
@@ -593,6 +639,7 @@ pub fn cost_overrun(conn: Connection) -> Document {
         definitions: overrun_definitions(),
         references: [],
         matches: [],
+        readings: [],
         sources: catalog.for_problem(overrun_slug),
         deferred: txdot.deferrals(overrun_slug),
       )
@@ -628,9 +675,9 @@ fn risk_definitions() -> List(doc.Definition) {
     ),
     Definition(
       term: "Terminated",
-      formula: "The award has an action of type E (default), F (convenience) or X (cause).",
-      columns: ["action_type"],
-      note: "",
+      formula: "The award has an action of type E (default), F (convenience) or X (cause). Its kind is the type of that action; the date is the action date of the first one.",
+      columns: ["action_type", "action_date"],
+      note: "The types are the contract record's Reason for Modification, as USAspending publishes it.",
     ),
     band_definition,
   ]
@@ -698,6 +745,115 @@ pub fn contract_risk(conn: Connection) -> Document {
       let no_offers = count - list.length(with_offers)
       let one_offer = list.count(with_offers, fn(p) { p.1 == 1 })
       let terminated = list.count(all, federal.terminated)
+      // Each kind of termination: the awards that have it and its actions.
+      let kinds =
+        list.map(federal.termination_kinds, fn(kind) {
+          let #(code, name) = kind
+          let pairs =
+            list.flat_map(all, fn(h) {
+              federal.termination_actions(h)
+              |> list.filter(fn(a) { a.action_type == code })
+              |> list.map(fn(a) { #(h.award.id, a) })
+            })
+          #(code, name, pairs)
+        })
+      let kind_awards = fn(pairs: List(#(String, federal.Action))) {
+        list.map(pairs, fn(p) { p.0 }) |> list.unique |> list.length
+      }
+      let kind_words =
+        list.map(kinds, fn(k) {
+          thousands(kind_awards(k.2)) <> " " <> string.lowercase(k.1)
+        })
+        |> string.join(", ")
+      let kind_rows =
+        list.map(kinds, fn(k) {
+          let #(code, name, pairs) = k
+          [
+            doc.cell(Words(name)),
+            doc.cell(Words(code)),
+            doc.cell(Count(kind_awards(pairs))),
+            doc.cell(Count(list.length(pairs))),
+            doc.cell(
+              Dollars(math.sum(list.map(pairs, fn(p) { { p.1 }.obligation }))),
+            ),
+          ]
+        })
+      let kind_name = fn(code: String) {
+        list.key_find(federal.termination_kinds, code) |> result.unwrap(code)
+      }
+      let ended =
+        list.filter_map(all, fn(h) {
+          case federal.termination_actions(h) {
+            [] -> Error(Nil)
+            [first, ..] as actions -> Ok(#(h, first, actions))
+          }
+        })
+        |> list.sort(fn(a, b) {
+          string.compare({ a.1 }.action_date, { b.1 }.action_date)
+          |> order.break_tie(string.compare(
+            { a.0 }.award.piid,
+            { b.0 }.award.piid,
+          ))
+        })
+      let ended_rows =
+        list.take(ended, 25)
+        |> list.map(fn(e) {
+          let #(h, first, actions) = e
+          [
+            Cell(value: Words(h.award.piid), href: award_url(h.award.id)),
+            doc.cell(Words(h.award.sub_agency)),
+            doc.cell(Words(h.award.date_signed)),
+            doc.cell(Words(
+              list.map(actions, fn(a) { kind_name(a.action_type) })
+              |> list.unique
+              |> string.join(", "),
+            )),
+            doc.cell(Words(first.action_date)),
+            doc.cell(case federal.base(h) {
+              Ok(start) -> Dollars(start)
+              Error(Nil) -> Words("—")
+            }),
+            doc.cell(Dollars(federal.obligated(h))),
+          ]
+        })
+      let termination_tables = case ended {
+        [] -> []
+        _ -> [
+          Table(
+            title: "Terminations, by kind",
+            columns: [
+              Column("Kind", False),
+              Column("Action type", False),
+              Column("Awards", True),
+              Column("Actions", True),
+              Column("Net obligation of the actions", True),
+            ],
+            rows: kind_rows,
+            note: "A termination may be complete or partial, and the record does not say which. An award ended in part and then again counts under each kind it has. Default and cause end a contract because the contractor did not perform (cause is the form used for commercial products and services); convenience ends it because the government chose to, and is no finding against the contractor.",
+          ),
+          Table(
+            title: "Terminated awards",
+            columns: [
+              Column("Award", False),
+              Column("Agency", False),
+              Column("Signed", False),
+              Column("Kind", False),
+              Column("Terminated", False),
+              Column("At award", True),
+              Column("Obligated to date", True),
+            ],
+            rows: ended_rows,
+            note: case list.length(ended) > 25 {
+              True ->
+                "The first 25 of "
+                <> thousands(list.length(ended))
+                <> ", by the date of the first termination. "
+              False -> ""
+            }
+              <> "Terminated is the date of the first termination action. Each award links to its page on USAspending.gov.",
+          ),
+        ]
+      }
       let by_pricing = grouped(all, fn(h) { sentence(h.award.pricing) })
       let by_competed = grouped(all, fn(h) { sentence(h.award.competed) })
       let by_procedure = grouped(all, fn(h) { sentence(h.award.procedures) })
@@ -771,7 +927,9 @@ pub fn contract_risk(conn: Connection) -> Document {
           Tile(
             label: "Terminated",
             value: Count(terminated),
-            sub: "awards with a termination for default, convenience or cause: "
+            sub: "awards with a termination: "
+              <> kind_words
+              <> "; "
               <> percent_of(terminated, count)
               <> " of this cohort, not a rate for all federal contracts",
           ),
@@ -816,7 +974,7 @@ pub fn contract_risk(conn: Connection) -> Document {
             note: "",
           ),
         ],
-        tables: [
+        tables: list.append(termination_tables, [
           table(
             "By offers received",
             "Offers",
@@ -834,10 +992,11 @@ pub fn contract_risk(conn: Connection) -> Document {
               False -> ""
             },
           ),
-        ],
+        ]),
         definitions: risk_definitions(),
         references: [],
         matches: [],
+        readings: [],
         sources: catalog.for_problem(risk_slug),
         deferred: txdot.deferrals(risk_slug),
       )
