@@ -862,7 +862,7 @@ pub fn report(
       "# Eval report: name match",
       "Written by `make eval-names`. The rules are in [`prd/model-evals.md`](prd/model-evals.md).",
       int.to_string(list.length(pairs))
-        <> " pairs in `server/priv/eval/names.jsonl`. "
+        <> " pairs in `vindor-server/priv/eval/names.jsonl`. "
         <> labels,
       "## E1: are two names the same entity?",
       table,
