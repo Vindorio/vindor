@@ -79,6 +79,9 @@ Also `/stats` (overview), `/stats/sources` (every source with its verdict) and `
 - The question is asked of TypeSafe's Jev, or of a model on this computer when
   `VINDOR_JEV_ENDPOINT` names one; any other endpoint is refused (2026-12-07, T335). Only the
   registered company name is sent.
+- Tests run with `TYPESAFE_API_KEY` and `VINDOR_JEV_ENDPOINT` unset, so Jev is never called
+  from a test (2026-12-07, T335). A real run against hosted Jev is billed: ask before the
+  first one of each kind.
 - The default cohort for pages 3 and 4 is definitive contracts, NAICS 237310, awarded in
   FY2021, taken whole.
 - No NYC panel: the NYC bid tabulations hold unit prices without quantities, so bids cannot
