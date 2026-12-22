@@ -56,21 +56,22 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MEMBER = "browser-check.example"
 PROFILE = "io.vindor.teaming.profile"
 
-# A tab of the top bar that sticks out of the strip that holds the tabs.
+# A section link that sticks out of the sidebar (on a phone, the row of links
+# under the bar).
 CLIPPED = """
-const nav = document.querySelector('.ui-app-bar-nav');
+const nav = document.querySelector('.shell-sidebar');
 if (!nav) return [];
 const box = nav.getBoundingClientRect();
-return [...nav.querySelectorAll('.ui-app-bar-link')].filter(a => {
+return [...nav.querySelectorAll('.shell-link')].filter(a => {
   const r = a.getBoundingClientRect();
-  return r.left < box.left - 1 || r.right > box.right + 1;
+  return r.width && (r.left < box.left - 1 || r.right > box.right + 1);
 }).map(a => a.innerText);
 """
 
-# Two things in the top bar drawn on top of each other.
+# Two things in the top bar or the sidebar drawn on top of each other.
 OVERLAPS = """
 const all = [...document.querySelectorAll(
-  '.ui-app-bar-brand, .ui-app-bar-nav, .ui-app-bar-trailing > *')];
+  '.shell-header .brand, .shell-account > *, .shell-sidebar .shell-link')];
 const out = [];
 for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
   const a = all[i].getBoundingClientRect(), b = all[j].getBoundingClientRect();
@@ -174,11 +175,11 @@ class Walk:
             )
         over = self.b.js(OVERLAPS)
         if over:
-            raise BrowserError("drawn on top of each other in the top bar: " + "; ".join(over))
-        # The tabs scroll sideways on a screen too narrow for five of them.
+            raise BrowserError("drawn on top of each other in the bar or sidebar: " + "; ".join(over))
+        # On a phone the sidebar is a wrapped row of links; none may be cut off.
         clipped = self.b.js(CLIPPED) if self.width >= 360 else []
         if clipped:
-            raise BrowserError("tabs cut off in the top bar: " + ", ".join(clipped))
+            raise BrowserError("section links cut off in the sidebar: " + ", ".join(clipped))
 
     def go(self, path):
         self.b.go(self.site + path)
@@ -272,7 +273,7 @@ class Walk:
             ("Stats", "Six questions public data can answer"),
             ("Matches", "What to go after"),
         ]:
-            self.b.click(".ui-app-bar-link[href='%s']" % {"Matches": "/"}.get(tab, "/" + tab.lower()))
+            self.b.click(".shell-sidebar .shell-link[href='%s']" % {"Matches": "/"}.get(tab, "/" + tab.lower()))
             self.shows(words)
             self.page_is_sound()
 
@@ -312,8 +313,8 @@ class Walk:
         self.b.js("scrollTo(0, 0)")
         self.b.click(text="Edit")
         self.shows("What you do", "NAICS codes")
-        self.b.type(".page input", "Browser Check Builders")
-        self.b.type(".page textarea", "General contractor, 12 people, tenant fit-outs and small renovations.")
+        self.b.type(".shell-main input", "Browser Check Builders")
+        self.b.type(".shell-main textarea", "General contractor, 12 people, tenant fit-outs and small renovations.")
         self.b.click(text="Save and ask Jev")
         self.shows("Browser Check Builders")
         self.b.wait_for("SAMPLE BUSINESS", gone=True)
@@ -392,8 +393,8 @@ class Walk:
         self.b.js("scrollTo(0, 0)")
         self.b.click(text="Edit")
         self.shows("What you do", "NAICS codes")
-        self.b.type(".page input", name)
-        self.b.type(".page textarea", "Structural steel welding and field repairs, 8 people.")
+        self.b.type(".shell-main input", name)
+        self.b.type(".shell-main textarea", "Structural steel welding and field repairs, 8 people.")
         self.b.click(text="Save and ask Jev")
         self.shows(name)
         self.b.click(text="Publish profile")
