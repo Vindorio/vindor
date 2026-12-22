@@ -171,6 +171,118 @@ pub fn golden_set_reads_and_uses_known_routes_test() {
   })
 }
 
+pub fn the_route_and_notice_sets_hold_about_fifty_rows_each_test() {
+  let assert Ok(golden) = eval.read_golden("priv/eval/golden.jsonl")
+  let assert Ok(labels) = eval.read_notice_golden("priv/eval/notices.jsonl")
+  assert list.length(golden) >= 50
+  assert list.length(labels) >= 50
+  // No pair or label is asked twice.
+  assert list.length(
+      list.unique(list.map(golden, fn(g) { #(g.business, g.contract) })),
+    )
+    == list.length(golden)
+  assert list.length(
+      list.unique(list.map(labels, fn(l) { #(l.contract, l.question) })),
+    )
+    == list.length(labels)
+}
+
+pub fn a_route_is_read_from_a_model_reply_test() {
+  assert eval.parse_route("Team") == Ok("team")
+  assert eval.parse_route("**prime**.") == Ok("prime")
+  assert eval.parse_route("I would pass on this one") == Ok("pass")
+  assert eval.parse_route("teamwork") == Error(Nil)
+  assert eval.parse_route("") == Error(Nil)
+}
+
+pub fn every_labelled_notice_question_has_a_plain_statement_test() {
+  let assert Ok(labels) = eval.read_notice_golden("priv/eval/notices.jsonl")
+  assert list.all(labels, fn(l) {
+    case eval.notice_statement(l.question) {
+      Ok(text) -> text != "" && !string.contains(text, "`notice`")
+      Error(Nil) -> False
+    }
+  })
+  assert eval.notice_statement("work_size") == Error(Nil)
+}
+
+fn route_reading(business, contract, route, rank) {
+  eval.RouteReading(business:, contract:, route:, rank:, tokens: 10, ms: 4)
+}
+
+pub fn route_scores_count_right_routes_and_rank_order_test() {
+  let golden = [
+    eval.Golden("A", "c1", "prime", ""),
+    eval.Golden("A", "c2", "team", ""),
+    eval.Golden("A", "c3", "pass", ""),
+    eval.Golden("B", "c1", "pass", ""),
+  ]
+  let readings = [
+    route_reading("A", "c1", "prime", 0.9),
+    route_reading("A", "c2", "pass", 0.2),
+    route_reading("A", "c3", "pass", 0.3),
+  ]
+  let judged = eval.join_routes(golden, readings)
+  // B has no reading, so it is left out rather than counted wrong.
+  assert list.length(judged) == 3
+  let scores = eval.score_routes(judged)
+  assert scores.right == 2
+  assert scores.by_label == [#("prime", 1, 1), #("team", 0, 1), #("pass", 1, 1)]
+  // c1 above c2 and above c3 are ordered; c2 (team) below c3 (pass) is not.
+  assert #(scores.ordered, scores.pairs) == #(2, 3)
+  assert scores.tokens == 30
+  let rules = eval.join_routes(golden, [route_reading("A", "c2", "team", 0.5)])
+  assert eval.agreement(judged, rules) == #(0, 1)
+}
+
+pub fn notice_scores_count_right_wrong_and_unsettled_test() {
+  let labels = [
+    eval.NoticeGolden("c1", "software", True, ""),
+    eval.NoticeGolden("c1", "onsite", False, ""),
+    eval.NoticeGolden("c2", "software", False, ""),
+  ]
+  let readings = [
+    eval.NoticeReading("c1", "software", 0.9, 5, 1),
+    eval.NoticeReading("c1", "onsite", 0.5, 5, 1),
+    eval.NoticeReading("c2", "software", 0.8, 5, 1),
+  ]
+  let scores = eval.score_notices(eval.join_notices(labels, readings))
+  assert #(scores.right, scores.wrong, scores.unsettled) == #(1, 1, 1)
+  assert scores.by_question == [#("software", 1, 2), #("onsite", 0, 1)]
+  assert float.loosely_equals(scores.brier, 0.3, 0.000001)
+}
+
+pub fn the_task_report_names_every_contender_and_the_bar_test() {
+  let golden = [eval.Golden("A", "c1", "prime", "")]
+  let labels = [eval.NoticeGolden("c1", "software", True, "")]
+  let routes = [
+    #(
+      "rules",
+      eval.join_routes(golden, [route_reading("A", "c1", "prime", 0.9)]),
+    ),
+  ]
+  let answers = [
+    #(
+      "jev",
+      eval.join_notices(labels, [
+        eval.NoticeReading("c1", "software", 0.2, 1000, 3),
+      ]),
+    ),
+  ]
+  let text =
+    eval.report(
+      golden,
+      labels,
+      routes,
+      answers,
+      dict.from_list([#("jev", 0.042)]),
+    )
+  assert string.contains(text, "| rules | 1 | 1/1 | 100.0% |")
+  assert string.contains(text, "Reaching 95.0%: **rules**.")
+  assert string.contains(text, "| jev | 1 | 0 | 1 | 0 | 0.0% |")
+  assert string.contains(text, "No contender reaches 95.0%.")
+}
+
 // --- monitor ------------------------------------------------------------------
 
 /// A fresh database in memory, with the tables.

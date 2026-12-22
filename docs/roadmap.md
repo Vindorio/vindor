@@ -48,7 +48,7 @@ anything the page reads go in `vindor-core`, the rest in `vindor-server`.
 | Pursuits: track a notice to its result | `docs/prd/pursuit.md` | `T337` | In review |
 | Procurement stats | `docs/prd/stats.md` | `T319`, `T333`, `T335` | One step on `T319`; `T333` in review; `T335` in progress |
 | The page looks like the ui_system playground | none (plan in the epic) | `T463` | Decided 2026-12-21: a left sidebar replaces the top tabs (Stats' own tabs too), always the light theme, and every screen gets the playground's page header and panels. The `/find` pages followed in `T471`, done 2026-12-22 |
-| Each model tier chosen by an eval | `docs/prd/model-evals.md` | `T366` | The name-match eval has run (`docs/eval-report.md`); the other tiers have not |
+| Each model tier chosen by an eval | `docs/prd/model-evals.md` | `T366` | The name match (`docs/eval-report.md`) and, on 2026-12-22, the route and notice evals (`docs/eval-report-tasks.md`, 56 and 57 rows) have run for every contender. None reaches 95%: Jev is best (79% of routes, 93% of notice answers) but never picks prime. Optional step left: a hosted LLM as tier 3 |
 
 ## Next
 
