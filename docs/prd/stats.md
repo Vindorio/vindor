@@ -106,6 +106,15 @@ Also `/stats` (overview), `/stats/sources` (every source with its verdict) and `
     beside it, a confidence cutoff, and its agreement rate on a sample checked by hand.
 - A probability is put in words at the cutoffs TypeSafe suggests to start from: 0.7 and
   above reads as yes, 0.3 and below as no, anything between as unsure.
+- Early or late work is the first model reading (2026-12-22, T335). A model labels each pay
+  item early, late, throughout or unclear from its description, asked twice with the options
+  reversed; an answer under 0.7 or one that flips is dropped. Code computes every dollar share
+  from the labels: the early-work share of the low bid, the other bids and the engineer's
+  estimate, per letting. The labels cover the items that make up 90% of the bid dollars
+  (`VINDOR_TIMING_SHARE`). `make stats-timing` is a dry run that prints the count and cost;
+  `make stats-timing-go` is billed and refused above `VINDOR_TIMING_MAX_USD` (0.25); `make
+  stats-timing-check` is the hand check of up to 50 items. Until the owner approves the billed
+  run, the unbalanced bidding page shows no reading.
 
 ## Steps (on T319)
 1. Routes and the new look.

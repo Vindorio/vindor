@@ -1003,6 +1003,7 @@ pub fn build_with(
       ])
     ],
     matches: cards,
+    readings: [],
     definitions: definitions(),
     references: [],
     sources: catalog.for_problem(slug),

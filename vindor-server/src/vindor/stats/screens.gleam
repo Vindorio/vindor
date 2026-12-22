@@ -12,12 +12,14 @@ import gleam/int
 import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
+import gleam/order
 import gleam/result
 import gleam/string
 import sqlight.{type Connection}
 import vindor/stats/items.{type Priced, type Scored}
 import vindor/stats/ledger
 import vindor/stats/store
+import vindor/stats/timing
 import vindor/stats/txdot.{type Letting, thousands}
 import vindor_core/stats/catalog
 import vindor_core/stats/doc.{
@@ -503,6 +505,7 @@ pub fn bid_rigging(conn: Connection) -> Document {
         definitions: rigging_definitions(),
         references: papers.bid_rigging(),
         matches: [],
+        readings: [],
         sources: catalog.for_problem(rigging_slug),
         deferred: txdot.deferrals(rigging_slug),
       )
@@ -678,6 +681,7 @@ pub fn unbalanced(conn: Connection) -> Document {
           Ok(low /. estimate)
         })
       let heavier = list.count(against_estimate, fn(r) { r >. 1.0 })
+      let readings = timing_readings(conn)
       let mobilization_tiles = case low_shares {
         [] -> []
         _ -> [
@@ -723,7 +727,12 @@ pub fn unbalanced(conn: Connection) -> Document {
             ),
             expected: [],
             expected_label: "",
-            note: "Above 1, the low bid loads more of its price onto mobilization than the estimate does. Whether that is front-loading depends on when the item is paid, which the bid tabs do not say.",
+            note: case readings {
+              [] ->
+                "Above 1, the low bid loads more of its price onto mobilization than the estimate does. Whether that is front-loading depends on when the item is paid, which the bid tabs do not say."
+              _ ->
+                "Above 1, the low bid loads more of its price onto mobilization than the estimate does. The bid tabs do not say when an item is paid; the model reading below labels each item's work as early, late or throughout and compares the low bid's early-work share with the estimate's."
+            },
           ),
         ]
       }
@@ -849,11 +858,120 @@ pub fn unbalanced(conn: Connection) -> Document {
         definitions: unbalanced_definitions(),
         references: [],
         matches: [],
+        readings:,
         sources: catalog.for_problem(unbalanced_slug),
         deferred: txdot.deferrals(unbalanced_slug),
       )
     }
   }
+}
+
+/// The early-work reading: each item's work labelled early, late or
+/// throughout by a model, and every share computed here from the bids. None
+/// until a letting has labelled items.
+fn timing_readings(conn: Connection) -> List(doc.Reading) {
+  case timing.shares(conn) {
+    [] -> []
+    lettings -> {
+      let timings = store.timings(conn)
+      let dropped = fn(why: timing.Dropped) {
+        list.count(timings, fn(t) { timing.label(t) == Error(why) })
+      }
+      let estimate_shares = list.filter_map(lettings, fn(l) { l.estimate })
+      let low_shares = list.map(lettings, fn(l) { l.low })
+      let other_shares = list.flat_map(lettings, fn(l) { l.others })
+      let against_estimate =
+        list.filter_map(lettings, fn(l) {
+          use estimate <- result.try(l.estimate)
+          case estimate >. 0.0 {
+            True -> Ok(l.low /. estimate)
+            False -> Error(Nil)
+          }
+        })
+      let labelled =
+        timing.labelled_dollars(conn)
+        /. float.max(timing.total_dollars(conn), 1.0)
+      let #(agree, checked) =
+        timing.agreement(timings, store.timing_checks(conn))
+      [
+        doc.Reading(
+          title: "When the work is done: early-work share (model reading)",
+          model: models(timings),
+          question: timing.instructions,
+          options: timing.options(),
+          checks: [
+            "Only answers the model gave with confidence 0.7 or more are used; "
+              <> thousands(dropped(timing.Unsure))
+              <> " items fell short.",
+            "Each item was asked twice, with the options in reverse order; "
+              <> thousands(dropped(timing.Flipped))
+              <> " items whose answer changed were dropped.",
+            "The labels used cover "
+              <> timing.percent(labelled)
+              <> " of the bid dollars (items paid by the day are left out).",
+            case checked {
+              0 ->
+                "No one has checked a sample by hand yet (make stats-timing-check)."
+              _ ->
+                "A person checked "
+                <> thousands(checked)
+                <> case checked {
+                  1 -> " item"
+                  _ -> " items"
+                }
+                <> " by hand: "
+                <> thousands(agree)
+                <> " agree ("
+                <> timing.percent(int.to_float(agree) /. int.to_float(checked))
+                <> ")."
+            },
+          ],
+          figures: [
+            Ranges(
+              title: "Early work as a share of the labelled dollars",
+              x_label: "",
+              y_label: "Share of the labelled dollars",
+              unit: doc.Shares,
+              rows: [
+                band("Engineer's estimate", estimate_shares),
+                band("Low bid", low_shares),
+                band("Other bids", other_shares),
+              ]
+                |> result.values,
+              reference: None,
+              note: "Each share is the dollars on items labelled early over the dollars on items labelled early, late or throughout. Only items with a used label count; the estimate prices the low bid's quantities at the engineer's unit estimates.",
+            ),
+            Columns(
+              title: "The low bid's early-work share against the estimate's",
+              x_label: "Low bid's share ÷ the estimate's share",
+              y_label: "Lettings",
+              unit: doc.Counts,
+              bars: list.zip(
+                ["Under 0.5", "0.5–0.8", "0.8–1.25", "1.25–2", "2 and over"],
+                math.histogram(against_estimate, [0.0, 0.5, 0.8, 1.25, 2.0])
+                  |> list.map(int.to_float),
+              ),
+              expected: [],
+              expected_label: "",
+              note: "Above 1.25, the low bid put noticeably more of its money on early work than the estimate did, which is what front-loading looks like. It is a reading, not proof: the labels are a model's, and the bid tabs do not say when an item is paid.",
+            ),
+          ],
+        ),
+      ]
+    }
+  }
+}
+
+/// The model behind the labels: the most common first when there are several.
+fn models(timings: List(store.ItemTiming)) -> String {
+  list.group(timings, fn(t) { t.model })
+  |> dict.to_list
+  |> list.sort(fn(a, b) {
+    int.compare(list.length(b.1), list.length(a.1))
+    |> order.lazy_break_tie(fn() { string.compare(a.0, b.0) })
+  })
+  |> list.map(fn(pair) { pair.0 })
+  |> string.join(", ")
 }
 
 // --- one letting ----------------------------------------------------------------
@@ -1300,6 +1418,7 @@ pub fn letting(
     definitions: unbalanced_definitions(),
     references: [],
     matches: [],
+    readings: [],
     sources: list.filter(catalog.sources(), fn(s) { s.id == txdot.source_id }),
     deferred: flagged,
   ))

@@ -26,7 +26,7 @@ DB = vindor-server/vindor.db
 # Where a checkout of ui_system is, for `make ui-css` and `make vendor-ui`.
 UI_SYSTEM ?= $(HOME)/github/_gleam/ui_system
 
-.PHONY: import-unsubscribes run dev model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest replay backfill import-log picks numbers sources graph graph-vectors graph-check graph-pack browser-check
+.PHONY: import-unsubscribes run dev model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest stats-timing stats-timing-go stats-timing-check replay backfill import-log picks numbers sources graph graph-vectors graph-check graph-pack browser-check
 
 run: $(MODEL) $(BUNDLE)
 	cd vindor-server && $(GLEAM) run
@@ -204,3 +204,18 @@ stats-data:
 # card's suggestion. A guess: it changes no number.
 stats-suggest:
 	cd vindor-server && $(GLEAM) run -m vindor/stats/suggest
+
+# When in the job each pay item's work is mostly done, as a model reads its description: a dry
+# run that says how many items would be asked and what it would cost, and sends nothing.
+stats-timing:
+	cd vindor-server && $(GLEAM) run -m vindor/stats/timing
+
+# Ask Jev (or, with VINDOR_JEV_ENDPOINT set, a model on this computer) and keep the labels. Shown
+# on the unbalanced bidding page as a model reading. Refused above VINDOR_TIMING_MAX_USD (0.25).
+stats-timing-go:
+	cd vindor-server && VINDOR_TIMING_GO=1 $(GLEAM) run -m vindor/stats/timing
+
+# Answer the same question by hand for a sample of the labelled items: the page shows how often
+# the model agrees with you.
+stats-timing-check:
+	cd vindor-server && $(GLEAM) run -m vindor/stats/timing_check
