@@ -744,6 +744,8 @@ pub fn open_candidates_are_ranked_by_how_many_reasons_they_have_test() {
       rebid_soon: 2,
       two_or_more: 2,
     )
+  assert found.agencies
+    == [#("Department of Examples", 2), #("Department of Testing", 2)]
   assert found.rules_version == core_candidates.rules_version
   assert #(found.data_from, found.data_to) == #("2021-10-01", "2026-10-01")
   assert found.built != ""
@@ -796,6 +798,19 @@ pub fn open_candidates_filter_by_signal_and_agency_test() {
     )
   assert piids(at_testing) == ["OC-ONE"]
   assert at_testing.total == 2
+  // The agencies for the filter are over every candidate too.
+  assert at_testing.agencies
+    == [#("Department of Examples", 2), #("Department of Testing", 2)]
+  let rebid_at_examples =
+    read(
+      ctx,
+      get(
+        "/api/open-candidates?agency=Department%20of%20Examples&signal=rebid_soon",
+      ),
+      open_candidates_api.listing_decoder(),
+    )
+  assert piids(rebid_at_examples) == ["OC-TWO"]
+  assert rebid_at_examples.total == 1
 }
 
 pub fn an_unknown_signal_is_a_bad_request_test() {

@@ -53,6 +53,9 @@ pub type Listing {
     /// When the table was built, RFC 3339; "" when it never was.
     built: String,
     counts: Counts,
+    /// Each agency with how many candidates it has, whatever the filter:
+    /// most first, then by name, at most 40. For the page's agency filter.
+    agencies: List(#(String, Int)),
     /// How many candidates match the filter.
     total: Int,
     candidates: List(Candidate),
@@ -63,6 +66,13 @@ pub fn signal_to_json(signal: #(String, String)) -> Json {
   json.object([
     #("code", json.string(signal.0)),
     #("words", json.string(signal.1)),
+  ])
+}
+
+pub fn agency_to_json(agency: #(String, Int)) -> Json {
+  json.object([
+    #("name", json.string(agency.0)),
+    #("count", json.int(agency.1)),
   ])
 }
 
@@ -100,6 +110,7 @@ pub fn listing_to_json(listing: Listing) -> Json {
     #("data_to", json.string(listing.data_to)),
     #("built", json.string(listing.built)),
     #("counts", counts_to_json(listing.counts)),
+    #("agencies", json.array(listing.agencies, agency_to_json)),
     #("total", json.int(listing.total)),
     #("candidates", json.array(listing.candidates, candidate_to_json)),
   ])
@@ -109,6 +120,12 @@ pub fn signal_decoder() -> decode.Decoder(#(String, String)) {
   use code <- decode.field("code", decode.string)
   use words <- decode.field("words", decode.string)
   decode.success(#(code, words))
+}
+
+pub fn agency_decoder() -> decode.Decoder(#(String, Int)) {
+  use name <- decode.field("name", decode.string)
+  use count <- decode.field("count", decode.int)
+  decode.success(#(name, count))
 }
 
 pub fn candidate_decoder() -> decode.Decoder(Candidate) {
@@ -161,6 +178,7 @@ pub fn listing_decoder() -> decode.Decoder(Listing) {
   use data_to <- decode.field("data_to", decode.string)
   use built <- decode.field("built", decode.string)
   use counts <- decode.field("counts", counts_decoder())
+  use agencies <- decode.field("agencies", decode.list(agency_decoder()))
   use total <- decode.field("total", decode.int)
   use candidates <- decode.field("candidates", decode.list(candidate_decoder()))
   decode.success(Listing(
@@ -169,6 +187,7 @@ pub fn listing_decoder() -> decode.Decoder(Listing) {
     data_to:,
     built:,
     counts:,
+    agencies:,
     total:,
     candidates:,
   ))

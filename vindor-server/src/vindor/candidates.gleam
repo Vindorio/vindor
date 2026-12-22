@@ -29,6 +29,9 @@ pub const default_limit = 50
 
 pub const max_limit = 200
 
+/// How many agencies the listing names for the page's agency filter.
+const max_agencies = 40
+
 /// How many rows go into one insert.
 const chunk = 1000
 
@@ -353,6 +356,22 @@ pub fn listing(
     Ok([counts, ..]) -> counts
     _ -> Counts(0, 0, 0, 0, 0, 0)
   }
+  let agencies =
+    sqlight.query(
+      "select agency, count(*) as n from open_candidates
+       where agency != ''
+       group by agency
+       order by n desc, agency
+       limit ?1",
+      on: conn,
+      with: [sqlight.int(max_agencies)],
+      expecting: {
+        use name <- decode.field(0, decode.string)
+        use count <- decode.field(1, decode.int)
+        decode.success(#(name, count))
+      },
+    )
+    |> result.unwrap([])
   Listing(
     rules_version: db.setting(
       conn,
@@ -363,6 +382,7 @@ pub fn listing(
     data_to: db.setting(conn, "open_candidates_data_to", ""),
     built: db.setting(conn, "open_candidates_built", ""),
     counts:,
+    agencies:,
     total:,
     candidates: found,
   )

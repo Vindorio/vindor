@@ -312,6 +312,21 @@ class Walk:
         self.arrives("/alternatives/")
         self.shows("This entry on We Could've Built That", "Suggest a correction")
 
+    def open_source(self):
+        """Build in the open: the heading, then the list's "How it was
+        counted" panel once the list has loaded."""
+        self.go("/stats/open-source")
+        self.shows("Contracts the public could build in the open")
+        # The list loads after the page draws. Panel labels are drawn in
+        # capitals, and innerText reads them so.
+        deadline = time.time() + 10
+        while "HOW IT WAS COUNTED" not in self.b.text().upper():
+            if "built yet" in self.b.text():
+                raise Skip("the open-source list hasn't been built")
+            if time.time() > deadline:
+                raise BrowserError("the How it was counted panel never drew")
+            time.sleep(0.1)
+
     # --- signed in -------------------------------------------------------------
 
     def sign_in(self):
@@ -496,6 +511,7 @@ class Walk:
         self.step("4 trade: one industry's notices", self.trade_page)
         self.step("5 app: every tab draws", self.app_screens)
         self.step("6 alternatives: the list and an entry", self.alternatives)
+        self.step("6b open source: the list and how it was counted", self.open_source)
         self.step("7 sign in: as a made-up member", self.sign_in)
         self.step("8 going: post on a notice", self.going)
         self.step("9 take down: remove the post", self.take_down)

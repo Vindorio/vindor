@@ -56,6 +56,8 @@ pub type Model {
     review: Remote(List(Review)),
     /// The contracts the public could build in the open.
     open_source: Remote(Listing),
+    /// What the open-source list is narrowed to.
+    open_filters: open_source.Filters,
     /// The review page shows one page's items, or all of them when "".
     filter: String,
     /// The group whose answer is on its way to the server, or "".
@@ -79,7 +81,15 @@ pub type Msg {
   ApiReturnedPage(String, Result(Document, rsvp.Error(String)))
   ApiReturnedSources(Result(List(Source), rsvp.Error(String)))
   ApiReturnedReview(Result(List(Review), rsvp.Error(String)))
-  ApiReturnedOpenSource(Result(Listing, rsvp.Error(String)))
+  /// The reader picked an agency ("" for all) on the open-source list.
+  UserPickedOpenAgency(String)
+  /// The reader picked a signal code ("" for all) on the open-source list.
+  UserPickedOpenSignal(String)
+  /// The open-source list, for the filters it was asked with.
+  ApiReturnedOpenSource(
+    open_source.Filters,
+    Result(Listing, rsvp.Error(String)),
+  )
 }
 
 pub fn init() -> Model {
@@ -90,6 +100,7 @@ pub fn init() -> Model {
     sources: NotAsked,
     review: NotAsked,
     open_source: NotAsked,
+    open_filters: open_source.no_filters,
     filter: "",
     saving: "",
     not_saved: "",
@@ -148,13 +159,7 @@ pub fn enter(model: Model, screen: StatsRoute) -> #(Model, Effect(Msg)) {
       case wanted(model.open_source) {
         True -> #(
           Model(..model, open_source: Loading),
-          rsvp.get(
-            "/api/open-candidates?limit=" <> int.to_string(open_source.limit),
-            rsvp.expect_json(
-              open_candidates.listing_decoder(),
-              ApiReturnedOpenSource,
-            ),
-          ),
+          fetch_open_source(model.open_filters),
         )
         False -> #(model, effect.none())
       }
@@ -220,6 +225,17 @@ fn page_state(model: Model, slug: String) -> Remote(Document) {
   }
 }
 
+/// Ask for the open-source list under `filters`.
+fn fetch_open_source(filters: open_source.Filters) -> Effect(Msg) {
+  rsvp.get(
+    open_source.path(filters),
+    rsvp.expect_json(open_candidates.listing_decoder(), ApiReturnedOpenSource(
+      filters,
+      _,
+    )),
+  )
+}
+
 fn settle(result: Result(a, rsvp.Error(String))) -> Remote(a) {
   case result {
     Ok(value) -> Loaded(value)
@@ -250,10 +266,21 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       Model(..model, review: settle(result)),
       effect.none(),
     )
-    ApiReturnedOpenSource(result) -> #(
-      Model(..model, open_source: settle(result)),
-      effect.none(),
-    )
+    // A new filter fetches again; the list on screen stays until the
+    // answer comes, and an answer for filters since changed is dropped.
+    UserPickedOpenAgency(agency) -> {
+      let filters = open_source.Filters(..model.open_filters, agency:)
+      #(Model(..model, open_filters: filters), fetch_open_source(filters))
+    }
+    UserPickedOpenSignal(signal) -> {
+      let filters = open_source.Filters(..model.open_filters, signal:)
+      #(Model(..model, open_filters: filters), fetch_open_source(filters))
+    }
+    ApiReturnedOpenSource(filters, result) ->
+      case filters == model.open_filters {
+        True -> #(Model(..model, open_source: settle(result)), effect.none())
+        False -> #(model, effect.none())
+      }
     UserGaveVerdict(id:, answer:) -> #(
       Model(..model, saving: id, not_saved: ""),
       rsvp.post(
@@ -385,7 +412,13 @@ pub fn view(model: Model) -> Element(Msg) {
           )),
           neighbours(titles(model), route.slug(problem)),
         ])
-      route.OpenSource -> open_source.view(model.open_source)
+      route.OpenSource ->
+        open_source.view(
+          model.open_source,
+          model.open_filters,
+          on_agency: UserPickedOpenAgency,
+          on_signal: UserPickedOpenSignal,
+        )
       route.Sources -> remote_view(model.sources, sources_page)
       route.Review ->
         remote_view(model.review, review_page(_, model.filter, titles(model)))

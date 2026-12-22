@@ -18,6 +18,10 @@ pub fn an_open_candidates_listing_reads_back_whole_test() {
         rebid_soon: 19_466,
         two_or_more: 17_600,
       ),
+      agencies: [
+        #("Department of Health and Human Services (HHS)", 1),
+        #("Department of Testing", 0),
+      ],
       total: 1,
       candidates: [
         Candidate(
@@ -54,6 +58,7 @@ pub fn an_empty_listing_reads_back_test() {
       data_to: "",
       built: "",
       counts: Counts(0, 0, 0, 0, 0, 0),
+      agencies: [],
       total: 0,
       candidates: [],
     )
