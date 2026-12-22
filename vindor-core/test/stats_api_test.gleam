@@ -128,6 +128,18 @@ fn sample() -> doc.Document {
         suggestion: Error(Nil),
       ),
     ],
+    readings: [
+      doc.Reading(
+        title: "reading",
+        model: "jev",
+        question: "When?",
+        options: [#("early", "first"), #("late", "last")],
+        checks: ["Only answers at 0.7 or more are used."],
+        figures: [
+          doc.Bars(title: "b", unit: doc.Shares, rows: [#("a", 0.5)], note: ""),
+        ],
+      ),
+    ],
   )
 }
 
@@ -149,6 +161,20 @@ pub fn a_document_reads_back_whole_test() {
   assert list.length(got.sources) == list.length(sent.sources)
   assert list.length(got.deferred) == list.length(sent.deferred)
   assert list.length(got.matches) == 2
+}
+
+pub fn a_model_reading_keeps_its_question_and_checks_test() {
+  let assert Ok(got) =
+    sample()
+    |> doc.to_json
+    |> json.to_string
+    |> json.parse(api.document_decoder())
+  let assert [reading] = got.readings
+  assert reading.model == "jev"
+  assert reading.question == "When?"
+  assert reading.options == [#("early", "first"), #("late", "last")]
+  assert reading.checks == ["Only answers at 0.7 or more are used."]
+  assert list.length(reading.figures) == 1
 }
 
 pub fn every_value_keeps_its_kind_test() {

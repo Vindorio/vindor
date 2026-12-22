@@ -260,25 +260,36 @@ pub fn parse_chat(body: String) -> Result(#(String, Int), Nil) {
 
 fn local_contender(app: Connection, url: String, model: String) -> Contender {
   Contender(name: model, price: 0.0, ask: fn(pair) {
-    let body = local_body(model, pair)
-    let key =
-      crypto.hash(crypto.Sha256, bit_array.from_string(url <> "\n" <> body))
-      |> bit_array.base16_encode
-    use text <- result.try(case db.cached(app, key) {
-      Ok(text) -> Ok(text)
-      Error(Nil) -> {
-        use text <- result.try(post(url, body, []))
-        db.cache(app, key, text)
-        Ok(text)
-      }
-    })
-    use #(content, tokens) <- result.try(
-      parse_chat(text) |> result.replace_error("unexpected reply"),
-    )
+    use #(content, tokens) <- result.try(local_chat(
+      app,
+      url,
+      local_body(model, pair),
+    ))
     parse_percent(content)
     |> result.map(fn(p) { #(p, tokens) })
     |> result.replace_error("no number in: " <> string.slice(content, 0, 60))
   })
+}
+
+/// Send one chat request to a model on this computer, or read its answer
+/// from the cache: the reply's text and prompt tokens.
+pub fn local_chat(
+  app: Connection,
+  url: String,
+  body: String,
+) -> Result(#(String, Int), String) {
+  let key =
+    crypto.hash(crypto.Sha256, bit_array.from_string(url <> "\n" <> body))
+    |> bit_array.base16_encode
+  use text <- result.try(case db.cached(app, key) {
+    Ok(text) -> Ok(text)
+    Error(Nil) -> {
+      use text <- result.try(post(url, body, []))
+      db.cache(app, key, text)
+      Ok(text)
+    }
+  })
+  parse_chat(text) |> result.replace_error("unexpected reply")
 }
 
 /// A JSON POST. `headers` are added on top of `content-type`, for anything
@@ -677,7 +688,7 @@ fn write_readings(path: String, readings: List(Reading)) -> Nil {
 
 // --- the run ------------------------------------------------------------------
 
-fn env(name: String) -> Option(String) {
+pub fn env(name: String) -> Option(String) {
   case config.get(name) |> result.map(string.trim) {
     Ok(value) if value != "" -> Some(value)
     _ -> None
@@ -830,7 +841,7 @@ pub fn main() -> Nil {
   io.println("wrote docs/eval-report.md")
 }
 
-fn slug(name: String) -> String {
+pub fn slug(name: String) -> String {
   string.lowercase(name)
   |> string.to_graphemes
   |> list.map(fn(g) {
@@ -1012,7 +1023,7 @@ pub fn report(
       "# Eval report: name match",
       "Written by `make eval-names`. The rules are in [`prd/model-evals.md`](prd/model-evals.md).",
       int.to_string(list.length(pairs))
-        <> " pairs in `server/priv/eval/names.jsonl`. "
+        <> " pairs in `vindor-server/priv/eval/names.jsonl`. "
         <> labels,
       "## E1: are two names the same entity?",
       table,
