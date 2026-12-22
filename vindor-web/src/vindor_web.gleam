@@ -868,10 +868,6 @@ fn sidebar(model: Model) -> List(Element(Msg)) {
     route.Stats(screen) -> Some(screen)
     _ -> None
   }
-  let in_pursuits = case model.route {
-    route.Pursuits | route.Pursuit(_) -> True
-    _ -> False
-  }
   let in_alternatives = case model.route {
     route.Alternatives | route.Alternative(_) -> True
     _ -> False
@@ -896,10 +892,7 @@ fn sidebar(model: Model) -> List(Element(Msg)) {
       link(route.Search, "Search", model.route == route.Search),
       link(route.Alternatives, "Open alternatives", in_alternatives),
     ]),
-    shell.group([], "Work", [
-      link(route.Pursuits, "Pursuits", in_pursuits),
-      link(route.Monitor, "Monitor", model.route == route.Monitor),
-    ]),
+    // Pursuits and Monitor are hidden for now (T380): no links to them.
     shell.group([class("shell-group-stats")], "Stats", [
       stats_link(route.Overview, "Overview", in_overview),
       ..list.append(
@@ -1262,10 +1255,13 @@ fn following(model: Model, id: String) -> Following {
   }
 }
 
+/// Pursuits are hidden for now (T380): no Track button, no links to them.
+const pursuits_shown = False
+
 /// Track a notice: it becomes a pursuit, and the alert email reminds you 7
 /// days and 2 days before it closes. A tracked notice links to its pursuit.
 fn track_button(id: String, state: Following) -> Element(Msg) {
-  case state, site.readonly() {
+  case state, site.readonly() || !pursuits_shown {
     _, True -> element.none()
     Tracked, False ->
       button.link(

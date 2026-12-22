@@ -92,9 +92,8 @@ pub fn parse(uri: Uri) -> Route {
   case uri.path_segments(uri.path) {
     [] | ["matches"] -> Matches
     ["search"] -> Search
-    ["pursuits"] -> Pursuits
-    ["pursuits", id] -> Pursuit(id:)
-    ["monitor"] -> Monitor
+    // Pursuits and Monitor are hidden for now (T380): their paths go home.
+    ["pursuits"] | ["pursuits", _] | ["monitor"] -> Matches
     ["alternatives"] -> Alternatives
     ["alternatives", id] -> Alternative(id:)
     ["stats"] -> Stats(Overview)

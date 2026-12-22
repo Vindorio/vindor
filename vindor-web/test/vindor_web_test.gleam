@@ -31,9 +31,6 @@ pub fn route_round_trip_test() {
   [
     route.Matches,
     route.Search,
-    route.Pursuits,
-    route.Pursuit(id: "cb29214cd4324f6fa4ec1f569c543131"),
-    route.Monitor,
     route.Alternatives,
     route.Alternative(id: "acme-case-management"),
     route.Stats(route.Overview),
@@ -45,6 +42,13 @@ pub fn route_round_trip_test() {
   |> list.each(fn(r) {
     assert parse(route.to_path(r)) == r
   })
+}
+
+/// Pursuits and Monitor are hidden for now: their old paths land on Matches.
+pub fn hidden_screens_go_home_test() {
+  assert parse("/pursuits") == route.Matches
+  assert parse("/pursuits/cb29214cd4324f6fa4ec1f569c543131") == route.Matches
+  assert parse("/monitor") == route.Matches
 }
 
 pub fn unknown_paths_are_not_found_test() {
