@@ -1,6 +1,6 @@
 # Roadmap
 
-**Last updated:** 2026-12-21
+**Last updated:** 2026-12-22
 
 The one page that says where Vindor is going and what is being worked on. Each piece of work has
 a PRD in `docs/prd/`. Ids like `T370` are epics on the owner's task board.
@@ -67,7 +67,7 @@ Each gets its PRD read again, or written, before work starts.
 
 | Work | PRD | Epic | What is already decided |
 |---|---|---|---|
-| The open data platform | `docs/prd/open-data-platform.md` (to be written) | `T379` | Added by the owner 2026-12-12, to run after rookery. Scope not written yet: its first step is the PRD. The open stream below, the published vectors and the Stats data are the parts that exist or are planned |
+| The open data platform | `docs/prd/open-data-platform.md` (draft 2026-12-22, for the owner's review) | `T379` | Added by the owner 2026-12-12, to run after rookery. The PRD proposes: a `/data` catalog (schema.org and DCAT-US), every table the site reads as paged JSON lines the way `/vectors/` works, and a government event log so notice versions stop being lost. Three epics (D1 catalog, D2 downloads, D3 event log), created when the owner approves. Later (added 2026-12-22 from the owner's data-hub note): D4 API keys, D5 a read-only MCP server, D6 a knowledge base; the bid-writing model the note names is an open question, not a milestone. Waits on the owner's decision on prices (the PRD proposes holding the rule) and on the licence (CC0 proposed) |
 | Open alternatives: vendors with a cited record of failure, paired with open-source replacements | `docs/prd/open-alternatives.md` | `T466` → `T464` → `T467` → `T468` (WCBT); `T465` → `T469` → `T470` (Vindor) | Approved 2026-12-21; T466, T464, T467, T465, T469, T470 built on branches (not pushed); followers get in-app news (T340), email later; T468 waits for the owner's three picks. Entries live in the public We Could've Built That repo, edited by pull request; Vindor adds rebid dates, Follow and Team up. Tagged `#opendata`, so it feeds `T379`. No prices |
 | Contracts the public could build in the open: a ranked list of live software contracts, linked with We Could've Built That | `docs/prd/open-candidates.md` | `T472` → `T473` → `T474`; `T475`, `T476` after `T473` | Written 2026-12-22. 47,216 live software awards; ranked by plain signals (custom work, one way in, same company 8+ years, rebid in 6–18 months, shared need, cited record). Jev reads each candidate only after a 50-award hand check and the owner's yes (about $0.24). No prices, no blame |
 | Matches keeps your profile in your browser | `docs/prd/members.md` (2026-12-22 note) | `T478` | Decided 2026-12-22: on vindor.io the profile lives in localStorage and goes with each match request; the server stores nothing about the person. Account sync waits for Google Cloud. Server and page steps built 2026-12-22 (not pushed) |
