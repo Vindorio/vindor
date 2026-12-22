@@ -5,7 +5,7 @@
 # the date (e.g. "...10-27-26..."), which becomes the date in ours.
 #
 #   scripts/fetch-mentors.sh
-#   make graph                # build server/graph.db; it reads the newest list
+#   make graph                # build vindor-server/graph.db; it reads the newest list
 #
 # The sheet also lists phone numbers and street addresses. The build never
 # loads them (scripts/build-graph.py).

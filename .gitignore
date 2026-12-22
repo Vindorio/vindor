@@ -5,8 +5,8 @@ build/
 *.db.part
 *.db.download
 *.db.sha256
-server/priv/static/
-server/priv/model/
+vindor-server/priv/static/
+vindor-server/priv/model/
 .env
 data/
 .lustre/

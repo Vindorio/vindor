@@ -1,0 +1,15 @@
+name = "vindor_core"
+version = "1.0.0"
+description = "Vindor's shared rules and wire types: no database, network, files or FFI, so it builds for Erlang and JavaScript."
+licences = ["Apache-2.0"]
+
+# No target: the server builds this for Erlang and the page for JavaScript.
+# `make test` runs its tests on both.
+
+[dependencies]
+gleam_stdlib = ">= 1.0.0 and < 2.0.0"
+gleam_json = ">= 3.1.0 and < 4.0.0"
+gleam_time = ">= 1.11.0 and < 2.0.0"
+
+[dev_dependencies]
+gleeunit = ">= 1.0.0 and < 2.0.0"

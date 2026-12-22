@@ -1,0 +1,94 @@
+/* Pursuits (pursuit/page.gleam): the list by stage and one pursuit's page,
+   in the playground look: kit.page_head on top, each section a kit.panel
+   (shell.css), the rows inside them flat and bordered. Built from ui_system
+   (cards, stat, stepper, radios, alert, breadcrumb, stack and cluster for
+   spacing); these rules only lay its pieces out. */
+
+/* Panels sit in a relaxed stack: the stack spaces them, not their margin. */
+.pursuit-group > .kit-panel, .pursuit-panel > .kit-panel { margin-bottom: 0; }
+.pursuit-panel .kit-panel-body { font-size: var(--ui-text-md); }
+
+.pursuit-quiet { color: var(--ui-muted); font-size: var(--ui-text-sm); }
+
+/* --- The list ---------------------------------------------------------------- */
+
+.pursuit-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; }
+.pursuit-tiles > .ui-stat { align-content: start; }
+.pursuit-list { margin: 0; padding: 0; list-style: none; }
+/* One pursuit in a stage's panel: a flat bordered row on the plain surface. */
+.pursuit-card.ui-card {
+  --_pad: var(--ui-space-md); --_gap: var(--ui-space-xs); --_radius: 0;
+  box-shadow: none; color: var(--ui-ink-2);
+}
+.pursuit-card .ui-card-header { gap: var(--ui-space-2xs); }
+.pursuit-card .ui-card-title-link { color: var(--ui-ink); }
+.pursuit-card-top {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: var(--ui-space-xs) var(--ui-space-md); margin-bottom: var(--ui-space-xs);
+}
+.pursuit-when { font-size: var(--ui-text-sm); color: var(--ui-muted); font-variant-numeric: tabular-nums; }
+.pursuit-meta { color: var(--ui-muted); font-size: var(--ui-text-sm); }
+.pursuit-facts-line { color: var(--ui-ink-2); }
+
+/* --- One pursuit -------------------------------------------------------------- */
+
+.pursuit-deadline { font-size: var(--ui-text-md); color: var(--ui-ink); }
+.pursuit-deadline .ui-icon { width: 14px; height: 14px; }
+
+.pursuit-stop .ui-button { vertical-align: baseline; }
+
+/* Your part: one group of controls per line, ruled apart. */
+.pursuit-panel-facts .pursuit-panel-stack > * + * {
+  padding-top: var(--ui-space-lg); border-top: 1px solid var(--ui-border);
+}
+.pursuit-partner .ui-input { flex: 1 1 14rem; max-width: 24rem; }
+
+.pursuit-reading-who {
+  font-family: var(--ui-font-mono); font-size: var(--ui-text-xs); color: var(--ui-muted);
+  text-transform: uppercase; letter-spacing: 0.06em;
+}
+.pursuit-reading-route { color: var(--ui-ink); font-size: var(--ui-text-md); }
+.pursuit-reading { margin: 0; border-top: 1px solid var(--ui-border); }
+.pursuit-reading-row {
+  display: grid; grid-template-columns: 11rem 1fr; gap: var(--ui-space-md);
+  padding: var(--ui-space-sm) 0; border-bottom: 1px solid var(--ui-border);
+}
+.pursuit-reading dt { color: var(--ui-muted); }
+.pursuit-reading dd { margin: 0; color: var(--ui-ink-2); }
+
+/* History: a timeline, newest first. A dot per entry on a line down the
+   left; stage moves take the primary colour, notes read in full ink. */
+.pursuit-note-box { padding-bottom: var(--ui-space-sm); border-bottom: 1px solid var(--ui-border); }
+.pursuit-history { margin: 0; padding: 0; list-style: none; }
+.pursuit-event {
+  --_dot-top: calc(var(--ui-space-sm) + 0.45em);
+  position: relative; display: grid; grid-template-columns: 10.5rem 1fr; gap: var(--ui-space-md);
+  padding: var(--ui-space-sm) 0 var(--ui-space-sm) var(--ui-space-2xl);
+}
+/* The line runs through every dot: from the first one down to the last. */
+.pursuit-event::before {
+  content: ""; position: absolute; left: 4px; top: 0; bottom: 0; border-left: 1px solid var(--ui-border);
+}
+.pursuit-event:first-child::before { top: var(--_dot-top); }
+.pursuit-event:last-child::before { bottom: auto; height: var(--_dot-top); }
+.pursuit-event:only-child::before { display: none; }
+.pursuit-event::after {
+  content: ""; position: absolute; left: 0; top: var(--_dot-top);
+  width: 9px; height: 9px; border-radius: var(--ui-radius-full);
+  background: var(--ui-surface); border: 1px solid var(--ui-border-strong);
+}
+.pursuit-event-stage::after { background: var(--ui-primary-500); border-color: var(--ui-primary-500); }
+.pursuit-event-note::after { background: var(--ui-ink); border-color: var(--ui-ink); }
+.pursuit-event-at {
+  font-family: var(--ui-font-mono); font-size: var(--ui-text-xs); color: var(--ui-muted);
+  font-variant-numeric: tabular-nums; padding-top: 2px;
+}
+.pursuit-event-text { color: var(--ui-ink-2); }
+.pursuit-event-stage .pursuit-event-text { color: var(--ui-ink); font-weight: var(--ui-weight-medium); }
+.pursuit-event-note .pursuit-event-text { color: var(--ui-ink); white-space: pre-wrap; }
+.pursuit-event-reading .pursuit-event-text, .pursuit-event-facts .pursuit-event-text { color: var(--ui-muted); }
+
+@media (max-width: 640px) {
+  .pursuit-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pursuit-reading-row, .pursuit-event { grid-template-columns: 1fr; gap: var(--ui-space-2xs); }
+}

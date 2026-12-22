@@ -1,0 +1,77 @@
+/* Vindor. The look comes from ui_system (served first as ui_system.css, in
+   cascade layers; `make ui-css` refreshes the copy), worn the way its own
+   playground wears it: always light, square corners, a thin top bar and a
+   column of section links (css/shell.css). This file holds the self-hosted
+   fonts, maps the shell's few old custom properties onto ui_system's tokens,
+   and flattens a few ui_system elements to that look. Each screen's own
+   rules are in css/. */
+
+@import url("/assets/css/shell.css");
+@import url("/assets/css/matches.css");
+@import url("/assets/css/monitor.css");
+@import url("/assets/css/stats.css");
+@import url("/assets/css/pursuits.css");
+@import url("/assets/css/alternatives.css");
+
+/* --- Fonts ------------------------------------------------------------------ */
+
+/* No font CDN. ui_system asks for JetBrains Mono at 400, 500, 600 and 700;
+   only 500 and 700 are shipped, so each file covers a range of weights. */
+@font-face {
+  font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("/assets/fonts/InterVariable.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 549; font-display: swap;
+  src: url("/assets/fonts/JetBrainsMono-Medium.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono"; font-style: normal; font-weight: 550 900; font-display: swap;
+  src: url("/assets/fonts/JetBrainsMono-Bold.woff2") format("woff2");
+}
+
+/* --- The old tokens, on ui_system's ------------------------------------------ */
+
+/* The few the shell still uses (css/shell.css). ui_system flips its scales
+   for dark mode (prefers-color-scheme), so these follow without a dark block
+   of their own. */
+:root {
+  --card: var(--ui-surface);
+  --well: var(--ui-surface-2);
+  --ink: var(--ui-ink);
+  --head: var(--ui-ink);
+  --muted: var(--ui-muted);
+  --faint: var(--ui-base-500);
+  --line: var(--ui-border);
+  --accent: var(--ui-primary-500);
+  --link: var(--ui-link);
+  --btn: var(--ui-base-900);
+  --btn-ink: var(--ui-base-0);
+}
+
+/* --- ui_system, flattened to the playground's look ----------------------------- */
+
+/* A pressed toggle is solid ink, as in the playground. ui_system's toggle
+   group draws its toggles in a shadow root and exposes only the `item` part,
+   which cannot be matched on aria-pressed; its pressed toggle reads the
+   accent's 50, 100 and 800 steps, and custom properties reach into the
+   shadow root, so those are pointed at the ink here. */
+lustre-ui-toggle-group {
+  --ui-accent-50: var(--ui-ink);
+  --ui-accent-100: var(--ui-ink-2);
+  --ui-accent-800: var(--ui-page);
+}
+
+/* Cards are flat: a 1px border and no shadow, the soft ones included. */
+.ui-card { box-shadow: none; }
+.ui-card.ui-card-soft { --_border: var(--ui-border); }
+
+/* Sign in and Create account in the top bar (vindor/atproto/account): each
+   a form of one button. */
+.signin-buttons, .signin { display: flex; gap: 0.5rem; align-items: center; min-width: 0; }
+.signin .ui-button { white-space: nowrap; }
+/* A long handle is cut short; its title holds all of it. */
+.handle { display: block; max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* What an account action said, on a line of its own under the bar. */
+.account-strip { margin: -16px 0 16px; }
+.account-note { margin: 0; font-size: 13px; overflow-wrap: anywhere; }

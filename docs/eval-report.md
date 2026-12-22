@@ -2,7 +2,7 @@
 
 Written by `make eval-names`. The rules are in [`prd/model-evals.md`](prd/model-evals.md).
 
-200 pairs in `server/priv/eval/names.jsonl`. All 3 labels that Jev disputed were checked by hand.
+200 pairs in `vindor-server/priv/eval/names.jsonl`. All 3 labels that Jev disputed were checked by hand.
 
 ## E1: are two names the same entity?
 

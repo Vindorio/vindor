@@ -1,0 +1,267 @@
+import alternatives/page as alternatives
+import gleam/list
+import gleam/option.{None, Some}
+import gleam/string
+import gleam/uri
+import gleeunit
+import lustre/element
+import pursuit/page
+import route
+import vindor_core/api/alternatives as alternatives_api
+import vindor_core/api/pursuit as pursuit_api
+
+pub fn main() -> Nil {
+  gleeunit.main()
+}
+
+fn parse(path: String) -> route.Route {
+  let assert Ok(uri) = uri.parse(path)
+  route.parse(uri)
+}
+
+/// Every route survives a trip through its own URL.
+pub fn route_round_trip_test() {
+  let stats =
+    list.map(route.problems, fn(problem) { route.Stats(route.Problem(problem)) })
+  [
+    route.Matches,
+    route.Search,
+    route.Pursuits,
+    route.Pursuit(id: "cb29214cd4324f6fa4ec1f569c543131"),
+    route.Monitor,
+    route.Alternatives,
+    route.Alternative(id: "acme-case-management"),
+    route.Stats(route.Overview),
+    route.Stats(route.Sources),
+    route.Stats(route.Review),
+    route.Stats(route.Letting(ccsj: "0921-02-527", date: "2026-10-07")),
+    ..stats
+  ]
+  |> list.each(fn(r) {
+    assert parse(route.to_path(r)) == r
+  })
+}
+
+pub fn unknown_paths_are_not_found_test() {
+  assert parse("/nope") == route.NotFound("/nope")
+  assert parse("/stats/made-up") == route.NotFound("/stats/made-up")
+  assert parse("/matches") == route.Matches
+}
+
+/// A deadline reads in words, and a move's button says which way it goes.
+pub fn a_pursuit_reads_in_words_test() {
+  assert page.days_text(Some(6)) == "Closes in 6 days"
+  assert page.days_text(Some(1)) == "Closes tomorrow"
+  assert page.days_text(Some(0)) == "Closes today"
+  assert page.days_text(Some(-3)) == "Closed 3 days ago"
+  assert page.days_text(None) == "No deadline on record"
+  let to = fn(stage, label) { pursuit_api.Move(stage:, label:) }
+  assert page.move_label("tracking", to("pursuing", "Pursuing"))
+    == #("Move to Pursuing", True)
+  assert page.move_label("pursuing", to("tracking", "Tracking"))
+    == #("Back to Tracking", False)
+  assert page.move_label("bid_ready", to("passed", "Passed"))
+    == #("Pass (no bid)", False)
+  assert page.move_label("submitted", to("won", "Won")) == #("Won", True)
+  assert page.move_label("won", to("submitted", "Submitted"))
+    == #("Take the result back", False)
+  assert page.move_label("passed", to("tracking", "Tracking"))
+    == #("Pick it up again", True)
+}
+
+fn award(rebid_window: Bool) -> alternatives_api.Award {
+  alternatives_api.Award(
+    piid: "P1",
+    office: None,
+    naics: None,
+    current_end: None,
+    potential_end: None,
+    rebid_window:,
+  )
+}
+
+fn shown(id: String, tags: List(String)) -> alternatives_api.Shown {
+  let event = fn(date) {
+    alternatives_api.Event(
+      date:,
+      kind: "audit",
+      text: "",
+      vendor_named: False,
+      page: None,
+      sources: [],
+      wcbt_project: None,
+    )
+  }
+  alternatives_api.Shown(
+    entry: alternatives_api.Entry(
+      id:,
+      url: "",
+      title: id,
+      company: None,
+      systems: [],
+      record: [event("2021-03-01"), event("2024-06-30"), event("2019-01-01")],
+      alternatives: [],
+      tags:,
+      sources: [],
+      last_checked: "2026-12-01",
+    ),
+    awards: [],
+    followers: 0,
+    teammates: [],
+    mine: [],
+  )
+}
+
+/// The list counts live contracts and rebids in words, never an amount, and
+/// filters by one tag at a time.
+pub fn open_alternatives_read_in_words_test() {
+  assert alternatives.awards_text([]) == "No live contracts on record"
+  assert alternatives.awards_text([award(False)]) == "1 live contract"
+  assert alternatives.awards_text([award(True), award(False), award(False)])
+    == "3 live contracts, 1 ending in 6 to 18 months"
+  let entries = [shown("a", ["payroll", "health"]), shown("b", ["health"])]
+  assert alternatives.all_tags(entries) == ["health", "payroll"]
+  assert list.map(alternatives.with_tag(entries, Some("payroll")), fn(s) {
+      s.entry.id
+    })
+    == ["a"]
+  assert list.length(alternatives.with_tag(entries, None)) == 2
+  let assert [first, ..] = entries
+  assert alternatives.newest_date(first.entry.record) == Some("2024-06-30")
+  assert alternatives.suggest_url("")
+    == "https://wecouldhavebuiltthat.github.io/alternatives/"
+  assert alternatives.suggest_url("https://example.org")
+    == "https://example.org/alternatives/"
+}
+
+/// An entry with one record event, one live contract and its sources, for a
+/// made-up company.
+fn full_entry(
+  company: option.Option(alternatives_api.Company),
+  vendor_named: Bool,
+) -> alternatives_api.Shown {
+  let source =
+    alternatives_api.Source(
+      id: "s1",
+      url: "https://example.org/report",
+      title: "Audit report",
+      publisher: "Example Auditor",
+      published: Some("2024-06-30"),
+      accessed: "2026-12-01",
+    )
+  alternatives_api.Shown(
+    entry: alternatives_api.Entry(
+      id: "example-payroll",
+      url: "https://example.org/alternatives/example-payroll/",
+      title: "Example payroll system",
+      company:,
+      systems: [],
+      record: [
+        alternatives_api.Event(
+          date: "2024-06-30",
+          kind: "audit",
+          text: "The auditor reported the program was 3 years late.",
+          vendor_named:,
+          page: Some("12"),
+          sources: ["s1"],
+          wcbt_project: None,
+        ),
+      ],
+      alternatives: [],
+      tags: ["payroll"],
+      sources: [source],
+      last_checked: "2026-12-01",
+    ),
+    awards: [award(True), award(False)],
+    followers: 3,
+    teammates: [],
+    mine: [],
+  )
+}
+
+fn example_co() -> option.Option(alternatives_api.Company) {
+  Some(
+    alternatives_api.Company(
+      name: "Example Co",
+      ueis: ["EXAMPLEUEI01"],
+      sources: ["s1"],
+    ),
+  )
+}
+
+fn rendered(shown: alternatives_api.Shown) -> String {
+  rendered_for(shown, alternatives.SignedOut)
+}
+
+fn rendered_for(
+  shown: alternatives_api.Shown,
+  signin: alternatives.Signin,
+) -> String {
+  element.to_string(alternatives.entry_body(alternatives.init(), shown, signin))
+}
+
+pub fn an_entry_offers_follow_by_who_is_looking_test() {
+  let entry = full_entry(example_co(), True)
+  let signed_out = rendered_for(entry, alternatives.SignedOut)
+  assert string.contains(signed_out, "3 following")
+  assert string.contains(signed_out, "Sign in to follow")
+  assert !string.contains(
+    rendered_for(entry, alternatives.SigninOff),
+    "Sign in",
+  )
+  let signed_in = rendered_for(entry, alternatives.SignedIn)
+  assert string.contains(signed_in, ">Follow<")
+  let following =
+    rendered_for(
+      alternatives_api.Shown(..entry, mine: ["follow"]),
+      alternatives.SignedIn,
+    )
+  assert string.contains(following, ">Following<")
+}
+
+pub fn an_entry_lists_who_wants_to_team_up_test() {
+  let entry = full_entry(example_co(), True)
+  assert string.contains(rendered(entry), "Nobody has offered to team up yet.")
+  let teamed =
+    alternatives_api.Shown(..entry, teammates: ["alice.example", "bob.example"])
+  let signed_out = rendered(teamed)
+  assert string.contains(
+    signed_out,
+    "Wants to team: @alice.example, @bob.example",
+  )
+  assert string.contains(signed_out, "Sign in to team up")
+  let teaming =
+    rendered_for(
+      alternatives_api.Shown(..teamed, mine: ["team"]),
+      alternatives.SignedIn,
+    )
+  assert string.contains(teaming, ">Teaming up<")
+  assert string.contains(teaming, ">Follow<")
+}
+
+pub fn an_event_without_a_named_vendor_says_so_test() {
+  let html = rendered(full_entry(None, False))
+  assert string.contains(html, "No vendor named in this source.")
+  assert string.contains(html, "p. 12")
+  assert string.contains(html, "Audit report")
+  let named = rendered(full_entry(example_co(), True))
+  assert !string.contains(named, "No vendor named in this source.")
+}
+
+pub fn a_contract_ending_in_six_to_eighteen_months_is_tagged_test() {
+  let html = rendered(full_entry(example_co(), True))
+  assert string.contains(html, "Live contracts")
+  assert string.contains(html, "Ends in 6 to 18 months")
+  assert string.contains(html, "not claimed to be part of the record above")
+}
+
+pub fn an_entry_never_shows_an_amount_test() {
+  assert !string.contains(rendered(full_entry(example_co(), True)), "$")
+  assert !string.contains(rendered(full_entry(None, False)), "$")
+}
+
+pub fn an_agency_system_has_no_live_contracts_panel_test() {
+  let html = rendered(full_entry(None, False))
+  assert !string.contains(html, "Live contracts")
+  assert string.contains(html, "None yet.")
+}

@@ -26,7 +26,7 @@ It prints one line a step and exits 1 if any failed.
 
 --url     check a dev server that is already running; none is started,
           and neither is rookery, so the rookery steps are skipped
---out     where the pictures go (default server/build/browser/shots)
+--out     where the pictures go (default vindor-server/build/browser/shots)
 --query   what to search the finder for (default "construction", which
           the sample notices have)
 
@@ -56,21 +56,22 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MEMBER = "browser-check.example"
 PROFILE = "io.vindor.teaming.profile"
 
-# A tab of the top bar that sticks out of the strip that holds the tabs.
+# A section link that sticks out of the sidebar (on a phone, the row of links
+# under the bar).
 CLIPPED = """
-const nav = document.querySelector('.ui-app-bar-nav');
+const nav = document.querySelector('.shell-sidebar');
 if (!nav) return [];
 const box = nav.getBoundingClientRect();
-return [...nav.querySelectorAll('.ui-app-bar-link')].filter(a => {
+return [...nav.querySelectorAll('.shell-link')].filter(a => {
   const r = a.getBoundingClientRect();
-  return r.left < box.left - 1 || r.right > box.right + 1;
+  return r.width && (r.left < box.left - 1 || r.right > box.right + 1);
 }).map(a => a.innerText);
 """
 
-# Two things in the top bar drawn on top of each other.
+# Two things in the top bar or the sidebar drawn on top of each other.
 OVERLAPS = """
 const all = [...document.querySelectorAll(
-  '.ui-app-bar-brand, .ui-app-bar-nav, .ui-app-bar-trailing > *')];
+  '.shell-header .brand, .shell-account > *, .shell-sidebar .shell-link')];
 const out = [];
 for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
   const a = all[i].getBoundingClientRect(), b = all[j].getBoundingClientRect();
@@ -174,11 +175,11 @@ class Walk:
             )
         over = self.b.js(OVERLAPS)
         if over:
-            raise BrowserError("drawn on top of each other in the top bar: " + "; ".join(over))
-        # The tabs scroll sideways on a screen too narrow for five of them.
+            raise BrowserError("drawn on top of each other in the bar or sidebar: " + "; ".join(over))
+        # On a phone the sidebar is a wrapped row of links; none may be cut off.
         clipped = self.b.js(CLIPPED) if self.width >= 360 else []
         if clipped:
-            raise BrowserError("tabs cut off in the top bar: " + ", ".join(clipped))
+            raise BrowserError("section links cut off in the sidebar: " + ", ".join(clipped))
 
     def go(self, path):
         self.b.go(self.site + path)
@@ -229,13 +230,32 @@ class Walk:
             raise BrowserError("searching for %r found no notice" % self.query)
         self.notice = self.b.attribute(first, "href")
 
+    def find_frame(self):
+        """/find sits in the app's frame: the bar with the brand, the
+        sections, and the page's own title, each drawn where it can be seen."""
+        self.go("/find")
+        for css, what in [
+            (".shell-header .brand", "the top bar's brand"),
+            (".shell-sidebar .shell-link[aria-current='page']", "the current section link"),
+            (".shell-main .page-title", "the page title"),
+        ]:
+            box = self.b.js(
+                "const r = arguments[0].getBoundingClientRect();"
+                "return [r.width, r.height, r.top, r.left];",
+                {"element-6066-11e4-a52e-4f735466cecf": self.b.one(css)},
+            )
+            if box[0] < 1 or box[1] < 1 or box[2] < 0 or box[3] < 0 or box[3] >= self.width:
+                raise BrowserError("%s is not drawn where it can be seen: %r" % (what, box))
+        self.shows("First-timer finder", "Find government contracts you can actually win")
+
     def notice_page(self):
         if not self.notice:
             raise Skip("the search found no notice")
         self.b.go(self.notice) if self.notice.startswith("http") else self.go(self.notice)
-        self.shows("Why a first-timer has a shot", "What you need to bid", "Going for this")
+        # Panel labels are drawn in capitals, and innerText reads them so.
+        self.shows("WHY A FIRST-TIMER HAS A SHOT", "WHAT YOU NEED TO BID", "GOING FOR THIS")
         if self.graph:
-            self.shows("Who does this kind of work")
+            self.shows("WHO DOES THIS KIND OF WORK")
 
     def company_page(self):
         if not self.graph:
@@ -257,7 +277,7 @@ class Walk:
         if not self.b.find("a[href^='/trades/']"):
             raise Skip("this notice has no industry page")
         self.b.click("a[href^='/trades/']")
-        self.shows("contracts open to small businesses")
+        self.shows("reserved for small businesses and not promised to one company")
 
     def app_screens(self):
         self.go("/")
@@ -272,9 +292,40 @@ class Walk:
             ("Stats", "Six questions public data can answer"),
             ("Matches", "What to go after"),
         ]:
-            self.b.click(".ui-app-bar-link[href='%s']" % {"Matches": "/"}.get(tab, "/" + tab.lower()))
+            self.b.click(".shell-sidebar .shell-link[href='%s']" % {"Matches": "/"}.get(tab, "/" + tab.lower()))
             self.shows(words)
             self.page_is_sound()
+
+    def alternatives(self):
+        self.go("/alternatives")
+        self.shows("Open alternatives")
+        # The list loads after the page draws: wait for entries or the empty note.
+        deadline = time.time() + 10
+        while "No entries yet." not in self.b.text() and not self.b.find(".alternatives-title a"):
+            if time.time() > deadline:
+                raise BrowserError("the open alternatives list never loaded")
+            time.sleep(0.1)
+        self.page_is_sound()
+        if "No entries yet." in self.b.text():
+            raise Skip("no alternatives feed loaded")
+        self.b.click(".alternatives-title a")
+        self.arrives("/alternatives/")
+        self.shows("This entry on We Could've Built That", "Suggest a correction")
+
+    def open_source(self):
+        """Build in the open: the heading, then the list's "How it was
+        counted" panel once the list has loaded."""
+        self.go("/stats/open-source")
+        self.shows("Contracts the public could build in the open")
+        # The list loads after the page draws. Panel labels are drawn in
+        # capitals, and innerText reads them so.
+        deadline = time.time() + 10
+        while "HOW IT WAS COUNTED" not in self.b.text().upper():
+            if "built yet" in self.b.text():
+                raise Skip("the open-source list hasn't been built")
+            if time.time() > deadline:
+                raise BrowserError("the How it was counted panel never drew")
+            time.sleep(0.1)
 
     # --- signed in -------------------------------------------------------------
 
@@ -312,8 +363,8 @@ class Walk:
         self.b.js("scrollTo(0, 0)")
         self.b.click(text="Edit")
         self.shows("What you do", "NAICS codes")
-        self.b.type(".page input", "Browser Check Builders")
-        self.b.type(".page textarea", "General contractor, 12 people, tenant fit-outs and small renovations.")
+        self.b.type(".shell-main input", "Browser Check Builders")
+        self.b.type(".shell-main textarea", "General contractor, 12 people, tenant fit-outs and small renovations.")
         self.b.click(text="Save and ask Jev")
         self.shows("Browser Check Builders")
         self.b.wait_for("SAMPLE BUSINESS", gone=True)
@@ -392,8 +443,8 @@ class Walk:
         self.b.js("scrollTo(0, 0)")
         self.b.click(text="Edit")
         self.shows("What you do", "NAICS codes")
-        self.b.type(".page input", name)
-        self.b.type(".page textarea", "Structural steel welding and field repairs, 8 people.")
+        self.b.type(".shell-main input", name)
+        self.b.type(".shell-main textarea", "Structural steel welding and field repairs, 8 people.")
         self.b.click(text="Save and ask Jev")
         self.shows(name)
         self.b.click(text="Publish profile")
@@ -454,23 +505,26 @@ class Walk:
         self.width = width
         self.b.resize(width, 844 if width < 600 else 900, phone=width < 600)
         self.step("1 find: search through the form", self.find)
+        self.step("1b frame: /find in the app's bar and sections", self.find_frame)
         self.step("2 notice: why a first-timer has a shot", self.notice_page)
         self.step("3 company: a company from the contract graph", self.company_page)
         self.step("4 trade: one industry's notices", self.trade_page)
         self.step("5 app: every tab draws", self.app_screens)
-        self.step("6 sign in: as a made-up member", self.sign_in)
-        self.step("7 going: post on a notice", self.going)
-        self.step("8 take down: remove the post", self.take_down)
-        self.step("9 profile: save your own, publish it", self.profile)
-        self.step("10 sign out", self.sign_out)
+        self.step("6 alternatives: the list and an entry", self.alternatives)
+        self.step("6b open source: the list and how it was counted", self.open_source)
+        self.step("7 sign in: as a made-up member", self.sign_in)
+        self.step("8 going: post on a notice", self.going)
+        self.step("9 take down: remove the post", self.take_down)
+        self.step("10 profile: save your own, publish it", self.profile)
+        self.step("11 sign out", self.sign_out)
         # The first width makes the account; the second signs in to it.
         if not self.made:
             self.made = True
-            self.step("11 sign up: a new Vindor account on rookery's page", self.sign_up)
+            self.step("12 sign up: a new Vindor account on rookery's page", self.sign_up)
         else:
-            self.step("11 sign in: email and password on rookery's page", self.sign_in_rookery)
-        self.step("12 publish: the profile goes to rookery", self.publish_real)
-        self.step("13 read back: it comes back through the stream", self.read_back)
+            self.step("12 sign in: email and password on rookery's page", self.sign_in_rookery)
+        self.step("13 publish: the profile goes to rookery", self.publish_real)
+        self.step("14 read back: it comes back through the stream", self.read_back)
 
 
 def start_rookery(out):
@@ -534,7 +588,7 @@ def start_server(out, rookery=None):
         )
     server = subprocess.Popen(
         command,
-        cwd=os.path.join(ROOT, "server"),
+        cwd=os.path.join(ROOT, "vindor-server"),
         env=env,
         stdout=log,
         stderr=subprocess.STDOUT,
@@ -576,7 +630,7 @@ def main(argv):
     if "-h" in argv or "--help" in argv:
         print(__doc__.strip())
         return 0
-    out = os.path.abspath(option(argv, "--out", os.path.join(ROOT, "server", "build", "browser", "shots")))
+    out = os.path.abspath(option(argv, "--out", os.path.join(ROOT, "vindor-server", "build", "browser", "shots")))
     os.makedirs(out, exist_ok=True)
     query = option(argv, "--query", "construction")
     only = option(argv, "--only", None)

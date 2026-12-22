@@ -17,19 +17,19 @@ export RESEND_API_KEY RESEND_FROM VINDOR_ALERT_TO VINDOR_PUBLIC_URL
 endif
 
 GLEAM = mise exec -- gleam
-MODEL = server/priv/model/blink-8M/model.safetensors
-BUNDLE = server/priv/static/client.js
-# Every file under client/src, at any depth.
-CLIENT_SRC = $(shell find client/src -type f) client/gleam.toml
-DB = server/vindor.db
+MODEL = vindor-server/priv/model/blink-8M/model.safetensors
+BUNDLE = vindor-server/priv/static/vindor_web.js
+# Every file under vindor-web/src and vindor-core/src, at any depth.
+CLIENT_SRC = $(shell find vindor-web/src vindor-core/src -type f) vindor-web/gleam.toml vindor-core/gleam.toml
+DB = vindor-server/vindor.db
 
 # Where a checkout of ui_system is, for `make ui-css` and `make vendor-ui`.
 UI_SYSTEM ?= $(HOME)/github/_gleam/ui_system
 
-.PHONY: import-unsubscribes run dev model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest replay backfill import-log picks numbers sources graph graph-vectors graph-check graph-pack browser-check
+.PHONY: import-unsubscribes run dev model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest stats-timing stats-timing-go stats-timing-check replay backfill import-log picks numbers sources graph graph-vectors graph-check graph-pack browser-check
 
 run: $(MODEL) $(BUNDLE)
-	cd server && $(GLEAM) run
+	cd vindor-server && $(GLEAM) run
 
 model: $(MODEL)
 $(MODEL):
@@ -37,36 +37,37 @@ $(MODEL):
 
 client: $(BUNDLE)
 $(BUNDLE): $(CLIENT_SRC)
-	cd client && $(GLEAM) run -m lustre/dev build --minify
+	cd vindor-web && $(GLEAM) run -m lustre/dev build --minify
 
 # Copy ui_system's stylesheet (tokens and every component) next to app.css.
 # The copy is committed; run this again after updating ui_system.
 ui-css:
-	cp $(UI_SYSTEM)/priv/static/ui_system.css server/priv/assets/ui_system.css
+	cp $(UI_SYSTEM)/priv/static/ui_system.css vindor-server/priv/assets/ui_system.css
 
-# Copy ui_system's source into client/vendor/ui_system, the path the client's
+# Copy ui_system's source into vindor-web/vendor/ui_system, the path the client's
 # gleam.toml depends on, so the repo builds without ~/github/_gleam (in Docker,
 # on Railway). The copy is committed; run this again after updating ui_system.
 vendor-ui:
-	rm -rf client/vendor/ui_system
-	mkdir -p client/vendor/ui_system
+	rm -rf vindor-web/vendor/ui_system
+	mkdir -p vindor-web/vendor/ui_system
 	tar -C $(UI_SYSTEM) --exclude=./build --exclude=./.git --exclude=./.github \
 		--exclude=./.lustre --exclude=./node_modules -cf - . \
-		| tar -C client/vendor/ui_system -xf -
+		| tar -C vindor-web/vendor/ui_system -xf -
 
 test: $(MODEL)
-	cd server && $(GLEAM) test
-	cd client && $(GLEAM) test
+	cd vindor-core && $(GLEAM) test --target erlang && $(GLEAM) test --target javascript
+	cd vindor-server && $(GLEAM) test
+	cd vindor-web && $(GLEAM) test
 
 # Walk the site in a headless browser, signed out and as a made-up member,
 # at a desktop and a phone width, then as a new member with a real account.
 # Needs chromium and chromedriver, and rookery in ROOKERY_DIR. It starts a
 # fresh rookery on a temporary data folder and its own dev server (`gleam
-# dev`: a fresh sample database under server/build/browser, a stand-in for
+# dev`: a fresh sample database under vindor-server/build/browser, a stand-in for
 # a made-up member's server, real sign-in at that rookery, the stream reader
 # on), and stops both. It signs up a new account on rookery's page,
 # publishes a profile and sees it come back through the stream.
-# Pictures of every step: server/build/browser/shots. ARGS="--only 390" etc.
+# Pictures of every step: vindor-server/build/browser/shots. ARGS="--only 390" etc.
 browser-check: $(MODEL) $(BUNDLE)
 	VINDOR_DEV_CMD="$(GLEAM) dev" ROOKERY_DIR="$(ROOKERY_DIR)" \
 		ROOKERY_CMD="$(GLEAM) run" scripts/browser-check.py $(ARGS)
@@ -74,7 +75,7 @@ browser-check: $(MODEL) $(BUNDLE)
 # Vindor's own account server, for `make dev` and `make browser-check`.
 ROOKERY_DIR ?= $(HOME)/github/_gleam/rookery
 # Where `make dev` keeps rookery's accounts between runs.
-ROOKERY_DATA ?= $(CURDIR)/server/build/rookery
+ROOKERY_DATA ?= $(CURDIR)/vindor-server/build/rookery
 
 # Rookery and Vindor together on this computer: rookery on
 # http://localhost:2583, Vindor on http://127.0.0.1:3000 (open that address,
@@ -84,13 +85,13 @@ dev: $(MODEL) $(BUNDLE)
 
 # Score the rules, and Jev when there is a key, against priv/eval/golden.jsonl.
 eval: $(MODEL)
-	cd server && $(GLEAM) run -m vindor/eval
+	cd vindor-server && $(GLEAM) run -m vindor/matching/eval
 
 # The name-match eval: every contender it can reach reads priv/eval/names.jsonl,
 # and the scores go to docs/eval-report.md. Jev is asked when there is a key; a
 # model on this computer when VINDOR_LOCAL_ENDPOINT and VINDOR_LOCAL_MODELS are set.
 eval-names: $(MODEL)
-	cd server && $(GLEAM) run -m vindor/eval/names
+	cd vindor-server && $(GLEAM) run -m vindor/matching/eval/names
 
 # Save the Jev key that is on the clipboard to .env, then check it works.
 key:
@@ -112,50 +113,50 @@ pull:
 # Throw away what was built from the atproto event log (the records and the
 # teaming board) and build it again from the log. The log is not touched.
 replay:
-	cd server && $(GLEAM) run -m vindor/atproto/replay
+	cd vindor-server && $(GLEAM) run -m vindor/atproto/replay
 
 # Ask the network what members' records are now: a relay for the accounts,
 # each account's own server for the records. Appends what is new, changed
 # or gone to the event log. Public data; nobody signs in.
 backfill:
-	cd server && $(GLEAM) run -m vindor/atproto/backfill
+	cd vindor-server && $(GLEAM) run -m vindor/atproto/backfill
 
 # Copy the old portal's unsubscribe tokens and do-not-email list into
 # vindor.db (hashes of addresses only). Reads VINDOR_OUTREACH_DATABASE_URL.
 import-unsubscribes:
-	cd server && $(GLEAM) run -m vindor/unsubscribe_import
+	cd vindor-server && $(GLEAM) run -m vindor/alerts/unsubscribe_import
 
 # Append a file of older events (one JSON object a line) to the event log.
 import-log:
-	cd server && VINDOR_IMPORT_FILE="$(abspath $(FILE))" $(GLEAM) run -m vindor/atproto/old_log
+	cd vindor-server && VINDOR_IMPORT_FILE="$(abspath $(FILE))" $(GLEAM) run -m vindor/atproto/old_log
 
 # Drafts of a Bluesky post and a Reddit reply for the best notices in one
 # trade to post about: make picks TRADE=janitorial [STATE=TX] [COUNT=3] [CERT=small]
 # Prints text; posts nothing.
 picks: $(MODEL)
-	cd server && VINDOR_PICKS_TRADE="$(TRADE)" VINDOR_PICKS_STATE="$(STATE)" VINDOR_PICKS_COUNT="$(COUNT)" VINDOR_PICKS_CERT="$(CERT)" $(GLEAM) run -m vindor/finder/picks
+	cd vindor-server && VINDOR_PICKS_TRADE="$(TRADE)" VINDOR_PICKS_STATE="$(STATE)" VINDOR_PICKS_COUNT="$(COUNT)" VINDOR_PICKS_CERT="$(CERT)" $(GLEAM) run -m vindor/finder/picks
 
 # Today's counts per trade, for a numbers post: make numbers TRADES="janitorial,landscaping"
 numbers: $(MODEL)
-	cd server && VINDOR_PICKS_NUMBERS="$(TRADES)" $(GLEAM) run -m vindor/finder/picks
+	cd vindor-server && VINDOR_PICKS_NUMBERS="$(TRADES)" $(GLEAM) run -m vindor/finder/picks
 
 # Which posted links brought visitors and members (the ?from= tag on a link).
 sources:
-	cd server && $(GLEAM) run -m vindor/finder/sources
+	cd vindor-server && $(GLEAM) run -m vindor/finder/sources
 
-# Build server/graph.db, the contract graph: who won what, who subbed to
+# Build vindor-server/graph.db, the contract graph: who won what, who subbed to
 # whom, who mentors whom. Reads the award, subaward and mentor files in DATA
 # (scripts/fetch-awards.sh, fetch-subawards.sh, fetch-mentors.sh). A few
 # minutes; a running server reads the new file on its next request.
 DATA ?= data
 graph:
-	python3 -I scripts/build-graph.py --data "$(DATA)" --out server/graph.db
+	python3 -I scripts/build-graph.py --data "$(DATA)" --out vindor-server/graph.db
 
-# Give each description in server/graph.db its vector, so the company and
+# Give each description in vindor-server/graph.db its vector, so the company and
 # graph searches can rank by meaning. A few minutes; picks up where it
 # stopped. Run it after every make graph.
 graph-vectors: $(MODEL)
-	cd server && $(GLEAM) run -m vindor/graph/embed
+	cd vindor-server && $(GLEAM) run -m vindor/graph/embed
 
 # How much a graph search misses by not comparing every description: runs
 # each line of QUERIES both ways and says how many of the exact closest the
@@ -163,23 +164,23 @@ graph-vectors: $(MODEL)
 # Loads every vector into memory, about 250 MB.
 ROLE ?= award
 graph-check: $(MODEL)
-	cd server && VINDOR_CHECK_ROLE="$(ROLE)" VINDOR_CHECK_FILE="$(abspath $(QUERIES))" $(GLEAM) run -m vindor/graph/check
+	cd vindor-server && VINDOR_CHECK_ROLE="$(ROLE)" VINDOR_CHECK_FILE="$(abspath $(QUERIES))" $(GLEAM) run -m vindor/graph/check
 
-# Pack server/graph.db for a host that fetches it (scripts/pull-graph.sh):
+# Pack vindor-server/graph.db for a host that fetches it (scripts/pull-graph.sh):
 # data/graph.db.gz, and the sha256 the host is given with its address.
 graph-pack:
 	mkdir -p data
-	gzip -c server/graph.db > data/graph.db.gz
+	gzip -c vindor-server/graph.db > data/graph.db.gz
 	@sha256sum data/graph.db.gz
 
 # Load data/notices.jsonl into the database: new, changed and closed notices,
 # and the award notices in data/awards.jsonl.
 ingest: $(MODEL)
-	cd server && $(GLEAM) run -m vindor/ingest
+	cd vindor-server && $(GLEAM) run -m vindor/ops/ingest
 
 # Email the new notices worth a look (a dry run without a Resend key).
 alert: $(MODEL)
-	cd server && $(GLEAM) run -m vindor/alert
+	cd vindor-server && $(GLEAM) run -m vindor/alerts/alert
 
 # What a daily timer runs.
 daily: pull ingest alert
@@ -187,19 +188,34 @@ daily: pull ingest alert
 # The lead board: which open notices you could reach and who to contact. This
 # is a dry run: it says what asking Jev would cost and sends nothing.
 leads: $(MODEL)
-	cd server && $(GLEAM) run -m vindor/leads
+	cd vindor-server && $(GLEAM) run -m vindor/matching/leads
 
 # Ask Jev and print the board. Refused above VINDOR_LEADS_MAX_USD (0.25).
 leads-go: $(MODEL)
-	cd server && VINDOR_LEADS_GO=1 $(GLEAM) run -m vindor/leads
+	cd vindor-server && VINDOR_LEADS_GO=1 $(GLEAM) run -m vindor/matching/leads
 
-# Fetch the open data behind the Stats pages into server/stats.db. `make reset`
+# Fetch the open data behind the Stats pages into vindor-server/stats.db. `make reset`
 # does not touch that file.
 stats-data:
-	cd server && $(GLEAM) run -m vindor/stats/ingest
+	cd vindor-server && $(GLEAM) run -m vindor/stats/ingest
 
 # Ask Jev (or, with VINDOR_JEV_ENDPOINT set, a model on this computer) whether the name of each group
 # of matching names on the supply chain page is distinctive. The answer is one reason behind the
 # card's suggestion. A guess: it changes no number.
 stats-suggest:
-	cd server && $(GLEAM) run -m vindor/stats/suggest
+	cd vindor-server && $(GLEAM) run -m vindor/stats/suggest
+
+# When in the job each pay item's work is mostly done, as a model reads its description: a dry
+# run that says how many items would be asked and what it would cost, and sends nothing.
+stats-timing:
+	cd vindor-server && $(GLEAM) run -m vindor/stats/timing
+
+# Ask Jev (or, with VINDOR_JEV_ENDPOINT set, a model on this computer) and keep the labels. Shown
+# on the unbalanced bidding page as a model reading. Refused above VINDOR_TIMING_MAX_USD (0.25).
+stats-timing-go:
+	cd vindor-server && VINDOR_TIMING_GO=1 $(GLEAM) run -m vindor/stats/timing
+
+# Answer the same question by hand for a sample of the labelled items: the page shows how often
+# the model agrees with you.
+stats-timing-check:
+	cd vindor-server && $(GLEAM) run -m vindor/stats/timing_check

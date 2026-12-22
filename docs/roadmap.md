@@ -1,6 +1,6 @@
 # Roadmap
 
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-21
 
 The one page that says where Vindor is going and what is being worked on. Each piece of work has
 a PRD in `docs/prd/`. Ids like `T370` are epics on the owner's task board.
@@ -36,6 +36,9 @@ moves here in three stages. When stage C is done the old repo is archived.
 Not moving, ever: anything about prices, the Kafka and Postgres plumbing, the paid embedding
 arm, the ArcadeDB trial, the Grafana setup.
 
+What still moves lands in the three-package layout (`T404`, README "Layout"): pure rules and
+anything the page reads go in `vindor-core`, the rest in `vindor-server`.
+
 ## Now
 
 | Work | PRD | Epic | Left to do |
@@ -43,7 +46,8 @@ arm, the ArcadeDB trial, the Grafana setup.
 | Rookery: Vindor's own account server | `~/github/_gleam/rookery/docs/prd/pds.md` | `T374` to `T377` | Decided 2026-12-12: members live on Vindor's own network, not on accounts from Bluesky or other servers. Rookery is finished as a standalone server first. `T374` (signed repositories) is in progress |
 | Stage A of the move | above | `T369`, `T370` | See the table above. The last step of `T369` (sign in with a Bluesky account) is replaced by `T378` |
 | Pursuits: track a notice to its result | `docs/prd/pursuit.md` | `T337` | In review |
-| Procurement stats | `docs/prd/stats.md` | `T319`, `T333`, `T335` | One step on `T319`; `T333` in review; `T335` in progress |
+| Procurement stats | `docs/prd/stats.md` | `T319`, `T333`, `T335` | One step on `T319`; `T333` in review; `T335` in progress (early-work reading built; its billed run waits for the owner) |
+| The page looks like the ui_system playground | none (plan in the epic) | `T463` | Decided 2026-12-21: a left sidebar replaces the top tabs (Stats' own tabs too), always the light theme, and every screen gets the playground's page header and panels. The `/find` pages followed in `T471`, done 2026-12-22 |
 | Each model tier chosen by an eval | `docs/prd/model-evals.md` | `T366` | The name-match eval has run (`docs/eval-report.md`); the other tiers have not |
 
 ## Next
@@ -64,6 +68,8 @@ Each gets its PRD read again, or written, before work starts.
 | Work | PRD | Epic | What is already decided |
 |---|---|---|---|
 | The open data platform | `docs/prd/open-data-platform.md` (to be written) | `T379` | Added by the owner 2026-12-12, to run after rookery. Scope not written yet: its first step is the PRD. The open stream below, the published vectors and the Stats data are the parts that exist or are planned |
+| Open alternatives: vendors with a cited record of failure, paired with open-source replacements | `docs/prd/open-alternatives.md` | `T466` → `T464` → `T467` → `T468` (WCBT); `T465` → `T469` → `T470` (Vindor) | Approved 2026-12-21; T466, T464, T467, T465, T469, T470 built on branches (not pushed); T470's alerts wait for `T340`; T468 waits for the owner's three picks. Entries live in the public We Could've Built That repo, edited by pull request; Vindor adds rebid dates, Follow and Team up. Tagged `#opendata`, so it feeds `T379`. No prices |
+| Contracts the public could build in the open: a ranked list of live software contracts, linked with We Could've Built That | `docs/prd/open-candidates.md` | `T472` → `T473` → `T474`; `T475`, `T476` after `T473` | Written 2026-12-22. 47,216 live software awards; ranked by plain signals (custom work, one way in, same company 8+ years, rebid in 6–18 months, shared need, cited record). Jev reads each candidate only after a 50-award hand check and the owner's yes (about $0.24). No prices, no blame |
 | Open government-data stream and company link | `docs/prd/open-stream-and-company-link.md` | `T170` | After stage C. The stream is built on the event log |
 | Entities: a DID for every business | `docs/prd/entities.md` | `T306` | After the company link. The business can claim its record |
 | Jev reads the event log | `docs/prd/atproto.md`, "Later" | none | A daily check-in over what is new |
@@ -102,7 +108,7 @@ the first epic that calls it, not before.
 
 | Package | What it is | Where Vindor uses it | State |
 |---|---|---|---|
-| ui_system | Lustre components | The whole client (`client/vendor/ui_system`) | In use |
+| ui_system | Lustre components | The whole client (`vindor-web/vendor/ui_system`) | In use |
 | waggle | Agent runs as BEAM processes: a pure `apply`, an event log, replay, `race`, `gather` | The model tiers (`T366`): tier 1, 2 and 3 are a `race` that keeps the first answer that is sure enough. A run per pursuit for Jev's guidance (`T338`). A run per member for the daily check-in over the event log. `gather` for the lead board's Jev calls | Planned |
 | scream | Polite fetching, HTML and XML parsing, CSS selectors, page to Markdown | State and local bids (`T342`, proven in the `sled-spike` branch). The company link's domain check (`T170`). Any page that is scraped rather than published | Planned |
 | uei_did | Checks that a business controls its record | The company link and entities (`T170`, `T306`) | Planned |

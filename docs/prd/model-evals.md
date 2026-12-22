@@ -19,7 +19,7 @@ so each choice is measured on labelled data before it goes into the app.
 The engine is a [waggle](https://hex.pm/packages/waggle) run (decided 2026-12-11): each
 answer is an event, `apply` folds events into state, and the tiers are a `waggle.race` that
 keeps the first answer at or above the threshold E4 picks. The run's log is a SQLite table.
-waggle is added to `server/gleam.toml` when this is built, not before.
+waggle is added to `vindor-server/gleam.toml` when this is built, not before.
 
 Tasks a model decides today: same-entity name match (Stats), route for a profile and a
 contract (prime, team, pass), and the lead board's yes/no notice questions.
@@ -27,7 +27,7 @@ contract (prime, team, pass), and the lead board's yes/no notice questions.
 ## The evals
 | # | Eval | Data | Measures | Status |
 |---|---|---|---|---|
-| E1 | Name match: are two names the same entity? | `server/priv/eval/names.jsonl`, 200 pairs | Accuracy, calibration (Brier score, reliability table), unsettled rate, cost, latency | New |
+| E1 | Name match: are two names the same entity? | `vindor-server/priv/eval/names.jsonl`, 200 pairs | Accuracy, calibration (Brier score, reliability table), unsettled rate, cost, latency | New |
 | E2 | Route: prime, team or pass | `golden.jsonl`, grown from 14 to about 50 | Routes right, agreement with rules, rank order | Exists for Jev and rules |
 | E3 | Notice questions | `notices.jsonl`, grown from 17 to about 50 | Right, wrong, unsettled | Exists for Jev |
 | E4 | Escalation threshold | E1's saved answers | For each threshold from 0.60 to 0.95: share escalated, final accuracy, cost per item | New, no model calls |
@@ -45,7 +45,7 @@ there is nothing to decide.
 | Contender | Kind | Cost per run of E1 (estimate) |
 |---|---|---|
 | Normalise and compare (lowercase, strip LLC and Inc, token overlap) | Baseline, no model | Free |
-| Embedding cosine with blink-8M (`vindor/model2vec`, `vindor/vectors`) | Baseline, no LLM | Free |
+| Embedding cosine with blink-8M (`vindor/embed/model2vec`, `vindor/embed/vectors`) | Baseline, no LLM | Free |
 | Jev, pinned to `jev-1.14.0` | Tier 1 | About $0.003 for 200 pairs |
 | Gemma 4 E2B, 4-bit | Tier 2, local | Free, about 2.4 GB VRAM |
 | Qwen3.5 4B | Tier 2, local | Free, about 3.1 GB VRAM |
@@ -69,11 +69,11 @@ The two local models are the ones `llmfit` 1.1.22 ranked highest for this machin
 - A billed run of a new kind gets a token and dollar estimate first.
 
 ## Steps
-1. Build `names.jsonl` candidates from the USAspending rows in `server/stats.db`; check the
+1. Build `names.jsonl` candidates from the USAspending rows in `vindor-server/stats.db`; check the
    labels Jev disputes.
-2. One answerer interface in `vindor/eval`: a contender is a function from a pair to an answer
+2. One answerer interface in `vindor/matching/eval`: a contender is a function from a pair to an answer
    and a probability.
-3. Run the two baselines and Jev on E1; save answers under `server/priv/eval/results/`.
+3. Run the two baselines and Jev on E1; save answers under `vindor-server/priv/eval/results/`.
 4. Install a local model server, pull the two local models, run E1.
 5. E4 sweep and the report: `make eval` writes `docs/eval-report.md`.
 6. Grow E2 and E3 to about 50 rows each and run every contender on them.

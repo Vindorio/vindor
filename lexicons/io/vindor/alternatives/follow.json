@@ -1,0 +1,20 @@
+{
+  "lexicon": 1,
+  "id": "io.vindor.alternatives.follow",
+  "description": "The author follows an open-alternatives entry, or offers to team up on it.",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": ["subject", "intent", "createdAt"],
+        "properties": {
+          "subject": { "type": "string", "format": "uri", "description": "https:// URL of the entry's page on We Could've Built That." },
+          "intent": { "type": "string", "knownValues": ["follow", "team"], "maxLength": 32 },
+          "createdAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    }
+  }
+}

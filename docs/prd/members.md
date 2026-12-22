@@ -23,7 +23,7 @@ from Jetstream. But the app around it is still built for one person:
 - The `profile` table has one row. Every account that signs in sees and edits the same profile.
 - The public copy is read-only, and sign-in is off when read-only is on.
 - Records from the network are stored in `records`, and nothing reads them. The checks in
-  `vindor/atproto/teaming.gleam` are written but not called, and the client never asks for
+  `vindor_core/atproto/teaming.gleam` are written but not called, and the client never asks for
   `/api/records`.
 - Account and identity events (an account deactivated, a handle changed) are logged and then
   ignored.
@@ -51,7 +51,7 @@ The old repo had all of this working on Postgres. This stage brings it over on S
    meaning on the public copy: a write needs a signed-in member and touches only that member's
    rows. The host sets `VINDOR_SECRET_KEY` and `VINDOR_OAUTH_URL`.
    *Built 2026-12-11:* table `member_profiles`, `router.Viewer` (owner, member, visitor),
-   `config.signin`, `server/test/members_test.gleam`. A member's only writes are saving and
+   `config.signin`, `vindor-server/test/members_test.gleam`. A member's only writes are saving and
    publishing their own profile, and only from this site's own pages. Pursuits stay the
    owner's: a member cannot track a notice yet.
 2. **Read the records.** Fold `records` into typed tables: members, looking-for posts,
@@ -62,19 +62,19 @@ The old repo had all of this working on Postgres. This stage brings it over on S
    *Built 2026-12-11:* `vindor/atproto/board.gleam` and its `net_*` tables, filled by
    `log.fold` after each change to `records`; `board.members` and `board.posts` leave out
    accounts that are not active; `make replay`; `GET /api/members`;
-   `server/test/board_test.gleam`. A handle seen at sign-in is kept apart from the log
+   `vindor-server/test/board_test.gleam`. A handle seen at sign-in is kept apart from the log
    (`signin_handles`) and survives a replay. When the tables or a check change, raise
    `board.version` and the next start replays the log by itself.
 3. **"I'm going for this", and partners who are real.** A looking-for post is written to the
    member's repository from a notice. Partner matching and the partner search read the members
    table; the 12 made-up partners stay only as the sample for a fresh local copy. From the old
    repo: `match.gleam`, `api/search.gleam`, and the `lookingFor` writes in `api/account.gleam`.
-   *Built 2026-12-11:* `vindor/members.gleam` keeps the `partners` table in line with the
+   *Built 2026-12-11:* `vindor/matching/members.gleam` keeps the `partners` table in line with the
    board (each active member with a valid profile, with a vector); the made-up 12 are used
    only while there is no member, never beside real ones. `vindor/atproto/going.gleam`:
    `POST` and `DELETE /api/notices/:id/going` write and delete the member's `lookingFor`
    record (one per notice; a second post replaces the first), `GET /api/going` lists them.
-   The match card shows who is going and has the button (`client/src/going.gleam`). A write
+   The match card shows who is going and has the button (`vindor-web/src/going.gleam`). A write
    made here shows at once (`log.wrote`), without waiting for Jetstream; it is not logged, so
    a replay drops it until Jetstream has delivered it. Seen in a browser signed in as a
    made-up member (`make browser-check`, 2026-12-11): post, change, take down, save a
@@ -109,7 +109,7 @@ The old repo had all of this working on Postgres. This stage brings it over on S
    value escaped, linked from the match card. The reader writes down when it last heard the
    network (`jetstream_heard`); `/health` has a `jetstream` check that fails after 120 seconds
    of silence, and a watchdog in `jetstream_live.gleam` ends a connection that is open but
-   silent so the supervisor reconnects. `server/test/model2vec_test.gleam` with its fixture
+   silent so the supervisor reconnects. `vindor-server/test/model2vec_test.gleam` with its fixture
    and the script that makes it. Checked live: the reader connected, the check read "heard
    from Jetstream 9 s ago", and the watchdog left the healthy connection alone.
 

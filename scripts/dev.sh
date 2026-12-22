@@ -6,7 +6,7 @@
 #   Vindor   http://127.0.0.1:3000   reading rookery's stream
 #
 # Vindor's settings default to this rookery (VINDOR_PDS_URL, VINDOR_PLC_URL,
-# VINDOR_STREAM_URL in server/src/vindor/config.gleam). Open Vindor at
+# VINDOR_STREAM_URL in vindor-server/src/vindor/config.gleam). Open Vindor at
 # 127.0.0.1, not localhost: the sign-in comes back to that address.
 set -euo pipefail
 # Job control: each background job gets a process group of its own, so one
@@ -16,7 +16,7 @@ set -m
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 ROOKERY_DIR="${ROOKERY_DIR:-$HOME/github/_gleam/rookery}"
-ROOKERY_DATA="${ROOKERY_DATA:-$root/server/build/rookery}"
+ROOKERY_DATA="${ROOKERY_DATA:-$root/vindor-server/build/rookery}"
 GLEAM="${GLEAM:-gleam}"
 rookery_url="http://localhost:2583"
 
@@ -56,7 +56,7 @@ for _ in $(seq 1 600); do
 done
 
 echo "dev: starting Vindor on http://127.0.0.1:3000, reading rookery's stream"
-(cd "$root/server" && VINDOR_JETSTREAM=1 exec $GLEAM run) &
+(cd "$root/vindor-server" && VINDOR_JETSTREAM=1 exec $GLEAM run) &
 pids+=($!)
 
 # Until either stops, or Ctrl-C.

@@ -50,7 +50,7 @@ answers the old site does, and a search engine can crawl them.
 1. First-timer scoring and signals, without prices; plain words to NAICS codes.
    **Built 2026-12-11.** `GET /xrpc/io.vindor.breakin.findNotices?q=…` answers from SQLite in
    about a tenth of a second over 4,300 open notices. How it is put together:
-   - `vindor/finder/breakin` scores, `signals` reads the wording, `setaside` the codes: the old
+   - `vindor_core/finder/breakin` scores, `signals` reads the wording, `setaside` the codes: the old
      modules, with every price part taken out. That includes the "lowest price" wording and the
      "similar awards are small" reason, not only the price fields.
    - `notice_facts` keeps what a contract row lacks: posted date, solicitation number, city,
@@ -58,7 +58,7 @@ answers the old site does, and a search engine can crawl them.
      those (`scripts/refresh-contracts.py`); the text past the 2,000 characters we keep is read
      for wording and not stored.
    - Words are matched by stem with SQLite's FTS5 (`notice_titles`, `naics_index`), where the
-     old site used Postgres text search. The Census NAICS index is `server/priv/reference/`.
+     old site used Postgres text search. The Census NAICS index is `vindor-server/priv/reference/`.
    - Meaning uses the vectors the matcher already has. A second set, made from the old site's
      text (the industry's name in place of its code), scored within 0.01 of them on seven
      searches, so it was not kept.
@@ -141,7 +141,7 @@ answer, the vectors are published, and find.vindor.io points at this app.
 2. Awards, subawards and mentor agreements: the fetch scripts and an ingest into SQLite.
    **Built 2026-12-11**: the three fetch scripts and `filter-awards.py` (which no longer
    writes a dollar column), `scripts/build-graph.py` behind `make graph`, the tables in
-   `server/priv/graph/`, `vindor/graph` to read the file, the graph's counts in `/api/status`,
+   `vindor-server/priv/graph/`, `vindor/graph` to read the file, the graph's counts in `/api/status`,
    and `scripts/pull-graph.sh` for a host to fetch a finished file. Built from the files on
    the owner's computer: 653 MB in 143 s (858,609 awards, 998,193 subawards under 83,513
    prime awards, 112,355 companies, 3,005 offices, 987,901 descriptions, 1,944 mentor

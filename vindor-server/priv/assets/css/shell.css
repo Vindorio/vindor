@@ -1,0 +1,229 @@
+/* The shell and what every screen shares, in the look of ui_system's
+   playground: a thin white bar across the top (ui/shell, the brand and the
+   account), a column of section links down the left, and the screen in a
+   left-aligned main column. Below that: the page head, panels, segmented
+   buttons, controls, the pieces ui/kit builds, small text helpers. Light
+   only, square corners. Colours are ui_system tokens (and the old names
+   app.css maps onto them); ui_system.css (in cascade layers) sits under all
+   of it.
+
+   Rules on bare elements skip anything with a ui_system class, so they never
+   restyle a ui_system button, input or link: unlayered rules beat layered
+   ones whatever their specificity. */
+
+a:not([class*="ui-"]) { color: var(--link); text-underline-offset: 2px; }
+:is(h1, h2, h3):not([class*="ui-"]) { color: var(--head); }
+
+/* --- Shell ------------------------------------------------------------------ */
+
+/* The window scrolls, not the main column: the bar sticks to the top and the
+   sections stick under it, each scrolling on its own if it is too long. */
+.shell {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-rows: 56px auto;
+  grid-template-areas: "header header" "sidebar main";
+  min-height: 100vh;
+  background: var(--ui-page);
+}
+
+.shell-header {
+  grid-area: header;
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--ui-space-lg);
+  padding: 0 var(--ui-space-xl);
+  border-bottom: 1px solid var(--ui-border);
+  background: var(--ui-page);
+}
+
+.brand {
+  display: flex; align-items: center; gap: var(--ui-space-sm);
+  font-weight: 700; font-size: var(--ui-text-lg); letter-spacing: -0.01em;
+  color: var(--ui-ink); text-decoration: none; flex: none;
+}
+.brand-mark {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; border-radius: var(--ui-radius-xs);
+  background: var(--ui-ink); color: var(--ui-page);
+  font-size: var(--ui-text-xs); font-weight: 800; line-height: 1;
+}
+.brand-name { color: var(--ui-ink); }
+
+.shell-account { display: flex; align-items: center; justify-content: flex-end; gap: var(--ui-space-sm); flex-wrap: wrap; min-width: 0; }
+
+.shell-sidebar {
+  grid-area: sidebar;
+  position: sticky; top: 56px;
+  height: calc(100vh - 56px);
+  overflow-y: auto;
+  padding: var(--ui-space-lg) var(--ui-space-md) var(--ui-space-5xl);
+  border-right: 1px solid var(--ui-border);
+  display: flex; flex-direction: column; gap: var(--ui-space-md);
+}
+
+.shell-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+
+.shell-group-label, .page-eyebrow, .kit-panel-eyebrow {
+  font-size: var(--ui-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-muted);
+  margin: 0 0 var(--ui-space-xs) 0;
+}
+.shell-group-label { padding-left: 10px; }
+
+.shell-link {
+  display: block;
+  padding: 5px 10px;
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-ink-2);
+  text-decoration: none;
+  font-size: var(--ui-text-sm);
+  font-weight: 500;
+}
+.shell-link:hover { background: var(--ui-surface-3); color: var(--ui-ink); }
+.shell-link[aria-current="page"] {
+  background: var(--ui-primary-50);
+  color: var(--ui-primary-700);
+  font-weight: 600;
+}
+
+.shell-main {
+  grid-area: main;
+  min-width: 0;
+  max-width: 1120px;
+  padding: var(--ui-space-4xl) var(--ui-space-4xl) 96px;
+}
+
+/* Whether Jev is answering and how much there is to match, under the page. */
+.app-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line); }
+.status-counts { font-size: 13px; }
+
+.not-found { padding: 48px 0; }
+
+/* --- Page head ---------------------------------------------------------------- */
+
+/* kit.page_head, the Stats pages' own and the server's plain pages' (in the
+   same frame): eyebrow, big title, lede. */
+.shell .page-head { display: flex; flex-direction: column; gap: 0; margin-bottom: var(--ui-space-2xl); }
+.shell .page-title {
+  font-size: var(--ui-text-5xl);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: var(--ui-leading-tight);
+  color: var(--ui-ink);
+  margin: 0 0 var(--ui-space-sm);
+}
+.shell .page-lede { color: var(--ui-ink-2); max-width: 70ch; font-size: var(--ui-text-lg); line-height: var(--ui-leading-relaxed); margin: 0; }
+
+/* --- Panels and segmented buttons ------------------------------------------------ */
+
+/* kit.panel: a 1px frame on the second surface, a head row with a label on
+   the left and, at times, a small button on the right. */
+.kit-panel {
+  margin-bottom: var(--ui-space-lg);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  padding: var(--ui-space-md) var(--ui-space-lg);
+  background: var(--ui-surface-2);
+}
+.kit-panel-head { display: flex; justify-content: space-between; align-items: center; gap: var(--ui-space-sm); }
+.kit-panel-head .kit-panel-eyebrow { margin: 0; }
+.kit-panel-body { margin-top: var(--ui-space-sm); color: var(--ui-ink-2); font-size: var(--ui-text-sm); line-height: var(--ui-leading-relaxed); }
+
+/* .seg: a labelled row of buttons, the pressed one solid ink. */
+.seg { display: inline-flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+.seg-label {
+  font-size: var(--ui-text-xs); font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--ui-muted); margin-right: var(--ui-space-xs);
+}
+.seg-item {
+  border: 1px solid var(--ui-border-strong);
+  background: transparent;
+  color: var(--ui-ink-2);
+  font: inherit; font-size: var(--ui-text-sm); font-weight: 500;
+  padding: 3px 10px;
+  border-radius: var(--ui-radius-full);
+  cursor: pointer;
+  transition: background var(--ui-dur-fast) var(--ui-ease), color var(--ui-dur-fast) var(--ui-ease);
+}
+.seg-item:hover { background: var(--ui-surface-3); }
+.seg-item[aria-pressed="true"] { background: var(--ui-ink); border-color: var(--ui-ink); color: var(--ui-page); }
+
+/* --- Controls --------------------------------------------------------------- */
+
+button:not([class*="ui-"]) {
+  font: inherit; font-size: 14px; font-weight: 500; padding: 7px 14px; border-radius: var(--ui-radius-sm);
+  border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer;
+}
+button:not([class*="ui-"]):hover { border-color: var(--faint); }
+button:not([class*="ui-"]):disabled { opacity: 0.6; cursor: progress; }
+
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.tiny { font-size: 12px; margin: 8px 0 0; }
+
+input:not([class*="ui-"]), textarea:not([class*="ui-"]) {
+  font: inherit; font-size: 15px; padding: 8px 10px; border-radius: var(--ui-radius-sm);
+  border: 1px solid var(--line); background: var(--well); color: var(--ink);
+}
+input:not([class*="ui-"])::placeholder, textarea:not([class*="ui-"])::placeholder { color: var(--faint); }
+input:not([class*="ui-"]):focus, textarea:not([class*="ui-"]):focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+textarea { resize: vertical; }
+
+/* --- ui/kit ------------------------------------------------------------------ */
+
+/* A row of tiles: kit.tile (a ui_system stat) or the Stats page's own. */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px 20px; margin: 12px 0 6px; }
+.tiles > .ui-stat { min-width: 0; }
+.kit-tile-sub { font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+/* kit.meter: the ui_system meter, then a note. */
+.kit-meter { display: grid; grid-template-columns: minmax(0, 360px) 1fr; align-items: center; gap: 6px 14px; margin: 6px 0; }
+.kit-meter-note { font-size: 13px; color: var(--muted); }
+
+/* kit.badge: a glyph before the word. */
+.kit-badge-glyph { font-weight: 700; }
+
+/* --- Narrow screens --------------------------------------------------------- */
+
+/* A phone: one column. The sections become wrapped rows of links under the
+   bar (no group labels, nothing scrolled out of sight), and Stats shows only
+   its Overview until you are in it. */
+@media (max-width: 760px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    grid-template-areas: "header" "sidebar" "main";
+  }
+  .shell-header {
+    position: static;
+    flex-wrap: wrap;
+    min-height: 56px;
+    padding: var(--ui-space-sm) var(--ui-space-md);
+    gap: var(--ui-space-sm);
+  }
+  .shell-account { justify-content: flex-start; }
+  .shell-sidebar {
+    position: static; height: auto; overflow: visible;
+    flex-direction: row; flex-wrap: wrap; gap: 2px;
+    padding: var(--ui-space-sm) var(--ui-space-md);
+    border-right: 0; border-bottom: 1px solid var(--ui-border);
+  }
+  .shell-group, .shell-group ul { display: contents; }
+  .shell-group li { list-style: none; }
+  .shell-group-label { display: none; }
+  .shell-link { padding: 4px 10px; }
+  .shell:not(.in-stats) .shell-group-stats li:not(:first-child) { display: none; }
+  .shell-main { padding: var(--ui-space-xl) var(--ui-space-md) 48px; }
+  .shell .page-title { font-size: var(--ui-text-3xl); }
+  .shell .page-lede { font-size: var(--ui-text-md); }
+}
+
+@media (max-width: 600px) {
+  /* Two tiles a row, as on Pursuits and Stats, even inside a card. */
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .kit-meter { grid-template-columns: 1fr; }
+}

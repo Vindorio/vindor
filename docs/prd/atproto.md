@@ -43,7 +43,7 @@ How each box maps to this repo:
 
 | Box | Here |
 |---|---|
-| atproto | `server/src/vindor/atproto/`: identity, OAuth + DPoP, sessions, PDS writes, Jetstream reader |
+| atproto | `vindor-server/src/vindor/atproto/`: identity, OAuth + DPoP, sessions, PDS writes, Jetstream reader |
 | NoSQL db | SQLite used as a document store: table `records`, one row per record, keyed by its `at://` URI, the record kept as JSON (decided 2026-12-11) |
 | event log | table `atproto_events`: every Jetstream commit, append-only, never trimmed. `records` is folded from it and can be rebuilt by replaying it |
 | view | the Lustre client |
@@ -54,7 +54,7 @@ How each box maps to this repo:
 The notes ask "what are the processes?". After M1:
 
 1. The Mist HTTP server (already there).
-2. The daily refresh at 06:15 New York (already there, `vindor/refresh.gleam`).
+2. The daily refresh at 06:15 New York (already there, `vindor/ops/refresh.gleam`).
 3. The Jetstream reader (new). It runs under a supervisor that restarts it with backoff, resumes
    from its saved cursor, and writes socket → `atproto_events` → `records`. It starts only with
    `VINDOR_JETSTREAM=1`, so tests and the hosted site open no socket.
@@ -79,7 +79,7 @@ Later, a fourth: the event-log reader that hands new events to Jev.
   - `auth/identity.gleam` → `vindor/atproto/identity.gleam` (handle → DID → PDS)
   - `auth/oauth.gleam`, `dpop.gleam`, `vault.gleam`, `sessions.gleam` → `vindor/atproto/`
   - the `putRecord` / `createRecord` calls in `api/account.gleam` → `vindor/atproto/repo.gleam`
-  - `jetstream.gleam` + `ingest/jetstream_live.gleam` → `vindor/atproto/jetstream.gleam`
+  - `jetstream.gleam` + `ingest/jetstream_live.gleam` → `vindor_core/atproto/jetstream.gleam`
   - `worker.gleam` → `vindor/atproto/worker.gleam`
   - `vindor_auth_ffi.erl` → `vindor_atproto_ffi.erl`
   - the lexicon decoders in `teaming.gleam`, checked on read

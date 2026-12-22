@@ -1,0 +1,845 @@
+//// The page and the server agree on every JSON shape: each endpoint the page
+//// reads is called here through the router, and its body is read with the
+//// decoder the page uses, from vindor_core/api. A field renamed on either
+//// side fails here instead of in the browser.
+
+import gleam/dict
+import gleam/dynamic/decode
+import gleam/http
+import gleam/json
+import gleam/list
+import gleam/option.{None, Some}
+import simplifile
+import sqlight
+import stand_in
+import vindor/alternatives
+import vindor/atproto/account
+import vindor/atproto/board
+import vindor/candidates
+import vindor/db
+import vindor/embed/vectors
+import vindor/matching/jev
+import vindor/matching/matcher
+import vindor/ops/ingest
+import vindor/stats/api as stats_api
+import vindor/stats/pages as stats_pages
+import vindor/stats/store as stats_store
+import vindor/web/router
+import vindor_core/api/account as account_api
+import vindor_core/api/alternatives as alternatives_api
+import vindor_core/api/going as going_api
+import vindor_core/api/matches
+import vindor_core/api/monitor
+import vindor_core/api/open_candidates as open_candidates_api
+import vindor_core/api/pursuit
+import vindor_core/api/stats
+import vindor_core/candidates as core_candidates
+import vindor_core/contract.{Contract}
+import vindor_core/stats/catalog
+import wisp
+import wisp/simulate
+
+const notice = "api-open-notice"
+
+/// A fresh, seeded database with sign-in on and one notice open until 2099.
+fn context(name: String) -> router.Context {
+  let path = "build/api-" <> name <> ".db"
+  list.each(["", "-wal", "-shm"], fn(suffix) {
+    simplifile.delete(path <> suffix)
+  })
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
+  let assert Ok(model) = vectors.load(priv)
+  let assert Ok(conn) = db.open(path)
+  let assert Ok(Nil) = db.migrate(conn)
+  let assert Ok(_) = db.seed(conn, priv)
+  ingest.apply(conn, [open_notice()], "2026-12-01T06:00:00Z")
+  let _ = db.embed_missing(conn, model)
+  let _ = sqlight.close(conn)
+  router.Context(
+    db_path: path,
+    static: priv <> "/static",
+    assets: priv <> "/assets",
+    model:,
+    jev_key: fn() { None },
+    readonly: False,
+    outreach: None,
+    atproto: Some(account.auth(None, 3000, "a secret only the tests know")),
+    pds: fn(_) { stand_in.pds() },
+    graph: "build/no-graph.db",
+  )
+}
+
+/// Call the router and read the body with the page's decoder.
+/// The one notice every test here can find: open until 2099.
+fn open_notice() -> contract.Contract {
+  Contract(
+    id: notice,
+    title: "Structured cabling and fiber for a federal building",
+    agency: "GENERAL SERVICES ADMINISTRATION",
+    office: "PBS",
+    kind: "Solicitation",
+    naics: "238210",
+    set_aside: "SBA",
+    set_aside_label: "Total Small Business Set-Aside",
+    state: "VA",
+    deadline: "2099-01-01",
+    link: "https://sam.gov/" <> notice,
+    description: "Install structured cabling and fiber optic lines.",
+  )
+}
+
+fn read(
+  ctx: router.Context,
+  req: wisp.Request,
+  decoder: decode.Decoder(a),
+) -> a {
+  let res = router.handle(req, ctx)
+  assert res.status == 200
+  let assert Ok(value) = json.parse(simulate.read_body(res), decoder)
+  value
+}
+
+fn get(path: String) -> wisp.Request {
+  simulate.request(http.Get, path)
+}
+
+pub fn status_reads_back_test() {
+  let ctx = context("status")
+  let status = read(ctx, get("/api/status"), matches.status_decoder())
+  assert status.contracts > 0
+}
+
+pub fn profile_reads_back_test() {
+  let ctx = context("profile")
+  let _ = read(ctx, get("/api/profile"), matches.profile_decoder())
+  let body =
+    json.object([
+      #("name", json.string("Cabling Co")),
+      #("capabilities", json.string("Network cabling and wireless surveys")),
+      #("naics", json.array(["238210"], json.string)),
+      #("certifications", json.array(["WOSB"], json.string)),
+      #("states", json.array(["va"], json.string)),
+      #("first_contract", json.bool(True)),
+    ])
+  let saved =
+    read(
+      ctx,
+      simulate.request(http.Put, "/api/profile") |> simulate.json_body(body),
+      matches.profile_decoder(),
+    )
+  assert saved.name == "Cabling Co"
+}
+
+/// The body the page sends is the one the server reads: every field of a
+/// saved profile comes back, after the server's tidying (certifications in
+/// lower case, states in upper case). A key renamed on either side would
+/// otherwise save an empty list, and certifications decide who may bid.
+pub fn a_saved_profile_keeps_every_field_test() {
+  let ctx = context("profile-fields")
+  let sent =
+    matches.Profile(
+      name: "Cabling Co",
+      capabilities: "Network cabling and wireless surveys",
+      naics: ["238210", "541512"],
+      certifications: ["WOSB", "8a"],
+      states: ["va", "md"],
+      first_contract: True,
+      own: False,
+    )
+  let expected =
+    matches.Profile(
+      ..sent,
+      certifications: ["wosb", "8a"],
+      states: ["VA", "MD"],
+      own: True,
+    )
+  let saved =
+    read(
+      ctx,
+      simulate.request(http.Put, "/api/profile")
+        |> simulate.json_body(matches.profile_body(sent)),
+      matches.profile_decoder(),
+    )
+  assert saved == expected
+  assert read(ctx, get("/api/profile"), matches.profile_decoder()) == expected
+}
+
+pub fn matches_read_back_test() {
+  let ctx = context("matches")
+  let found = read(ctx, get("/api/matches?limit=12"), matches.matches_decoder())
+  assert found.matches != []
+}
+
+/// A card Jev judged, with a partner, as the page reads it. Tests run with
+/// no Jev key, so the matches endpoint only ever sends rule-based cards; this
+/// one is built by hand and goes through the same encoder. It checks the
+/// parts a rules card leaves empty: the five questions and their rows, the
+/// route's confidence, and the partner.
+pub fn a_jev_match_with_a_partner_reads_back_whole_test() {
+  let acme =
+    db.Partner(
+      did: "did:plc:acme",
+      name: "Acme Cabling",
+      capabilities: "Fiber splicing and testing",
+      naics: ["238210"],
+      certifications: ["wosb"],
+      states: ["VA"],
+      first_contract: False,
+    )
+  let level_odds = dict.from_list([#("2", 0.2), #("3", 0.7), #("4", 0.1)])
+  let judged =
+    matcher.Match(
+      contract: open_notice(),
+      similarity: 0.5,
+      source: matcher.FromJev("test-model"),
+      fit: jev.ScoreAnswer(3.0, 3, 0.7, level_odds),
+      capacity: jev.ScoreAnswer(2.0, 2, 0.6, level_odds),
+      eligible: 0.9,
+      route: jev.ChoiceAnswer(
+        "team",
+        0.7,
+        dict.from_list([#("prime", 0.2), #("team", 0.7), #("pass", 0.1)]),
+      ),
+      partner: Some(#(acme, 0.8)),
+      rank: 0.6,
+      rules_route: "prime",
+      boost: 0.0,
+      position: 1,
+      pool: 1,
+      candidates: [#("p1", acme)],
+      partner_answer: Some(jev.ChoiceAnswer(
+        "p1",
+        0.8,
+        dict.from_list([#("p1", 0.8), #("none", 0.2)]),
+      )),
+      tokens: 900,
+    )
+  let assert Ok(card) =
+    json.parse(json.to_string(matcher.to_json(judged)), matches.match_decoder())
+
+  assert #(card.source, card.source_detail) == #("jev", "test-model")
+  assert #(card.route, card.route_confidence, card.rules_route)
+    == #("team", 0.7, "prime")
+  assert card.partner
+    == Some(matches.Partner(
+      name: "Acme Cabling",
+      capabilities: "Fiber splicing and testing",
+      certifications: ["wosb"],
+      probability: 0.8,
+    ))
+  let questions = card.evidence.questions
+  assert list.map(questions, fn(q) { q.id })
+    == ["route", "fit", "eligible", "capacity", "partner"]
+  let chosen = fn(id) {
+    let assert Ok(q) = list.find(questions, fn(q) { q.id == id })
+    list.filter_map(q.rows, fn(row) {
+      case row.chosen {
+        True -> Ok(row.key)
+        False -> Error(Nil)
+      }
+    })
+  }
+  assert chosen("route") == ["team"]
+  assert chosen("partner") == ["p1"]
+  assert chosen("eligible") == ["yes"]
+  assert card.evidence.tokens == 900
+}
+
+pub fn search_reads_back_for_both_kinds_test() {
+  let ctx = context("search")
+  let contracts =
+    read(
+      ctx,
+      get("/api/search?kind=contract&q=fiber%20cabling"),
+      matches.results_decoder(),
+    )
+  assert list.any(contracts.hits, fn(hit) { hit.id == notice })
+  let _ =
+    read(
+      ctx,
+      get("/api/search?kind=partner&q=fiber%20cabling"),
+      matches.results_decoder(),
+    )
+  Nil
+}
+
+pub fn monitor_reads_back_test() {
+  let ctx = context("monitor")
+  let _ = read(ctx, get("/api/matches?limit=3"), matches.matches_decoder())
+  let seen = read(ctx, get("/api/monitor?after=0"), monitor.monitor_decoder())
+  assert seen.events != []
+}
+
+pub fn a_pursuit_reads_back_at_every_step_test() {
+  let ctx = context("pursuit")
+  let tracked =
+    read(
+      ctx,
+      simulate.request(http.Post, "/api/pursuits/" <> notice)
+        |> simulate.json_body(json.object([])),
+      decode.at(["pursuit", "id"], decode.string),
+    )
+  assert tracked == notice
+
+  let all =
+    read(
+      ctx,
+      get("/api/pursuits"),
+      decode.at(["pursuits"], decode.list(pursuit.pursuit_decoder())),
+    )
+  assert list.map(all, fn(p) { p.id }) == [notice]
+
+  let detail =
+    read(ctx, get("/api/pursuits/" <> notice), pursuit.detail_decoder())
+  assert detail.pursuit.contract.id == notice
+
+  let noted =
+    read(
+      ctx,
+      simulate.request(http.Post, "/api/pursuits/" <> notice <> "/notes")
+        |> simulate.json_body(
+          json.object([#("text", json.string("Called the office."))]),
+        ),
+      pursuit.detail_decoder(),
+    )
+  assert list.any(noted.events, fn(e) { e.text == "Called the office." })
+}
+
+/// The two bodies the Pursuits page sends with PUT: a move to another
+/// stage, and the facts (role, partner, held before). The server reads
+/// both strictly, so a renamed key would be refused with a 400.
+pub fn a_pursuit_moves_and_keeps_its_facts_test() {
+  let ctx = context("pursuit-put")
+  let _ =
+    read(
+      ctx,
+      simulate.request(http.Post, "/api/pursuits/" <> notice)
+        |> simulate.json_body(json.object([])),
+      decode.at(["pursuit", "id"], decode.string),
+    )
+  let put = fn(body) {
+    read(
+      ctx,
+      simulate.request(http.Put, "/api/pursuits/" <> notice)
+        |> simulate.json_body(body),
+      pursuit.detail_decoder(),
+    )
+  }
+
+  let moved = put(pursuit.move_body("pursuing"))
+  assert moved.pursuit.stage == "pursuing"
+
+  let facts =
+    pursuit.Pursuit(
+      ..moved.pursuit,
+      role: "sub",
+      partner: "Acme Cabling",
+      partner_secured: True,
+      held_before: "no",
+    )
+  let saved = put(pursuit.facts_body(facts)).pursuit
+  assert #(saved.role, saved.partner, saved.partner_secured, saved.held_before)
+    == #("sub", "Acme Cabling", True, "no")
+  assert saved.stage == "pursuing"
+}
+
+pub fn going_posts_read_back_test() {
+  let ctx = context("going")
+  let assert Some(auth) = ctx.atproto
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(Nil) =
+    stand_in.sign_in(conn, auth, "session-api", "did:plc:api", "api.example")
+  let _ = sqlight.close(conn)
+  let res =
+    router.handle(
+      simulate.request(http.Post, "/api/notices/" <> notice <> "/going")
+        |> simulate.json_body(
+          json.object([
+            #("offering", json.string("prime")),
+            #("summary", json.string("We do this work.")),
+          ]),
+        )
+        |> simulate.cookie("vindor_session", "session-api", wisp.Signed),
+      ctx,
+    )
+  assert res.status == 200
+
+  let posts =
+    read(
+      ctx,
+      get("/api/going")
+        |> simulate.cookie("vindor_session", "session-api", wisp.Signed),
+      going_api.posts_decoder(),
+    )
+  assert list.map(posts, fn(p) { #(p.notice, p.mine) }) == [#(notice, True)]
+}
+
+/// /api/me read with the page's decoder, for a visitor to the public copy
+/// and for a signed-in member. Each answer is read twice, with each default
+/// the page can have, so a renamed "signin" or "can_edit" can't hide behind
+/// its default.
+pub fn me_reads_back_for_a_visitor_and_a_member_test() {
+  let ctx = router.Context(..context("me"), readonly: True)
+  let read_me = fn(req) {
+    let with_true = read(ctx, req, account_api.me_decoder(default: True))
+    let with_false = read(ctx, req, account_api.me_decoder(default: False))
+    assert with_true == with_false
+    with_true
+  }
+
+  assert read_me(get("/api/me"))
+    == account_api.Account(me: None, signin: True, can_edit: False)
+
+  let assert Some(auth) = ctx.atproto
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(Nil) =
+    stand_in.sign_in(conn, auth, "session-me", "did:plc:me", "me.example")
+  let _ = sqlight.close(conn)
+  assert read_me(
+      get("/api/me")
+      |> simulate.cookie("vindor_session", "session-me", wisp.Signed),
+    )
+    == account_api.Account(
+      me: Some(account_api.Me(did: "did:plc:me", handle: "me.example")),
+      signin: True,
+      can_edit: True,
+    )
+}
+
+// --- Stats --------------------------------------------------------------------
+
+/// The Stats handler on a fresh database in memory: never the real stats.db.
+fn stats_get(path: List(String), decoder: decode.Decoder(a)) -> a {
+  use conn <- sqlight.with_connection(":memory:")
+  let assert Ok(Nil) = stats_store.migrate(conn)
+  let res = stats_api.respond(get("/api/stats"), path, conn)
+  assert res.status == 200
+  let assert Ok(value) = json.parse(simulate.read_body(res), decoder)
+  value
+}
+
+pub fn the_stats_overview_reads_back_test() {
+  let got = stats_get(["index"], stats.index_decoder())
+  assert list.map(got.problems, fn(card) { card.slug })
+    == list.map(stats_pages.pages, fn(page) { page.slug })
+  assert list.map(got.fetched, fn(pull) { pull.0 })
+    == ["TxDOT bids", "Federal awards", "Subaward reports"]
+  // The overview's counts add up to the review queue the page lists.
+  let queue = stats_get(["review"], stats.review_decoder())
+  let settled = got.review
+  assert settled.in_app + settled.handled + settled.left_out + settled.yours
+    == list.length(queue)
+}
+
+pub fn the_stats_source_list_reads_back_test() {
+  let got = stats_get(["sources"], stats.sources_decoder())
+  assert list.map(got, fn(source) { source.id })
+    == list.map(catalog.sources(), fn(source) { source.id })
+}
+
+pub fn the_stats_review_queue_reads_back_test() {
+  let got = stats_get(["review"], stats.review_decoder())
+  assert got != []
+}
+
+pub fn every_stats_page_reads_back_test() {
+  list.each(stats_pages.pages, fn(page) {
+    let got = stats_get(["problem", page.slug], stats.document_decoder())
+    assert got.slug == page.slug
+  })
+}
+
+// --- open alternatives ---------------------------------------------------------
+
+/// A made-up feed: one company entry, one agency entry.
+const alternatives_feed = "{ \"license\": \"CC-BY-4.0\", \"generated\": \"2026-12-21\",
+  \"site\": \"https://alternatives.example.org\",
+  \"entries\": [ {
+    \"id\": \"example-co\", \"url\": \"https://alternatives.example.org/example-co/\",
+    \"title\": \"Example Co\",
+    \"company\": { \"name\": \"Example Co\", \"ueis\": [\"EXAMPLEUEI01\"], \"sources\": [\"a\"] },
+    \"systems\": [ { \"product\": \"Example Payroll\", \"kind\": \"payroll\", \"buyers\": [\"Example County\"], \"sources\": [\"a\"] } ],
+    \"record\": [ { \"date\": \"2022-01\", \"kind\": \"dropped\", \"text\": \"the source's words\",
+                  \"vendor_named\": true, \"sources\": [\"a\"] } ],
+    \"alternatives\": [ { \"name\": \"OpenPay\", \"repo\": \"https://example.org/openpay\", \"license\": \"AGPL-3.0\",
+                        \"maturity\": \"partial\" } ],
+    \"tags\": [\"payroll\"],
+    \"sources\": [ { \"id\": \"a\", \"url\": \"https://example.org/a\", \"title\": \"A\", \"publisher\": \"Example\",
+                   \"accessed\": \"2026-12-21\" } ],
+    \"last_checked\": \"2026-12-21\" }, {
+    \"id\": \"county-permits\", \"url\": \"https://alternatives.example.org/county-permits/\",
+    \"title\": \"County permits\",
+    \"systems\": [], \"record\": [], \"alternatives\": [], \"tags\": [], \"sources\": [],
+    \"last_checked\": \"2026-12-21\" } ] }"
+
+fn with_alternatives(name: String) -> router.Context {
+  let ctx = context(name)
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(Nil) = alternatives.store(conn, alternatives_feed)
+  let _ = sqlight.close(conn)
+  ctx
+}
+
+pub fn an_empty_feed_lists_no_alternatives_test() {
+  let ctx = context("alternatives-empty")
+  let found =
+    read(ctx, get("/api/alternatives"), alternatives_api.listing_decoder())
+  assert found
+    == alternatives_api.Listing(
+      site: "",
+      license: "",
+      generated: "",
+      entries: [],
+    )
+}
+
+pub fn a_stored_feed_lists_its_entries_test() {
+  let ctx = with_alternatives("alternatives-list")
+  let found =
+    read(ctx, get("/api/alternatives"), alternatives_api.listing_decoder())
+  assert found.site == "https://alternatives.example.org"
+  assert found.license == "CC-BY-4.0"
+  assert list.map(found.entries, fn(shown) { shown.entry.id })
+    == ["example-co", "county-permits"]
+  // No graph file here: no awards, and no one following yet.
+  assert list.all(found.entries, fn(shown) {
+    shown.awards == [] && shown.followers == 0 && shown.teammates == []
+  })
+}
+
+pub fn one_alternative_reads_back_test() {
+  let ctx = with_alternatives("alternatives-one")
+  let shown =
+    read(
+      ctx,
+      get("/api/alternatives/example-co"),
+      alternatives_api.shown_decoder(),
+    )
+  assert shown.entry.title == "Example Co"
+  let assert Some(company) = shown.entry.company
+  assert company.ueis == ["EXAMPLEUEI01"]
+}
+
+pub fn an_unknown_alternative_is_not_found_test() {
+  let ctx = with_alternatives("alternatives-unknown")
+  let res = router.handle(get("/api/alternatives/no-such-entry"), ctx)
+  assert res.status == 404
+  let empty = context("alternatives-unknown-empty")
+  let res = router.handle(get("/api/alternatives/example-co"), empty)
+  assert res.status == 404
+}
+
+pub fn a_write_to_alternatives_is_not_allowed_test() {
+  let ctx = with_alternatives("alternatives-post")
+  let res = router.handle(simulate.request(http.Post, "/api/alternatives"), ctx)
+  assert res.status == 405
+}
+
+/// Follow an entry, follow it again, read it back signed in and signed out,
+/// then stop following.
+pub fn following_an_alternative_reads_back_test() {
+  let ctx = with_alternatives("alternatives-follow")
+  let assert Some(auth) = ctx.atproto
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(Nil) =
+    stand_in.sign_in(
+      conn,
+      auth,
+      "session-follow",
+      "did:plc:follow",
+      "f.example",
+    )
+  let _ = sqlight.close(conn)
+  let as_member = fn(req) {
+    simulate.cookie(req, "vindor_session", "session-follow", wisp.Signed)
+  }
+  let path = "/api/alternatives/example-co"
+  let follow = fn(method) {
+    read(
+      ctx,
+      simulate.request(method, path <> "/follow") |> as_member,
+      alternatives_api.shown_decoder(),
+    )
+  }
+  let shown = fn(req) { read(ctx, req, alternatives_api.shown_decoder()) }
+
+  let followed = follow(http.Post)
+  assert #(followed.followers, followed.mine) == #(1, ["follow"])
+  let seen = shown(get(path) |> as_member)
+  assert #(seen.followers, seen.mine) == #(1, ["follow"])
+  // Following again changes nothing.
+  let again = follow(http.Post)
+  assert #(again.followers, again.mine) == #(1, ["follow"])
+  // Signed out: the count, but nothing is yours.
+  let visitor = shown(get(path))
+  assert #(visitor.followers, visitor.mine) == #(1, [])
+
+  let left = follow(http.Delete)
+  assert #(left.followers, left.mine) == #(0, [])
+  let seen = shown(get(path) |> as_member)
+  assert #(seen.followers, seen.mine) == #(0, [])
+
+  let res =
+    router.handle(
+      simulate.request(http.Post, "/api/alternatives/no-such-entry/follow")
+        |> as_member,
+      ctx,
+    )
+  assert res.status == 404
+}
+
+/// Offer to team up on an entry: your handle is listed until you withdraw.
+pub fn teaming_up_on_an_alternative_shows_your_handle_test() {
+  let ctx = with_alternatives("alternatives-team")
+  let assert Some(auth) = ctx.atproto
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(Nil) =
+    stand_in.sign_in(conn, auth, "session-team", "did:plc:team", "t.example")
+  // Signing in for real records the handle; the stand-in does not.
+  let assert Ok(Nil) =
+    board.saw_handle(conn, did: "did:plc:team", handle: "t.example", time_us: 1)
+  let _ = sqlight.close(conn)
+  let as_member = fn(req) {
+    simulate.cookie(req, "vindor_session", "session-team", wisp.Signed)
+  }
+  let path = "/api/alternatives/example-co"
+  let team = fn(method) {
+    read(
+      ctx,
+      simulate.request(method, path <> "/team") |> as_member,
+      alternatives_api.shown_decoder(),
+    )
+  }
+
+  let teamed = team(http.Post)
+  assert #(teamed.teammates, teamed.mine, teamed.followers)
+    == #(["t.example"], ["team"], 0)
+  let visitor = read(ctx, get(path), alternatives_api.shown_decoder())
+  assert #(visitor.teammates, visitor.mine) == #(["t.example"], [])
+
+  let left = team(http.Delete)
+  assert #(left.teammates, left.mine) == #([], [])
+}
+
+/// A graph holding only the awards below, built from the real schema.
+fn alternatives_graph() -> String {
+  let path = "build/graph-alternatives.db"
+  let _ = simplifile.delete(path)
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
+  let assert Ok(schema) = simplifile.read(priv <> "/graph/schema.sql")
+  let assert Ok(conn) = sqlight.open(path)
+  let assert Ok(Nil) = sqlight.exec(schema, conn)
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "insert into awards
+         (id, key, piid, last_action_date, current_end_date,
+          potential_end_date, office_code, recipient_uei, naics) values
+       (1, 'k1', 'EX-ENDED', '2024-01-01', '2026-06-30', '', 'OFF1', 'EXAMPLEUEI01', '541511'),
+       (2, 'k2', 'EX-FAR', '2025-01-01', '2029-12-31', '2031-12-31', '', 'EXAMPLEUEI01', ''),
+       (3, 'k3', 'EX-NEAR', '2025-01-01', '2027-12-31', '', 'OFF1', 'EXAMPLEUEI01', '541511'),
+       (4, 'k4', 'EX-OTHER', '2025-01-01', '2027-12-31', '', 'OFF1', 'OTHERUEI0002', '541511');",
+      conn,
+    )
+  let _ = sqlight.close(conn)
+  path
+}
+
+pub fn an_award_ending_in_a_year_is_in_its_rebid_window_and_one_in_three_is_not_test() {
+  let graph = alternatives_graph()
+  let held = alternatives.awards(graph, ["EXAMPLEUEI01"], "2026-12-22")
+  // The ended award and another company's are left out; soonest end first.
+  assert held
+    == [
+      alternatives_api.Award(
+        piid: "EX-NEAR",
+        office: Some("OFF1"),
+        naics: Some("541511"),
+        current_end: Some("2027-12-31"),
+        potential_end: None,
+        rebid_window: True,
+      ),
+      alternatives_api.Award(
+        piid: "EX-FAR",
+        office: None,
+        naics: None,
+        current_end: Some("2029-12-31"),
+        potential_end: Some("2031-12-31"),
+        rebid_window: False,
+      ),
+    ]
+  assert alternatives.awards(
+      "build/no-graph.db",
+      ["EXAMPLEUEI01"],
+      "2026-12-22",
+    )
+    == []
+}
+
+// --- open candidates -------------------------------------------------------------
+
+/// A graph of a few awards at two offices, as of 2026-12-22: one with all
+/// four signals (its company's first award at the office, long ended,
+/// started in 2014), one with two, one with one, one with none, and a live
+/// award that is not software.
+fn candidates_graph() -> String {
+  let path = "build/graph-candidates.db"
+  let _ = simplifile.delete(path)
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
+  let assert Ok(schema) = simplifile.read(priv <> "/graph/schema.sql")
+  let assert Ok(conn) = sqlight.open(path)
+  let assert Ok(Nil) = sqlight.exec(schema, conn)
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "insert into offices (code, name, agency) values
+         ('OFF1', 'Test Office One', 'Department of Testing'),
+         ('OFF2', 'Test Office Two', 'Department of Examples');
+       insert into companies (uei, name) values ('HOLDERUEI001', 'Holder Co');
+       insert into texts (id, text, kind) values
+         (1, 'Case management system
+second line', 1);
+       insert into awards
+         (id, key, piid, last_action_date, start_date, current_end_date,
+          potential_end_date, office_code, recipient_uei, naics, psc,
+          extent_competed, offers, text_id) values
+       (1, 'k1', 'OC-ALL4', '2026-10-01', '2022-01-01', '2027-09-30', '', 'OFF1', 'HOLDERUEI001', '541511', 'DA01', 'C', 1, 1),
+       (2, 'k2', 'OC-ENDED', '2021-10-01', '2014-05-01', '2020-01-31', '', 'OFF1', 'HOLDERUEI001', '541511', 'DA01', 'A', 3, null),
+       (3, 'k3', 'OC-TWO', '2025-01-01', '2024-01-01', '2028-01-31', '', 'OFF2', 'OTHERUEI0002', '541512', '7030', 'A', 1, null),
+       (4, 'k4', 'OC-ONE', '2025-01-01', '2025-01-01', '2031-01-01', '', 'OFF1', 'OTHERUEI0002', '541519', 'R408', 'B', null, null),
+       (5, 'k5', 'OC-NONE', '2025-01-01', '2025-01-01', '2030-12-31', '', 'OFF2', 'OTHERUEI0002', '518210', 'R499', 'A', 3, null),
+       (6, 'k6', 'OC-BUILD', '2025-01-01', '2025-01-01', '2027-06-30', '', 'OFF2', 'OTHERUEI0002', '236220', 'Z1AA', 'C', 1, null);",
+      conn,
+    )
+  let _ = sqlight.close(conn)
+  path
+}
+
+fn with_candidates(name: String) -> router.Context {
+  let ctx = context(name)
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(4) = candidates.build(conn, candidates_graph(), "2026-12-22")
+  let _ = sqlight.close(conn)
+  ctx
+}
+
+fn piids(listing: open_candidates_api.Listing) -> List(String) {
+  list.map(listing.candidates, fn(c) { c.piid })
+}
+
+pub fn open_candidates_are_ranked_by_how_many_reasons_they_have_test() {
+  let ctx = with_candidates("candidates-ranked")
+  let found =
+    read(
+      ctx,
+      get("/api/open-candidates?limit=5"),
+      open_candidates_api.listing_decoder(),
+    )
+  assert piids(found) == ["OC-ALL4", "OC-TWO", "OC-ONE", "OC-NONE"]
+  assert found.total == 4
+  assert found.counts
+    == open_candidates_api.Counts(
+      live_software: 4,
+      not_competed: 2,
+      one_offer: 2,
+      offices: 2,
+      rebid_soon: 2,
+      two_or_more: 2,
+    )
+  assert found.agencies
+    == [#("Department of Examples", 2), #("Department of Testing", 2)]
+  assert found.rules_version == core_candidates.rules_version
+  assert #(found.data_from, found.data_to) == #("2021-10-01", "2026-10-01")
+  assert found.built != ""
+  let assert [first, second, ..] = found.candidates
+  assert first
+    == open_candidates_api.Candidate(
+      piid: "OC-ALL4",
+      office_code: "OFF1",
+      office_name: "Test Office One",
+      agency: "Department of Testing",
+      text: "Case management system",
+      uei: "HOLDERUEI001",
+      company: "Holder Co",
+      naics: "541511",
+      psc: "DA01",
+      end_date: "2027-09-30",
+      signals: [
+        #("custom", "Custom software work (NAICS 541511)"),
+        #("one_way_in", "Not competed, one offer"),
+        #("long_hold", "Same company at this office since 2014"),
+        #("rebid_soon", "Ends 2027-09: rebid likely in 2027"),
+      ],
+    )
+  assert second.signals
+    == [
+      #("one_way_in", "One offer"),
+      #("rebid_soon", "Ends 2028-01: rebid likely in 2028"),
+    ]
+}
+
+pub fn open_candidates_filter_by_signal_and_agency_test() {
+  let ctx = with_candidates("candidates-filter")
+  let one_way =
+    read(
+      ctx,
+      get("/api/open-candidates?signal=one_way_in"),
+      open_candidates_api.listing_decoder(),
+    )
+  assert piids(one_way) == ["OC-ALL4", "OC-TWO", "OC-ONE"]
+  assert one_way.total == 3
+  // The headline counts are over every candidate, whatever the filter.
+  assert one_way.counts.live_software == 4
+  let at_testing =
+    read(
+      ctx,
+      get(
+        "/api/open-candidates?agency=Department%20of%20Testing&limit=1&offset=1",
+      ),
+      open_candidates_api.listing_decoder(),
+    )
+  assert piids(at_testing) == ["OC-ONE"]
+  assert at_testing.total == 2
+  // The agencies for the filter are over every candidate too.
+  assert at_testing.agencies
+    == [#("Department of Examples", 2), #("Department of Testing", 2)]
+  let rebid_at_examples =
+    read(
+      ctx,
+      get(
+        "/api/open-candidates?agency=Department%20of%20Examples&signal=rebid_soon",
+      ),
+      open_candidates_api.listing_decoder(),
+    )
+  assert piids(rebid_at_examples) == ["OC-TWO"]
+  assert rebid_at_examples.total == 1
+}
+
+pub fn an_unknown_signal_is_a_bad_request_test() {
+  let ctx = with_candidates("candidates-bad-signal")
+  let res = router.handle(get("/api/open-candidates?signal=cheap"), ctx)
+  assert res.status == 400
+  let res =
+    router.handle(simulate.request(http.Post, "/api/open-candidates"), ctx)
+  assert res.status == 405
+}
+
+pub fn without_a_graph_the_candidates_built_before_stay_test() {
+  let ctx = with_candidates("candidates-no-graph")
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Error(_) =
+    candidates.build(conn, "build/no-graph.db", "2026-12-22")
+  let _ = sqlight.close(conn)
+  let found =
+    read(
+      ctx,
+      get("/api/open-candidates"),
+      open_candidates_api.listing_decoder(),
+    )
+  assert found.total == 4
+  let empty =
+    read(
+      context("candidates-never-built"),
+      get("/api/open-candidates"),
+      open_candidates_api.listing_decoder(),
+    )
+  assert #(empty.total, empty.candidates, empty.built) == #(0, [], "")
+}

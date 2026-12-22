@@ -24,8 +24,8 @@ It does six things, and has a Monitor screen to watch the first three:
 
 The server is Gleam on Erlang (wisp, mist, SQLite). The page is a
 [Lustre](https://hexdocs.pm/lustre/) app compiled to JavaScript, built from ui_system, a
-Gleam + Lustre component library by the same author, copied into `client/vendor/ui_system` (a
-path dependency in `client/gleam.toml`, so the repo builds on its own): square corners, light
+Gleam + Lustre component library by the same author, copied into `vindor-web/vendor/ui_system` (a
+path dependency in `vindor-web/gleam.toml`, so the repo builds on its own): square corners, light
 or dark following the system.
 
 ## Run it
@@ -48,7 +48,7 @@ make dev    # rookery on http://localhost:2583, Vindor on http://127.0.0.1:3000
 ```
 
 `make dev` starts both, with Vindor reading rookery's stream, and Ctrl-C stops both. Rookery
-keeps its accounts in `server/build/rookery` (`ROOKERY_DATA`). Open Vindor at `127.0.0.1`, not
+keeps its accounts in `vindor-server/build/rookery` (`ROOKERY_DATA`). Open Vindor at `127.0.0.1`, not
 `localhost`: a sign-in comes back to that address. "Create account" in the top bar opens
 rookery's page, where you make an account with an email and a password; rookery writes its
 email to files in its data folder and sends nothing. Vindor's settings default to this rookery
@@ -59,9 +59,9 @@ email to files in its data folder and sends nothing. Vindor's settings default t
 | `make` or `make run` | Build what's missing, then serve on port 3000 |
 | `make dev` | Rookery and Vindor together, with Vindor reading rookery's stream; Ctrl-C stops both |
 | `make test` | Server tests and client tests |
-| `make client` | Rebuild the page into `server/priv/static` |
-| `make ui-css` | Copy ui_system's stylesheet to `server/priv/assets/ui_system.css` (committed); run it after updating ui_system |
-| `make vendor-ui` | Copy ui_system's source to `client/vendor/ui_system` (committed); run it after updating ui_system |
+| `make client` | Rebuild the page into `vindor-server/priv/static` |
+| `make ui-css` | Copy ui_system's stylesheet to `vindor-server/priv/assets/ui_system.css` (committed); run it after updating ui_system |
+| `make vendor-ui` | Copy ui_system's source to `vindor-web/vendor/ui_system` (committed); run it after updating ui_system |
 | `make key` | Save the Jev key on the clipboard to `.env`, after checking it works |
 | `make eval` | Score the rules, and Jev, against the golden set |
 | `make data` | Rebuild the contract list from SAM.gov's public file, then reset |
@@ -72,7 +72,7 @@ email to files in its data folder and sends nothing. Vindor's settings default t
 | `make daily` | `pull`, `ingest`, `alert`: what a daily timer runs |
 | `make leads` | The lead board as a dry run: what asking Jev would cost. Sends nothing |
 | `make leads-go` | Ask Jev and print the board: about 780 requests, about $0.05 |
-| `make stats-data` | Fetch the open data behind the Stats pages into `server/stats.db` |
+| `make stats-data` | Fetch the open data behind the Stats pages into `vindor-server/stats.db` |
 | `make replay` | Rebuild the atproto records and the teaming board from the event log |
 | `make backfill` | Ask rookery what members' records are now, and log what is new, changed or gone. Public data; nobody signs in |
 | `make import-log FILE=…` | Append a file of older Jetstream events to the event log |
@@ -88,7 +88,7 @@ email to files in its data folder and sends nothing. Vindor's settings default t
 `make run` and `make eval` read `.env`. An exported `TYPESAFE_API_KEY` works too, and so does
 a hand-written `.env` that spells the name in lower case.
 
-Settings: `VINDOR_PORT` (3000), `VINDOR_DB` (`vindor.db` in `server/`). For hosting, see
+Settings: `VINDOR_PORT` (3000), `VINDOR_DB` (`vindor.db` in `vindor-server/`). For hosting, see
 [The public site](#the-public-site). `VINDOR_JEV_ENDPOINT` sends Jev's
 questions to another server that speaks the same API, such as a local
 [uzu](https://github.com/trymirai/uzu) model; its answers are cached apart from Jev's.
@@ -100,7 +100,7 @@ questions to another server that speaks the same API, such as a local
 2. **Vector search picks partners.** For each of those contracts, the 4 partners closest to
    the notice are candidates.
 3. **Jev answers five questions** about your profile, the notice and those partners, in one
-   request per contract (`server/src/vindor/matcher.gleam`):
+   request per contract (`vindor-server/src/vindor/matching/matcher.gleam`):
 
    | Question | Type | Answer |
    |---|---|---|
@@ -142,7 +142,7 @@ are only paid for once. A run of 12 contracts is about 15,000 input tokens.
 - **On the page:** every card Jev decided also says what the rules would have done ("the
   rules agree" or "the rules would say pass"), and the line above the cards counts the
   agreements.
-- **`make eval`:** `server/priv/eval/golden.jsonl` has 14 profile × contract pairs with the
+- **`make eval`:** `vindor-server/priv/eval/golden.jsonl` has 14 profile × contract pairs with the
   route a person would pick and why. The eval prints each pair, how many routes the rules and
   Jev get right, and whether the ranking puts prime above team above pass for each business.
   The rules get 11 of 14 routes and 6 of 8 rank pairs. Change the weights in `matcher.rank`
@@ -267,7 +267,7 @@ firm reach, and who should it contact about each one. It is a command, not a pag
    labour the work needs, and whether it is software work, asks for past performance, needs a
    clearance, is tied to a site, invites a capability statement, or is going to one named firm.
    The business is not in that second request, so its answers are cached once for every profile.
-3. Code does the rest (`server/src/vindor/leads.gleam`):
+3. Code does the rest (`vindor-server/src/vindor/matching/leads.gleam`):
    - **Reach** adds the answers up with weights written there. A notice going to one named firm
      is multiplied by 0.4.
    - **Score** is half the match rank and half the reach.
@@ -281,8 +281,8 @@ against what Jev billed for requests already in the cache. `make leads-go` asks,
 `VINDOR_LEADS_MAX_USD` (0.25) is refused.
 
 **A board for another firm.** `VINDOR_LEADS_PROFILE=path/to/profile.json make leads` uses that
-profile in place of the saved one; `server/priv/profile.example.json` shows the shape, and a
-relative path is read from `server/`. A live run then writes `data/leads-<firm>.jsonl` and
+profile in place of the saved one; `vindor-server/priv/profile.example.json` shows the shape, and a
+relative path is read from `vindor-server/`. A live run then writes `data/leads-<firm>.jsonl` and
 `data/leads-<firm>.md`. The `.md` file is one page: the best five leads (`VINDOR_LEADS_PAGE`) that
 were read, are not a pass and are not past their deadline, each with why it is there, what the
 notice says is in the way, who to contact and the link. Your own run writes `data/leads.md` the
@@ -295,7 +295,7 @@ Read the board with two limits in mind:
   this never reads. An answer between 30% and 70% is printed with a `?`: the text does not say.
 - The reach weights suit a software firm and are a first guess. No one has judged a board by
   hand yet. `make eval` scores the yes-or-no questions against 17 draft labels in
-  `server/priv/eval/notices.jsonl`; it has not been run on them.
+  `vindor-server/priv/eval/notices.jsonl`; it has not been run on them.
 
 ## Pursuits
 
@@ -305,7 +305,7 @@ starts one; `/pursuits` lists them by stage and `/pursuits/<id>` is the workspac
 - **Stages.** Tracking → Pursuing → Bid ready → Submitted → Won or Lost. Passed (no bid) is
   open from any stage before the bid goes in. Each stage can step back once, a result can
   be taken back to Submitted, and a passed notice can be picked up again. The moves are a
-  table in code (`moves` in `server/src/vindor/pursuit.gleam`); the server refuses any other.
+  table in code (`moves` in `vindor-server/src/vindor/pursuit.gleam`); the server refuses any other.
 - **Your part.** Three facts you fill in: your role (prime or subcontractor), your prime or
   teaming partner and whether they are secured, and whether you held this work before.
 - **The reading.** When tracking starts, the judgement the Matches tab shows is saved with
@@ -394,7 +394,7 @@ read at the source) is listed on `/stats/review` with how it ended up:
   the supply chain page with what USAspending has on record for each UEI (registered name,
   parent company, address) and what the records share. **Same company** joins the UEIs in
   every number on the page, **Different companies** leaves them apart, **Undo** takes the
-  answer back. The answer is kept in `server/stats.db`. The Review count in the menu is the
+  answer back. The answer is kept in `vindor-server/stats.db`. The Review count in the menu is the
   number of groups still waiting, so it reaches zero.
 - **Companies that share a parent on record** are listed as families (7 on 2026-12-06). The
   source states the parent, so the table is a fact; a parent and its subsidiary are still
@@ -409,13 +409,13 @@ read at the source) is listed on `/stats/review` with how it ended up:
   says "Likely the same company"; otherwise "Unsure". Jev is not asked whether the
   records are one company: the records alone do not settle that. A suggestion is a guess
   and changes no number. The table is `suggestion` in
-  `server/src/vindor/stats/names.gleam`. The
+  `vindor-server/src/vindor/stats/names.gleam`. The
   questions go to two places only: TypeSafe's Jev when `VINDOR_JEV_ENDPOINT` is unset, or a
   model on this computer when it is set to one. Any other endpoint is refused, and with no
   key and no endpoint it asks nothing.
 - **The other data** is TxDOT's bid tabulations on the Texas Open Data Portal (dataset
   `de7b-7dna`, no key): 18,888 bids in 4,139 lettings and 806,694 item prices on 2026-12-06.
-  It lives in `server/stats.db` (about 55 MB), a separate file, so `make reset` leaves it
+  It lives in `vindor-server/stats.db` (about 55 MB), a separate file, so `make reset` leaves it
   alone. Set `VINDOR_STATS_DB` to put it elsewhere.
 
 | Endpoint | What it does |
@@ -430,7 +430,7 @@ read at the source) is listed on `/stats/review` with how it ended up:
 
 ## Data
 
-- `server/priv/seed/contracts.jsonl`: 103 real open notices from SAM.gov's public Contract
+- `vindor-server/priv/seed/contracts.jsonl`: 103 real open notices from SAM.gov's public Contract
   Opportunities file, sampled across 9 NAICS codes, newest version of each. Deadlines start
   2026-12-08, so the set goes stale. `make data` rebuilds it with
   `scripts/refresh-contracts.py`: it uses a copy of the file in a checkout of the earlier
@@ -439,7 +439,7 @@ read at the source) is listed on `/stats/review` with how it ended up:
   A notice is open while SAM.gov lists it and its deadline has not passed. The sample's
   deadlines are real, so it thins out with time (the last closes in 2031): when Matches says
   "No open notices", `make data` fetches a new sample and `make pull` today's full list.
-- `server/priv/seed/partners.jsonl`: 12 made-up businesses.
+- `vindor-server/priv/seed/partners.jsonl`: 12 made-up businesses.
   The first one, Ridgeline IT Solutions, is your profile until you edit it.
 
 ## The public site
@@ -478,68 +478,85 @@ only, unless the host sets `PORT` (see [The public site](#the-public-site)).
 
 ## Layout
 
+Three Gleam packages, laid out like the Gleam compiler's `compiler-core`:
+
+| Package | Builds for | Holds |
+|---|---|---|
+| `vindor-core/` (`vindor_core`) | Erlang and JavaScript | The rules and the wire format: what needs no database, network, files or FFI |
+| `vindor-server/` (`vindor_server`) | Erlang | Everything that does I/O: SQLite, HTTP, Jev, email, the network |
+| `vindor-web/` (`vindor_web`) | JavaScript | The page: Lustre screens on ui_system |
+
+Server and web both depend on core by path. **Where new code goes:**
+
+- A JSON shape the page reads: one type and its decoder in `vindor_core/api/`, and a call
+  through the router in `vindor-server/test/api_test.gleam` that reads it back.
+- A rule that only computes (scoring, parsing, math): `vindor-core`. If it needs FFI or I/O,
+  it belongs in the server; core stays pure so it builds for both targets.
+- Anything else on the server: the folder for its job, below.
+
+`make test` runs core's tests on both targets, then the server's and the web's.
+
 ```
-server/src/server.gleam        start: load model, open db, seed, embed, serve
-server/src/vindor/jev.gleam       Jev client: questions, answers, retries, cache
-server/src/vindor/matcher.gleam   the five questions, the seven notice questions, the rules stand-in, the ranking
-server/src/vindor/vectors.gleam   encode, blobs, cosine, nearest
-server/src/vindor/ingest.gleam    make ingest: new, changed and closed notices
-server/src/vindor/alert.gleam     make alert: choose, render, record; reminders for tracked notices
-server/src/vindor/leads.gleam     make leads: the lead board; reach, stage and who to contact
-server/src/vindor/pursuit.gleam   pursuits: the stage table, facts, history, the saved reading
-server/src/vindor/mailer.gleam    one email through Resend, or a file on a dry run
-server/src/vindor/clock.gleam     now in UTC, today's date here, days to a deadline
-server/src/vindor/db.gleam        SQLite: schema, seed, reads, Jev cache, events, health results
-server/src/vindor/router.gleam    /api/status, /api/profile, /api/matches, /api/search, /api/monitor, /health
-server/src/vindor/config.gleam    port, interface, read-only and refresh settings from the environment
-server/src/vindor/refresh.gleam   the daily refresh inside the server, and its 06:15 New York schedule
-server/src/vindor/unsubscribe.gleam /unsubscribe/<token>: the old portal's email links, into email_suppressions
-server/src/vindor/monitor.gleam   the Monitor tab's numbers, from the event log
-server/src/vindor/health.gleam    the health checks, their loop, and the fake feature
-server/src/vindor/eval.gleam      make eval: rules and Jev against the golden set
-server/priv/eval/golden.jsonl  the hand-labelled pairs
-server/priv/eval/notices.jsonl the hand-labelled answers to the notice questions
-server/src/vindor/stats/          Stats: catalog (sources and facts), math, store (stats.db),
-                               txdot, items and federal (the pulls), screens, federal_pages,
-                               supply and pages (the documents), api
-client/src/client.gleam        the Lustre app: Matches, Search and Monitor
-client/src/route.gleam         URLs to screens and back
-client/src/pursuit/            the Pursuits list and the workspace for one pursuit
-client/src/stats/              the Stats screens: one renderer for every page
-client/src/ui/                 shared view pieces (on ui_system), number formatting and the charts
-server/priv/assets/            ui_system.css (copied by make ui-css), app.css (fonts, the old
-                               colour names mapped onto ui_system's tokens), fonts/
-server/priv/assets/css/        each screen's own rules: shell, matches, monitor, stats, pursuits
-scripts/fetch-model.sh         get blink-8M, checked against its sha256
-scripts/set-key.sh             make key
-scripts/refresh-contracts.py   make data (a sample), and --all for make pull
-scripts/pull-notices.sh        make pull
-scripts/fetch-awards.sh, fetch-subawards.sh, fetch-mentors.sh, filter-awards.py
-                               download what the contract graph is built from
-scripts/build-graph.py         make graph: those files -> server/graph.db
-scripts/browser.py             a headless Chromium, driven through chromedriver (Python stdlib)
-scripts/browser-check.py       make browser-check: walk the site in it, signed out, signed in,
-                               and as a new member signing up on a local rookery
-scripts/dev.sh                 make dev: rookery and Vindor together
-server/dev/                    gleam dev: the dev server the check runs against; never in the shipped build
-scripts/pull-graph.sh          a host fetches a finished graph.db
-server/priv/graph/             the graph's tables and indexes
-server/src/vindor/graph.gleam  open graph.db read-only; what it holds
-server/src/vindor/graph/       search (evidence and scores), companies (the queries), http and
-                               page (the io.vindor.gov.* queries and /company/<uei>), embed
-                               (make graph-vectors), check (make graph-check), published
-                               (/vectors/<kind>.jsonl)
-lexicons/io/vindor/gov/        the graph queries, as other programs see them
-server/src/vindor/atproto/        AT Protocol: identity, OAuth + DPoP, sessions, PDS writes, the
-                               stream reader, the event log, the records folded from it
-                               and the teaming board (board.gleam) read out of those
-lexicons/io/vindor/teaming/    the record types Vindor reads and writes on the network
-docs/roadmap.md                where this is going, and what is being worked on
-docs/vectors.md                the vectors Vindor searches over, and how to rebuild them
-docs/prd/atproto.md            the plan for the AT Protocol side
-docs/prd/stats.md              the plan for Stats: six pages, the sources, what is deferred
-Dockerfile                     the public site's image: build stage, then slim Erlang
-client/vendor/ui_system/       a copy of ui_system (make vendor-ui)
+vindor-core/src/vindor_core/
+  api/                 the wire format the page reads: stats, matches (status, profile,
+                       matches, search), monitor, pursuit, going; wire.number
+  finder/              set-asides, wording signals, search words, break-in scoring, notice
+  stats/               catalog (sources and facts), doc (a Stats page as the server
+                       builds it), math, papers
+  atproto/             teaming records and Jetstream parsing
+  contract.gleam       a contract notice, as stored
+  clock.gleam          now in UTC, today's date here, days to a deadline
+
+vindor-server/src/
+  vindor_server.gleam  start: load model, open db, seed, embed, serve
+  vindor/db.gleam      SQLite: schema, seed, reads, Jev cache, events, health results
+  vindor/config.gleam  port, interface, read-only and refresh settings from the environment
+  vindor/pursuit.gleam pursuits: the stage table, facts, history, the saved reading
+  vindor/web/          router (/api/*, the page everywhere else), unsubscribe
+                       (/unsubscribe/<token>), portal_moved (the old portal's addresses)
+  vindor/matching/     jev (the Jev client), matcher (the questions, the rules stand-in,
+                       the ranking), leads (make leads), members (members as partners),
+                       eval and eval/names (make eval, make eval-names)
+  vindor/embed/        model2vec, wordpiece and vectors: search on this computer
+  vindor/alerts/       alert (make alert), mailer (Resend, or a file on a dry run),
+                       unsubscribe_import (make import-unsubscribes)
+  vindor/ops/          ingest (make ingest), refresh (the daily refresh and its 06:15
+                       New York schedule), health (the checks and their loop), monitor
+                       (the Monitor tab's numbers, from the event log)
+  vindor/finder.gleam, finder/
+                       the first-timer finder: store, schema, naics, awards, partners,
+                       pages and http, seo, picks (make picks), sources (make sources)
+  vindor/stats/        Stats: store (stats.db), txdot, items and federal (the pulls),
+                       screens, federal_pages, supply and pages (the documents), api
+  vindor/graph.gleam, graph/
+                       the contract graph: open graph.db read-only; search, companies,
+                       http and page (io.vindor.gov.*, /company/<uei>), embed (make
+                       graph-vectors), check (make graph-check), published (/vectors/)
+  vindor/atproto/      AT Protocol: identity, OAuth + DPoP, sessions, PDS writes, the
+                       stream reader, the event log, and the teaming board
+vindor-server/dev/     gleam dev: the dev server the browser check runs against
+vindor-server/priv/    eval/ (the hand-labelled sets), graph/ (the graph's tables),
+                       assets/ (ui_system.css from make ui-css, app.css, each screen's
+                       css/, fonts/), static/ (the built page)
+
+vindor-web/src/
+  vindor_web.gleam     the Lustre app: Matches, Search and Monitor
+  route.gleam          URLs to screens and back
+  pursuit/             the Pursuits list and the workspace for one pursuit
+  stats/               the Stats screens: one renderer for every page
+  ui/                  shared view pieces (on ui_system), number formatting and the charts
+vindor-web/vendor/ui_system/
+                       a copy of ui_system (make vendor-ui)
+
+lexicons/io/vindor/    gov/ (the graph queries), teaming/ (the records Vindor reads and
+                       writes on the network)
+scripts/               fetch-model.sh, set-key.sh, refresh-contracts.py (make data),
+                       pull-notices.sh (make pull), fetch-awards.sh, fetch-subawards.sh,
+                       fetch-mentors.sh, filter-awards.py and build-graph.py (make graph),
+                       pull-graph.sh (a host fetches graph.db), browser.py and
+                       browser-check.py (make browser-check), dev.sh (make dev)
+docs/                  roadmap.md, vectors.md, prd/ (one plan per feature)
+Dockerfile             the public site's image: build stage, then slim Erlang
 ```
 
 ## Testing in a browser
@@ -553,11 +570,11 @@ It needs `chromium` and `chromedriver` on the path, and nothing else: the driver
 browser runs headless with a throwaway profile, so it never touches your own.
 
 The check starts a fresh rookery of its own on a free port and a temporary data folder (from
-`ROOKERY_DIR`, by default `~/github/_gleam/rookery`), and a dev server pointed at it (`cd server
-&& gleam dev`, in `server/dev/`), which differs from `make run` in three ways, all of them only
+`ROOKERY_DIR`, by default `~/github/_gleam/rookery`), and a dev server pointed at it (`cd vindor-server
+&& gleam dev`, in `vindor-server/dev/`), which differs from `make run` in three ways, all of them only
 there:
 
-- its database is a fresh sample under `server/build/browser/`, never `vindor.db`;
+- its database is a fresh sample under `vindor-server/build/browser/`, never `vindor.db`;
 - a made-up member's own server is a stand-in that stores nothing and says yes; a real account,
   made on that rookery, writes to rookery;
 - `/dev/sign-in?as=<handle>` signs in a made-up member, in place of a password.
@@ -565,7 +582,7 @@ there:
 The reader runs, on that rookery's stream. When the check is done it stops the browser, the dev
 server and rookery, and deletes rookery's folder.
 
-`server/dev/` is compiled by `gleam dev` and `gleam test` only. It is not in
+`vindor-server/dev/` is compiled by `gleam dev` and `gleam test` only. It is not in
 `gleam export erlang-shipment`, so the hosted copy has no `/dev/sign-in`.
 
 Then it walks thirteen steps at 1280 px and again at 390 px (a phone): search through the
@@ -579,7 +596,7 @@ finds the member in the partner search. A step fails when
 words that should be there are not, when the page logs an error, when it scrolls sideways,
 when the top bar hides a tab or draws two things on top of each other, or when the finder's
 button is hard to read (contrast under 4.5 to 1, light or dark). It prints one line a step,
-saves a picture of each in `server/build/browser/shots/`, and stops the server and the browser
+saves a picture of each in `vindor-server/build/browser/shots/`, and stops the server and the browser
 when it is done.
 
 ```
@@ -753,7 +770,7 @@ the only thing they can write. The sample is never published to anyone's reposit
 ## The contract graph
 
 Who won what, who subbed to whom, who mentors whom: awards and subawards from USAspending and
-SBA's list of mentor-protégé agreements, in a SQLite file of its own, `server/graph.db`
+SBA's list of mentor-protégé agreements, in a SQLite file of its own, `vindor-server/graph.db`
 (`VINDOR_GRAPH_DB`). Vindor runs without it: `/api/status` says `"graph": null`, the queries
 below answer 503 `GraphNotLoaded`, and every other page works as before.
 
@@ -761,7 +778,7 @@ below answer 503 `GraphNotLoaded`, and every other page works as before.
 scripts/fetch-awards.sh 2021-10 2026-10      # a month at a time; resumes where it stopped
 scripts/fetch-subawards.sh 2021-10 2026-10
 scripts/fetch-mentors.sh
-make graph                                   # data/ -> server/graph.db
+make graph                                   # data/ -> vindor-server/graph.db
 make graph-vectors                           # a vector for each description
 ```
 
@@ -773,12 +790,12 @@ vectors. A running server reads the new file on its next request.
 **No money is in it.** `scripts/filter-awards.py` uses an award's size once, to decide whether
 the row is kept (the download is too big to keep whole), and writes no dollar column. The build
 reads none from the subaward files, and no phone number or street address from SBA's sheet.
-The tables are in `server/priv/graph/schema.sql`. Reasons count things and date them ("236
+The tables are in `vindor-server/priv/graph/schema.sql`. Reasons count things and date them ("236
 subawards reported", "21% of them went to small businesses", "Last subaward 2026-10-05").
 
 ### Searching it
 
-Every search works the same way (`server/src/vindor/graph/search.gleam`). The words become a
+Every search works the same way (`vindor-server/src/vindor/graph/search.gleam`). The words become a
 vector. The closest award and subaward descriptions are the evidence. A company's score is the
 mean of its three closest pieces, so one lucky match doesn't outrank a steady record, and each
 result carries its evidence. Companies are keyed by UEI, never by name.

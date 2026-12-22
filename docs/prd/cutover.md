@@ -41,7 +41,7 @@ That reverses the cost-plan answer of 2026-12-11 ("keep the Rails portal exactly
 1. **Ready locally:** `T377` and `T378` merged; `make browser-check` passes against a local
    rookery. Compatibility routes in Vindor for every link above: unsubscribe works (decision 2),
    the others redirect to their new equivalents, `/?src=` lands on the front page.
-   **Routes built 2026-12-12** (`vindor/portal_moved`, `vindor/unsubscribe`,
+   **Routes built 2026-12-12** (`vindor/web/portal_moved`, `vindor/web/unsubscribe`,
    `make import-unsubscribes`; tests in `test/hosting_test.gleam`). App pages go to `/`, contract
    pages to `/find`, webhooks and checkout answer 410. Unsubscribe looks in Vindor's own tables
    (SHA-256 hashes of addresses only) and then the portal's Postgres while it exists. Still

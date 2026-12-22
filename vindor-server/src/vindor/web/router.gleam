@@ -1,0 +1,1073 @@
+//// HTTP: the JSON API under /api, the Lustre client everywhere else.
+////
+//// GET  /api/status                      what's loaded, and whether Jev is live
+//// GET  /api/profile, PUT /api/profile   the business the matches are for
+//// GET  /api/matches?limit=12            contracts ranked by Jev
+//// GET  /api/search?q=…&kind=contract    vector search (kind: contract | partner)
+//// GET  /api/monitor?after=N             the Monitor tab: stats and new events
+//// GET  /api/pursuits                    every tracked notice with its stage
+//// GET  /api/pursuits/<id>               one pursuit: facts, history, readings
+//// POST /api/pursuits/<id>               start tracking (saves the first reading)
+//// PUT  /api/pursuits/<id>               {"stage": …} or the facts
+//// POST /api/pursuits/<id>/notes         {"text": …}
+//// DELETE /api/pursuits/<id>             stop tracking (only at Tracking)
+//// POST /api/jev/ping                    one uncached question, to test the key
+//// POST /api/jev/cache/clear             forget Jev's cached answers
+//// POST /api/fake/<mode>                 set the fake feature: healthy | slow | flaky | failing
+//// GET  /health                          run every health check now: 200, or 503 if one fails
+//// GET  /find                            the first-timer finder, as a plain page
+//// GET  /notices/:id                     a notice: why a first-timer has a shot, who is going for it
+//// GET  /trades/:code                    one industry's notices open to small businesses
+//// GET  /robots.txt, /sitemap.xml, /sitemaps/*   for search engines
+//// GET  /xrpc/io.vindor.breakin.findNotices      the finder, for other programs
+//// GET  /xrpc/io.vindor.gov.*          the contract graph's queries: see `vindor/graph/http`
+//// GET  /company/:uei                    a company, as public contract records show it
+//// GET  /vectors/<kind>.jsonl             the vectors searched over, to download and check
+//// GET  /notice/:id, /trade/:code, /for-you, /join, and / on a find.* host
+////                                       the old site's addresses: 301 to where they live now
+//// GET  /api/stats/…                     the Stats screens: see `vindor/stats/api`
+//// GET  /api/alternatives                the open-alternatives feed, with each company's live awards
+//// GET  /api/alternatives/<id>           one entry of it: see `vindor/alternatives`
+//// POST, DELETE /api/alternatives/<id>/follow   follow it, or stop: see `vindor/atproto/follow`
+//// POST, DELETE /api/alternatives/<id>/team     offer to team up on it, or withdraw the offer
+//// GET  /api/open-candidates?agency=&signal=&limit=&offset=   live federal software contracts
+////                                       the public could build in the open: see `vindor/candidates`
+//// POST /api/stats/verdict/<id>/<answer> an answer about names that match
+//// GET or POST /unsubscribe/<token>      an email's unsubscribe link: see `vindor/web/unsubscribe`
+//// /oauth/…, GET /api/me, POST /api/me/profile, GET /api/records, GET /api/members
+////                                       atproto sign-in and records: see `vindor/atproto/account`
+////
+//// With `readonly` (VINDOR_READONLY=1, the public site) an `/api` request
+//// other than GET is refused with 403 before it reaches its handler, and
+//// the page tells the client to hide the buttons that would send one. The
+//// one exception is a signed-in member, who may save and publish their own
+//// profile: see `Viewer`.
+
+import gleam/bool
+import gleam/dynamic/decode
+import gleam/float
+import gleam/http
+import gleam/http/request
+import gleam/int
+import gleam/json
+import gleam/list
+import gleam/option.{type Option}
+import gleam/result
+import gleam/string
+import gleam/time/duration
+import gleam/time/timestamp
+import pog
+import simplifile
+import sqlight
+import vindor/alerts/alert
+import vindor/alerts/mailer
+import vindor/alternatives
+import vindor/atproto/account as atproto
+import vindor/atproto/follow
+import vindor/atproto/going
+import vindor/candidates
+import vindor/db
+import vindor/embed/model2vec.{type Model}
+import vindor/embed/vectors
+import vindor/finder/http as finder_http
+import vindor/finder/sources
+import vindor/graph
+import vindor/graph/http as graph_http
+import vindor/graph/published
+import vindor/matching/jev
+import vindor/matching/matcher
+import vindor/matching/members
+import vindor/ops/health
+import vindor/ops/monitor
+import vindor/pursuit
+import vindor/stats/api as stats_api
+import vindor/web/portal_moved
+import vindor/web/unsubscribe
+import vindor_core/api/alternatives as alternatives_api
+import vindor_core/api/open_candidates as open_candidates_api
+import vindor_core/candidates as core_candidates
+import vindor_core/clock
+import wisp.{type Request, type Response}
+
+pub type Context {
+  Context(
+    db_path: String,
+    static: String,
+    assets: String,
+    model: Model,
+    jev_key: fn() -> Option(String),
+    /// The public copy: refuse every write under /api, except a signed-in
+    /// member's to their own profile and their own posts.
+    readonly: Bool,
+    /// The outreach sender's Postgres, for unsubscribe links.
+    outreach: Option(pog.Connection),
+    /// atproto sign-in. None where it is off (`config.signin`).
+    atproto: Option(atproto.Auth),
+    /// How to write to a member's own server: `going.pds`, or a stand-in
+    /// in a test.
+    pds: fn(atproto.Auth) -> going.Pds,
+    /// Where the contract graph file is (`vindor/graph`). It need not exist.
+    graph: String,
+  )
+}
+
+/// Who is asking.
+pub type Viewer {
+  /// A copy on your own computer. One profile, and every write is yours.
+  Owner
+  /// The public copy, signed in. Their own profile, and no other write.
+  Member(did: String, handle: String)
+  /// The public copy, not signed in. The sample profile, and no write.
+  Visitor
+}
+
+fn viewer(req: Request, conn: sqlight.Connection, ctx: Context) -> Viewer {
+  case ctx.readonly {
+    False -> Owner
+    True ->
+      case option.then(ctx.atproto, atproto.current(req, conn, _)) {
+        option.Some(session) -> Member(did: session.did, handle: session.handle)
+        option.None -> Visitor
+      }
+  }
+}
+
+/// The profile a viewer's matches are for, and whether it is their own. A
+/// visitor, a member who has not saved one yet, and an owner who has not
+/// edited theirs all get the sample.
+fn profile_of(
+  conn: sqlight.Connection,
+  who: Viewer,
+) -> Result(#(db.Profile, Bool), Nil) {
+  let sample = fn() { db.profile(conn) |> result.map(fn(p) { #(p, False) }) }
+  case who {
+    Owner ->
+      db.profile(conn) |> result.map(fn(p) { #(p, p.did == db.local_did) })
+    Member(did:, ..) ->
+      db.member_profile(conn, did)
+      |> result.map(fn(p) { #(p, True) })
+      |> result.lazy_or(sample)
+    Visitor -> sample()
+  }
+}
+
+/// The profile a viewer may publish to their repo, or why not. The sample
+/// is never published: it would put a made-up business on a real account.
+fn publishable(
+  conn: sqlight.Connection,
+  who: Viewer,
+) -> Result(db.Profile, String) {
+  case who, profile_of(conn, who) {
+    Visitor, _ -> Error("Sign in first.")
+    _, Ok(#(p, True)) -> Ok(p)
+    _, _ ->
+      Error(
+        "This is still the sample profile. Save your own first, then publish it.",
+      )
+  }
+}
+
+pub fn handle(req: Request, ctx: Context) -> Response {
+  use <- wisp.log_request(req)
+  use <- wisp.rescue_crashes
+  use req <- wisp.handle_head(req)
+  use <- moved(req)
+  use <- wisp.serve_static(req, under: "/assets", from: ctx.assets)
+  use <- wisp.serve_static(req, under: "/", from: ctx.static)
+  use <- arrivals(req, ctx)
+  case wisp.path_segments(req) {
+    ["unsubscribe", token] -> unsubscribe_link(req, token, ctx)
+    ["oauth", ..rest] ->
+      case ctx.atproto {
+        option.Some(auth) -> {
+          use conn <- sqlight.with_connection(ctx.db_path)
+          atproto.oauth_routes(req, rest, conn, auth)
+        }
+        option.None -> wisp.not_found()
+      }
+    ["api", "open-candidates"] -> open_candidates(req, ctx)
+    ["api", ..rest] if ctx.readonly && req.method != http.Get ->
+      public_write(req, rest, ctx)
+    ["health"] -> health_now(ctx)
+    ["notices", id] -> {
+      use conn <- sqlight.with_connection(ctx.db_path)
+      finder_http.notice_page(req, conn, ctx.model, ctx.graph, id)
+    }
+    ["find"] -> {
+      use conn <- sqlight.with_connection(ctx.db_path)
+      finder_http.find_page(req, conn, ctx.model)
+    }
+    ["trades", code] -> {
+      use conn <- sqlight.with_connection(ctx.db_path)
+      finder_http.trade_page(req, conn, code)
+    }
+    ["company", uei] -> {
+      use conn <- sqlight.with_connection(ctx.db_path)
+      graph_http.company_page(conn, ctx.model, ctx.graph, uei)
+    }
+    ["vectors", file] -> {
+      use conn <- sqlight.with_connection(ctx.db_path)
+      published.respond(req, conn, ctx.graph, file)
+    }
+    ["robots.txt"] | ["sitemap.xml"] | ["sitemaps", _] -> {
+      use conn <- sqlight.with_connection(ctx.db_path)
+      finder_http.seo(req, wisp.path_segments(req), conn)
+      |> result.lazy_unwrap(wisp.not_found)
+    }
+    ["xrpc", method] -> {
+      use conn <- sqlight.with_connection(ctx.db_path)
+      finder_http.handle(req, method, conn, ctx.model, ctx.graph)
+    }
+    ["alert", "preview"] -> alert_preview(ctx)
+    ["api", "stats", ..rest] -> stats_api.handle(req, rest)
+    ["api", "alternatives", ..rest] -> open_alternatives(req, rest, ctx)
+    ["api", ..rest] -> api(req, rest, ctx)
+    _ -> index(ctx)
+  }
+}
+
+/// An address of the old site (find.vindor.io) answers with where the same
+/// thing lives now, so links people saved and search engines hold still work.
+///
+/// The same for addresses of the old Rails portal (`vindor/web/portal_moved`).
+fn moved(req: Request, next: fn() -> Response) -> Response {
+  case req.method, finder_http.moved(req) {
+    http.Get, option.Some(to) -> redirect(to)
+    _, _ ->
+      case portal_moved.answer(req.method, wisp.path_segments(req)) {
+        option.Some(portal_moved.MovedTo(to)) -> redirect(to)
+        option.Some(portal_moved.Gone) ->
+          wisp.response(410) |> wisp.string_body("Gone")
+        option.None -> next()
+      }
+  }
+}
+
+fn redirect(to: String) -> Response {
+  wisp.response(301)
+  |> wisp.set_header("location", to)
+  |> wisp.string_body("Moved to " <> to)
+}
+
+/// Links we post carry `?from=reddit` and the like. Count the arrival on a
+/// page, and remember the first source a visitor came from until they sign
+/// in (`vindor/finder/sources`). Counting is best effort: a failed count
+/// never fails the page.
+fn arrivals(req: Request, ctx: Context, next: fn() -> Response) -> Response {
+  let response = next()
+  let page = case wisp.path_segments(req) {
+    [] | ["find"] | ["notices", _] | ["trades", _] -> True
+    _ -> False
+  }
+  let tagged =
+    list.key_find(wisp.get_query(req), "from") |> result.try(sources.clean)
+  case tagged, req.method, page && response.status == 200 {
+    Ok(source), http.Get, True -> {
+      let _ = {
+        use conn <- sqlight.with_connection(ctx.db_path)
+        sources.record_landing(conn, source, clock.today())
+      }
+      case wisp.get_cookie(req, sources.cookie, wisp.PlainText) {
+        Ok(_) -> response
+        Error(_) ->
+          // A reply that sets a cookie is one visitor's, not a cache's.
+          response
+          |> wisp.set_header("cache-control", "private, max-age=0")
+          |> wisp.set_cookie(
+            req,
+            sources.cookie,
+            source,
+            wisp.PlainText,
+            sources.cookie_age,
+          )
+      }
+    }
+    _, _, _ -> response
+  }
+}
+
+/// A write on the public copy. Two get through, to handlers that then ask
+/// who is signed in: saving your profile and publishing it. Both must come
+/// from this site's own pages.
+fn public_write(req: Request, path: List(String), ctx: Context) -> Response {
+  let members = case req.method, path {
+    http.Put, ["profile"] | http.Post, ["me", "profile"] -> True
+    http.Post, ["notices", _, "going"] | http.Delete, ["notices", _, "going"] ->
+      True
+    http.Post, ["alternatives", _, "follow"]
+    | http.Delete, ["alternatives", _, "follow"]
+    | http.Post, ["alternatives", _, "team"]
+    | http.Delete, ["alternatives", _, "team"]
+    -> True
+    _, _ -> False
+  }
+  case members && option.is_some(ctx.atproto), same_origin(req) {
+    True, True -> api(req, path, ctx)
+    True, False -> {
+      drain(req)
+      error(403, "that request came from another site")
+    }
+    False, _ -> {
+      drain(req)
+      error(403, "read-only: this copy of Vindor takes no changes")
+    }
+  }
+}
+
+/// A browser names the page a write came from in `Origin`. When it does,
+/// that page must be on the host this request was sent to. The session
+/// cookie is SameSite=Lax as well; this is the second lock.
+pub fn same_origin(req: Request) -> Bool {
+  case request.get_header(req, "origin") {
+    Error(Nil) -> True
+    Ok(origin) -> {
+      let authority = case string.split_once(origin, "://") {
+        Ok(#(_, rest)) -> rest
+        Error(Nil) -> origin
+      }
+      let hosts =
+        ["host", "x-forwarded-host"]
+        |> list.filter_map(request.get_header(req, _))
+      list.contains([req.host, ..hosts], authority)
+    }
+  }
+}
+
+fn unsubscribe_link(req: Request, token: String, ctx: Context) -> Response {
+  case req.method {
+    http.Get | http.Post -> {
+      drain(req)
+      let local = {
+        use conn <- sqlight.with_connection(ctx.db_path)
+        unsubscribe.unsubscribe_local(conn, token)
+      }
+      let outcome = case local {
+        Ok(True) -> unsubscribe.Unsubscribed
+        // Not copied over yet: the portal's database, while it exists.
+        Ok(False) | Error(_) -> unsubscribe.unsubscribe(ctx.outreach, token)
+      }
+      let #(status, page) = unsubscribe.page(outcome)
+      wisp.html_response(page, status)
+    }
+    _ -> wisp.method_not_allowed([http.Get, http.Post])
+  }
+}
+
+/// Read and drop a body the handler does not use. Left unread, it stays on
+/// a kept-alive connection and the proxy in front (Railway's) sees the next
+/// request on it fail: a 502.
+fn drain(req: Request) -> Nil {
+  let _ = wisp.read_body_bits(req)
+  Nil
+}
+
+fn api(req: Request, path: List(String), ctx: Context) -> Response {
+  use conn <- sqlight.with_connection(ctx.db_path)
+  let who = viewer(req, conn, ctx)
+  // Matching and the partner search choose among the members; keep that
+  // pool current before either runs.
+  case path {
+    ["matches"] | ["search"] | ["pursuits", ..] -> members.sync(conn, ctx.model)
+    _ -> Nil
+  }
+  case req.method, path {
+    http.Get, ["status"] -> status(conn, ctx)
+    http.Get, ["profile"] -> get_profile(conn, who)
+    http.Put, ["profile"] -> put_profile(req, conn, who)
+    http.Get, ["matches"] -> matches(req, conn, ctx, who)
+    http.Get, ["search"] -> search(req, conn, ctx)
+    http.Get, ["monitor"] -> monitor(req, conn, ctx)
+    http.Post, ["jev", "ping"] -> ping(conn, ctx)
+    http.Post, ["alert", "send"] -> send_alert(conn, ctx)
+    http.Get, ["me"] -> atproto.me(req, conn, ctx.atproto, who != Visitor)
+    http.Post, ["me", "profile"] ->
+      case ctx.atproto {
+        option.Some(auth) ->
+          atproto.publish_profile(
+            req,
+            conn,
+            auth,
+            ctx.pds(auth).put,
+            publishable(conn, who),
+          )
+        option.None -> error(404, "sign-in is off on this copy")
+      }
+    http.Get, ["going"] -> going.list(req, conn, ctx.atproto)
+    http.Post, ["notices", id, "going"] ->
+      case ctx.atproto {
+        option.Some(auth) -> going.post(req, conn, auth, ctx.pds(auth), id)
+        option.None -> error(404, "sign-in is off on this copy")
+      }
+    http.Delete, ["notices", id, "going"] ->
+      case ctx.atproto {
+        option.Some(auth) -> going.withdraw(req, conn, auth, ctx.pds(auth), id)
+        option.None -> error(404, "sign-in is off on this copy")
+      }
+    http.Post, ["alternatives", id, "follow" as intent]
+    | http.Post, ["alternatives", id, "team" as intent]
+    ->
+      case ctx.atproto {
+        option.Some(auth) ->
+          follow.add(req, conn, auth, ctx.pds(auth), ctx.graph, id, intent)
+        option.None -> error(404, "sign-in is off on this copy")
+      }
+    http.Delete, ["alternatives", id, "follow" as intent]
+    | http.Delete, ["alternatives", id, "team" as intent]
+    ->
+      case ctx.atproto {
+        option.Some(auth) ->
+          follow.withdraw(req, conn, auth, ctx.pds(auth), ctx.graph, id, intent)
+        option.None -> error(404, "sign-in is off on this copy")
+      }
+    http.Get, ["records"] -> atproto.records(req, conn)
+    http.Get, ["members"] -> atproto.members(conn)
+    http.Get, ["pursuits"] -> pursuits(conn)
+    http.Get, ["pursuits", id] -> pursuit_detail(conn, id)
+    http.Post, ["pursuits", id] -> track(conn, id, ctx)
+    http.Put, ["pursuits", id] -> change_pursuit(req, conn, id)
+    http.Post, ["pursuits", id, "notes"] -> add_note(req, conn, id)
+    http.Delete, ["pursuits", id] -> untrack(conn, id)
+    http.Post, ["jev", "cache", "clear"] -> clear_cache(conn)
+    http.Post, ["fake", mode] ->
+      case health.set_fake_mode(conn, mode) {
+        Ok(mode) ->
+          ok(
+            json.object([
+              #("ok", json.bool(True)),
+              #("message", json.string("Fake feature is now " <> mode)),
+            ]),
+          )
+        Error(Nil) ->
+          error(400, "mode is one of " <> string.join(health.fake_modes, ", "))
+      }
+    _, _ -> error(404, "no such endpoint")
+  }
+}
+
+/// The open-alternatives feed, public: no sign-in to read it. Following an
+/// entry or offering to team up on it is a member's write, so it goes the
+/// way of every other `api` write.
+fn open_alternatives(
+  req: Request,
+  path: List(String),
+  ctx: Context,
+) -> Response {
+  case req.method, path {
+    http.Get, [] -> {
+      use conn <- sqlight.with_connection(ctx.db_path)
+      alternatives.listing(conn, ctx.graph, clock.today())
+      |> alternatives_api.listing_to_json
+      |> ok
+    }
+    http.Get, [id] -> {
+      use conn <- sqlight.with_connection(ctx.db_path)
+      let viewer =
+        option.then(ctx.atproto, atproto.current(req, conn, _))
+        |> option.map(fn(session) { session.did })
+      case alternatives.one(conn, ctx.graph, id, clock.today(), viewer) {
+        Ok(shown) -> ok(alternatives_api.shown_to_json(shown))
+        Error(Nil) -> error(404, "no such alternative")
+      }
+    }
+    http.Post, [_, "follow"]
+    | http.Delete, [_, "follow"]
+    | http.Post, [_, "team"]
+    | http.Delete, [_, "team"]
+    -> api(req, ["alternatives", ..path], ctx)
+    _, [] | _, [_] -> {
+      drain(req)
+      wisp.method_not_allowed([http.Get])
+    }
+    _, _ -> error(404, "no such endpoint")
+  }
+}
+
+/// The open candidates, public: no sign-in, and a page on any site may read
+/// them. `signal` is one of `candidates.kind_code`'s codes; `limit` is 1 to
+/// 200, 50 unless asked.
+fn open_candidates(req: Request, ctx: Context) -> Response {
+  case req.method {
+    http.Get -> {
+      let query = wisp.get_query(req)
+      let given = fn(key) {
+        case list.key_find(query, key) |> result.map(string.trim) {
+          Ok("") | Error(Nil) -> option.None
+          Ok(value) -> option.Some(value)
+        }
+      }
+      let number = fn(key, default) {
+        given(key)
+        |> option.to_result(Nil)
+        |> result.try(int.parse)
+        |> result.unwrap(default)
+      }
+      let signal = case given("signal") {
+        option.None -> Ok(option.None)
+        option.Some(code) ->
+          core_candidates.from_code(code) |> result.map(option.Some)
+      }
+      case signal {
+        Error(Nil) ->
+          error(
+            400,
+            "signal is one of custom, one_way_in, long_hold, rebid_soon",
+          )
+        Ok(signal) -> {
+          use conn <- sqlight.with_connection(ctx.db_path)
+          candidates.listing(
+            conn,
+            agency: given("agency"),
+            signal:,
+            limit: number("limit", candidates.default_limit),
+            offset: number("offset", 0),
+          )
+          |> open_candidates_api.listing_to_json
+          |> ok
+        }
+      }
+    }
+    http.Options ->
+      wisp.response(204)
+      |> wisp.set_header("access-control-allow-methods", "GET, OPTIONS")
+      |> wisp.set_header("access-control-max-age", "86400")
+    _ -> {
+      drain(req)
+      wisp.method_not_allowed([http.Get])
+    }
+  }
+  |> wisp.set_header("access-control-allow-origin", "*")
+}
+
+fn index(ctx: Context) -> Response {
+  case simplifile.read(ctx.static <> "/index.html") {
+    Ok(html) if ctx.readonly ->
+      wisp.html_response(html |> mark_readonly |> mark_light, 200)
+    Ok(html) -> wisp.html_response(mark_light(html), 200)
+    Error(_) ->
+      wisp.html_response(
+        "<p>The client isn't built yet: run <code>make client</code>.</p>",
+        503,
+      )
+  }
+}
+
+/// `<html data-readonly>`: the client reads it before its first render, so
+/// no write button ever shows.
+pub fn mark_readonly(html: String) -> String {
+  string.replace(html, "<html lang=\"en\">", "<html lang=\"en\" data-readonly>")
+}
+
+/// `<html data-ui-theme="light">`: the page is always light, whatever the
+/// system asks for, from the first paint.
+pub fn mark_light(html: String) -> String {
+  string.replace(
+    html,
+    "<html lang=\"en\"",
+    "<html lang=\"en\" data-ui-theme=\"light\"",
+  )
+}
+
+fn status(conn: sqlight.Connection, ctx: Context) -> Response {
+  json.object([
+    #(
+      "jev",
+      json.string(case ctx.jev_key() {
+        option.Some(_) -> "live"
+        option.None -> "off"
+      }),
+    ),
+    #("jev_model", json.string(jev.model)),
+    #("recipe", json.string(vectors.recipe)),
+    #("contracts", json.int(db.open_contracts(conn, clock.today()))),
+    #("partners", json.int(db.count(conn, "partners"))),
+    #("vectors", json.int(db.count(conn, "vectors"))),
+    #("cached_answers", json.int(db.count(conn, "jev_cache"))),
+    #("readonly", json.bool(ctx.readonly)),
+    #("graph", graph.status_json(graph.status(ctx.graph))),
+  ])
+  |> ok
+}
+
+/// A profile for the browser. `own` is false while it is still the sample.
+fn profile_json(p: db.Profile, own: Bool) -> json.Json {
+  json.object(list.append(db.partner_fields(p), [#("own", json.bool(own))]))
+}
+
+fn get_profile(conn: sqlight.Connection, who: Viewer) -> Response {
+  case profile_of(conn, who) {
+    Ok(#(p, own)) -> ok(profile_json(p, own))
+    Error(Nil) -> error(404, "no profile yet")
+  }
+}
+
+fn put_profile(
+  req: Request,
+  conn: sqlight.Connection,
+  who: Viewer,
+) -> Response {
+  use <- bool.lazy_guard(who == Visitor, fn() {
+    drain(req)
+    error(401, "Sign in to save a profile of your own.")
+  })
+  use body <- wisp.require_json(req)
+  case decode.run(body, db.partner_decoder()) {
+    Error(_) -> error(400, "a profile needs at least name and capabilities")
+    Ok(p) -> {
+      let p =
+        db.Partner(
+          ..p,
+          name: string.slice(string.trim(p.name), 0, 200),
+          capabilities: string.slice(p.capabilities, 0, 4000),
+          naics: clean(p.naics, string.trim),
+          certifications: clean(p.certifications, string.lowercase),
+          states: clean(p.states, string.uppercase),
+        )
+      let saved = case who {
+        Member(did:, ..) -> {
+          let p = db.Partner(..p, did:)
+          db.save_member_profile(conn, did, p, clock.now())
+          |> result.replace(p)
+        }
+        Owner | Visitor -> {
+          let p = db.Partner(..p, did: db.local_did)
+          db.save_profile(conn, p) |> result.replace(p)
+        }
+      }
+      case saved {
+        Ok(p) -> ok(profile_json(p, True))
+        Error(e) -> error(500, e.message)
+      }
+    }
+  }
+}
+
+/// Trimmed, non-empty, and bounded: at most 20 items of 60 characters.
+/// Anyone signed in can send a profile, so its size is ours to cap.
+fn clean(items: List(String), f: fn(String) -> String) -> List(String) {
+  items
+  |> list.map(string.trim)
+  |> list.map(f)
+  |> list.filter(fn(s) { s != "" })
+  |> list.map(string.slice(_, 0, 60))
+  |> list.take(20)
+}
+
+fn matches(
+  req: Request,
+  conn: sqlight.Connection,
+  ctx: Context,
+  who: Viewer,
+) -> Response {
+  let limit =
+    list.key_find(wisp.get_query(req), "limit")
+    |> result.try(int.parse)
+    |> result.unwrap(12)
+    |> int.clamp(1, 40)
+  case profile_of(conn, who) {
+    Error(Nil) -> error(409, "set a profile first")
+    Ok(#(profile, own)) -> {
+      let started = timestamp.system_time()
+      let found =
+        matcher.run(
+          conn,
+          profile,
+          ctx.model,
+          matcher.Options(
+            db_path: ctx.db_path,
+            key: ctx.jev_key(),
+            limit:,
+            only: option.None,
+            today: clock.today(),
+          ),
+        )
+      json.object([
+        #("profile", profile_json(profile, own)),
+        #("took_ms", json.int(since_ms(started))),
+        #("matches", json.array(found, matcher.to_json)),
+        #("tracked", json.array(pursuit.ids(conn), json.string)),
+      ])
+      |> ok
+    }
+  }
+}
+
+fn search(req: Request, conn: sqlight.Connection, ctx: Context) -> Response {
+  let query = wisp.get_query(req)
+  let q = list.key_find(query, "q") |> result.unwrap("") |> string.trim
+  let kind = case list.key_find(query, "kind") {
+    Ok("partner") -> "partner"
+    _ -> "contract"
+  }
+  let started = timestamp.system_time()
+  case vectors.encode(ctx.model, q) {
+    Error(Nil) -> {
+      log_search(conn, q, kind, 0, Error(Nil))
+      json.object([
+        #("query", json.string(q)),
+        #("kind", json.string(kind)),
+        #("took_ms", json.int(0)),
+        #("results", json.preprocessed_array([])),
+      ])
+      |> ok
+    }
+    Ok(vector) -> {
+      let hits = case kind {
+        "partner" -> vectors.nearest(vector, db.vectors_of(conn, kind), 20)
+        _ ->
+          vectors.nearest_blobs(
+            vector,
+            db.contract_blobs(conn, clock.today()),
+            20,
+          )
+      }
+      let results = case kind {
+        "partner" -> {
+          let partners = db.partners(conn)
+          list.filter_map(hits, fn(hit) {
+            list.find(partners, fn(p) { p.did == hit.0 })
+            |> result.map(fn(p) {
+              #(
+                p.name,
+                hit.1,
+                hit_json(
+                  p.did,
+                  p.name,
+                  p.capabilities,
+                  string.join(p.certifications, ", ")
+                    <> " · "
+                    <> string.join(p.states, ", "),
+                  "",
+                  hit.1,
+                ),
+              )
+            })
+          })
+        }
+        _ -> {
+          let contracts =
+            db.contracts_by_ids(conn, list.map(hits, fn(hit) { hit.0 }))
+          list.filter_map(hits, fn(hit) {
+            list.find(contracts, fn(c) { c.id == hit.0 })
+            |> result.map(fn(c) {
+              #(
+                c.title,
+                hit.1,
+                hit_json(
+                  c.id,
+                  c.title,
+                  string.slice(c.description, 0, 220),
+                  c.agency <> " · NAICS " <> c.naics <> " · due " <> c.deadline,
+                  c.link,
+                  hit.1,
+                ),
+              )
+            })
+          })
+        }
+      }
+      let ms = since_ms(started)
+      log_search(
+        conn,
+        q,
+        kind,
+        ms,
+        list.first(results) |> result.map(fn(top) { #(top.0, top.1) }),
+      )
+      json.object([
+        #("query", json.string(q)),
+        #("kind", json.string(kind)),
+        #("took_ms", json.int(ms)),
+        #("tracked", json.array(pursuit.ids(conn), json.string)),
+        #(
+          "results",
+          json.preprocessed_array(list.map(results, fn(row) { row.2 })),
+        ),
+      ])
+      |> ok
+    }
+  }
+}
+
+/// One `search` event: what was asked, and the best hit with its score.
+fn log_search(
+  conn: sqlight.Connection,
+  q: String,
+  kind: String,
+  ms: Int,
+  top: Result(#(String, Float), Nil),
+) -> Nil {
+  db.log_event(
+    conn,
+    kind: "search",
+    ok: True,
+    ms:,
+    cached: False,
+    tokens: 0,
+    summary: "“"
+      <> string.slice(q, 0, 60)
+      <> "” in "
+      <> kind
+      <> "s → "
+      <> case top {
+      Ok(#(title, score)) ->
+        string.slice(title, 0, 48)
+        <> " ("
+        <> float.to_string(float.to_precision(score, 2))
+        <> ")"
+      Error(Nil) -> "nothing: no word in the query is in the model"
+    },
+    detail: json.object([
+      #("query", json.string(q)),
+      #("kind", json.string(kind)),
+    ]),
+  )
+}
+
+fn health_now(ctx: Context) -> Response {
+  use conn <- sqlight.with_connection(ctx.db_path)
+  let checks = health.run(conn, ctx.model, option.is_some(ctx.jev_key()))
+  let status = case health.overall(checks) {
+    "down" -> 503
+    _ -> 200
+  }
+  health.fresh_json(checks) |> json.to_string |> wisp.json_response(status)
+}
+
+fn monitor(req: Request, conn: sqlight.Connection, ctx: Context) -> Response {
+  let after =
+    list.key_find(wisp.get_query(req), "after")
+    |> result.try(int.parse)
+    |> result.unwrap(0)
+  monitor.document(conn, ctx.db_path, option.is_some(ctx.jev_key()), after)
+  |> ok
+}
+
+fn ping(conn: sqlight.Connection, ctx: Context) -> Response {
+  let outcome = case ctx.jev_key() {
+    option.None -> {
+      jev.log_failure(conn, "Ping", jev.NoKey)
+      Error(jev.NoKey)
+    }
+    option.Some(key) -> jev.ping(conn, key)
+  }
+  case outcome {
+    Ok(reply) ->
+      json.object([
+        #("ok", json.bool(True)),
+        #("message", json.string("Jev answered (" <> reply.model <> ")")),
+      ])
+    Error(e) ->
+      json.object([
+        #("ok", json.bool(False)),
+        #("message", json.string(jev.describe_error(e))),
+      ])
+  }
+  |> ok
+}
+
+fn clear_cache(conn: sqlight.Connection) -> Response {
+  let cleared = db.clear_jev_cache(conn)
+  json.object([
+    #("ok", json.bool(True)),
+    #(
+      "message",
+      json.string("Forgot " <> int.to_string(cleared) <> " cached answers"),
+    ),
+  ])
+  |> ok
+}
+
+fn hit_json(
+  id: String,
+  title: String,
+  text: String,
+  meta: String,
+  link: String,
+  score: Float,
+) -> json.Json {
+  json.object([
+    #("id", json.string(id)),
+    #("title", json.string(title)),
+    #("text", json.string(text)),
+    #("meta", json.string(meta)),
+    #("link", json.string(link)),
+    #("score", json.float(score)),
+  ])
+}
+
+fn since_ms(started: timestamp.Timestamp) -> Int {
+  timestamp.difference(started, timestamp.system_time())
+  |> duration.to_milliseconds
+}
+
+/// The email the alert would send right now. Sends nothing.
+fn alert_preview(ctx: Context) -> Response {
+  use conn <- sqlight.with_connection(ctx.db_path)
+  alert.preview(
+    conn,
+    ctx.model,
+    ctx.jev_key(),
+    ctx.db_path,
+    mailer.config(),
+    clock.today(),
+  )
+  |> wisp.html_response(200)
+}
+
+/// Run the alert now: a real email when Resend is set up, else a dry run.
+fn send_alert(conn: sqlight.Connection, ctx: Context) -> Response {
+  let outcome =
+    alert.run(
+      conn,
+      ctx.model,
+      ctx.jev_key(),
+      ctx.db_path,
+      mailer.config(),
+      clock.now(),
+      clock.today(),
+    )
+  json.object([
+    #(
+      "ok",
+      json.bool(case outcome {
+        alert.NotSent(_) -> False
+        _ -> True
+      }),
+    ),
+    #("message", json.string(alert.describe(outcome))),
+  ])
+  |> ok
+}
+
+// --- pursuits ------------------------------------------------------------------
+
+fn pursuits(conn: sqlight.Connection) -> Response {
+  let today = clock.today()
+  json.object([
+    #("today", json.string(today)),
+    #("pursuits", json.array(pursuit.all(conn), pursuit.to_json(_, today))),
+  ])
+  |> ok
+}
+
+fn pursuit_detail(conn: sqlight.Connection, id: String) -> Response {
+  case pursuit.get(conn, id) {
+    Ok(found) -> ok(pursuit.detail_json(conn, found, clock.today()))
+    Error(Nil) -> error(404, pursuit.describe(pursuit.NotTracked))
+  }
+}
+
+fn refused(refusal: pursuit.Refusal) -> Response {
+  error(
+    case refusal {
+      pursuit.NoSuchNotice | pursuit.NotTracked -> 404
+      pursuit.NotAllowed(..) -> 409
+      pursuit.Invalid(_) -> 400
+    },
+    pursuit.describe(refusal),
+  )
+}
+
+/// Start tracking a notice. A new pursuit gets its first reading here: the
+/// same judgement the Matches tab shows, saved with the model's name. With
+/// no profile yet there is nothing to read the notice against, so none is
+/// saved.
+fn track(conn: sqlight.Connection, id: String, ctx: Context) -> Response {
+  let now = clock.now()
+  case pursuit.track(conn, id, now) {
+    Error(refusal) -> refused(refusal)
+    Ok(#(tracked, new)) -> {
+      case new, db.profile(conn) {
+        True, Ok(profile) -> {
+          let read =
+            matcher.judge(
+              conn,
+              profile,
+              tracked.contract,
+              ctx.model,
+              matcher.Options(
+                db_path: ctx.db_path,
+                key: ctx.jev_key(),
+                limit: 1,
+                only: option.None,
+                today: clock.today(),
+              ),
+            )
+          let _ = pursuit.save_reading(conn, id, pursuit.reading_of(read, now))
+          Nil
+        }
+        _, _ -> Nil
+      }
+      ok(pursuit.detail_json(conn, tracked, clock.today()))
+    }
+  }
+}
+
+/// A body with `stage` moves the pursuit; any other body saves the facts.
+fn change_pursuit(
+  req: Request,
+  conn: sqlight.Connection,
+  id: String,
+) -> Response {
+  use body <- wisp.require_json(req)
+  let now = clock.now()
+  let stage = decode.run(body, decode.at(["stage"], decode.string))
+  let facts =
+    decode.run(body, {
+      use role <- decode.field("role", decode.string)
+      use partner <- decode.field("partner", decode.string)
+      use partner_secured <- decode.field("partner_secured", decode.bool)
+      use held_before <- decode.field("held_before", decode.string)
+      decode.success(pursuit.Facts(
+        role:,
+        partner:,
+        partner_secured:,
+        held_before:,
+      ))
+    })
+  let changed = case stage, facts {
+    Ok(stage), _ ->
+      case pursuit.parse(stage) {
+        Ok(to) -> pursuit.move(conn, id, to, now)
+        Error(Nil) ->
+          Error(pursuit.Invalid("There is no stage " <> stage <> "."))
+      }
+    _, Ok(facts) -> pursuit.set_facts(conn, id, facts, now)
+    _, _ ->
+      Error(pursuit.Invalid(
+        "Send a stage, or role, partner, partner_secured and held_before.",
+      ))
+  }
+  case changed {
+    Ok(found) -> ok(pursuit.detail_json(conn, found, clock.today()))
+    Error(refusal) -> refused(refusal)
+  }
+}
+
+fn add_note(req: Request, conn: sqlight.Connection, id: String) -> Response {
+  use body <- wisp.require_json(req)
+  let text =
+    decode.run(body, decode.at(["text"], decode.string)) |> result.unwrap("")
+  case pursuit.note(conn, id, text, clock.now()), pursuit.get(conn, id) {
+    Ok(Nil), Ok(found) -> ok(pursuit.detail_json(conn, found, clock.today()))
+    Error(refusal), _ -> refused(refusal)
+    _, Error(Nil) -> refused(pursuit.NotTracked)
+  }
+}
+
+fn untrack(conn: sqlight.Connection, id: String) -> Response {
+  case pursuit.untrack(conn, id) {
+    Ok(Nil) -> ok(json.object([#("id", json.string(id))]))
+    Error(refusal) -> refused(refusal)
+  }
+}
+
+fn ok(body: json.Json) -> Response {
+  wisp.json_response(json.to_string(body), 200)
+}
+
+fn error(status: Int, message: String) -> Response {
+  json.object([#("error", json.string(message))])
+  |> json.to_string
+  |> wisp.json_response(status)
+}

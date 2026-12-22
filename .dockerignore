@@ -8,7 +8,7 @@
 *.db-shm
 *.db-wal
 data
-server/priv/static
-server/priv/model
+vindor-server/priv/static
+vindor-server/priv/model
 Dockerfile
 .dockerignore
