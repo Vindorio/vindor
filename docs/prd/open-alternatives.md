@@ -2,7 +2,8 @@
 
 Status: approved 2026-12-21. Thread `open-alternatives`; epics `T466` (W0), `T464` (W1), `T467` (W2),
 `T468` (W3), `T465` (V1), `T469` (V2), `T470` (V3). Built on branches, not pushed (2026-12-22):
-T466, T464, T467, T465 and T469 done; T470 done except telling followers, which waits for `T340`;
+T466, T464, T467, T465, T469 and T470 done; followers get news in the app (built under `T340`), not
+yet by email;
 T468 waits for the owner's three picks. Follow and Team up add the record type
 `io.vindor.alternatives.follow`, which widens the sign-in scope: members signed in before it
 must sign in again to follow.
@@ -169,7 +170,10 @@ step with `git show`. All stay in backlog until the owner picks them.
 - `T469` **V2: the page.** Find-group link, list and entry views with a Live contracts panel,
   browser-check step.
 - `T470` **V3: Follow and Team up** as `io.vindor.alternatives.follow` records (`intent`
-  "follow" or "team"). Telling followers about rebid windows waits for `T340`.
+  "follow" or "team"). Followers are told, in the app, about a new cited event on an entry and
+  about one of its company's awards entering its rebid window (built under `T340`: a daily
+  "news" step, `GET /api/alternatives/news`, a "New on what you follow" panel above the list).
+  Email waits: Vindor holds no member's address, and sending needs a Resend key.
 
 ## How we know it works
 

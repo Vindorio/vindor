@@ -263,14 +263,20 @@ fn enter(model: Model) -> #(Model, Effect(Msg)) {
       #(Model(..model, pursuit: page), effect.map(loading, PursuitMsg))
     }
     route.Alternatives -> {
-      let #(page, loading) = alternatives.enter(model.alternatives, None)
+      let #(page, loading) =
+        alternatives.enter(model.alternatives, None, alternatives_signin(model))
       #(
         Model(..model, alternatives: page),
         effect.map(loading, AlternativesMsg),
       )
     }
     route.Alternative(id:) -> {
-      let #(page, loading) = alternatives.enter(model.alternatives, Some(id))
+      let #(page, loading) =
+        alternatives.enter(
+          model.alternatives,
+          Some(id),
+          alternatives_signin(model),
+        )
       #(
         Model(..model, alternatives: page),
         effect.map(loading, AlternativesMsg),
@@ -328,15 +334,22 @@ pub type Msg {
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
   case msg {
-    ApiReturnedMe(Ok(account)) -> #(
-      Model(
-        ..model,
-        me: account.me,
-        signin: account.signin,
-        can_edit: account.can_edit || site.readonly(),
-      ),
-      effect.none(),
-    )
+    ApiReturnedMe(Ok(account)) -> {
+      let model =
+        Model(
+          ..model,
+          me: account.me,
+          signin: account.signin,
+          can_edit: account.can_edit || site.readonly(),
+        )
+      // The list may have been entered before we knew who is looking.
+      let news = case model.route, alternatives_signin(model) {
+        route.Alternatives, alternatives.SignedIn ->
+          effect.map(alternatives.load_news(), AlternativesMsg)
+        _, _ -> effect.none()
+      }
+      #(model, news)
+    }
     ApiReturnedMe(Error(_)) -> #(model, effect.none())
     GoingMsg(inner) -> {
       let #(page, then) = going.update(model.going, inner)

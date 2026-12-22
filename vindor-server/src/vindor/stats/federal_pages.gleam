@@ -593,6 +593,7 @@ pub fn cost_overrun(conn: Connection) -> Document {
         definitions: overrun_definitions(),
         references: [],
         matches: [],
+        readings: [],
         sources: catalog.for_problem(overrun_slug),
         deferred: txdot.deferrals(overrun_slug),
       )
@@ -838,6 +839,7 @@ pub fn contract_risk(conn: Connection) -> Document {
         definitions: risk_definitions(),
         references: [],
         matches: [],
+        readings: [],
         sources: catalog.for_problem(risk_slug),
         deferred: txdot.deferrals(risk_slug),
       )

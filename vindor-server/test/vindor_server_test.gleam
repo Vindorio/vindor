@@ -31,6 +31,7 @@ import vindor/stats/screens
 import vindor/stats/store
 import vindor/stats/suggest
 import vindor/stats/supply
+import vindor/stats/timing
 import vindor/stats/txdot
 import vindor_core/contract.{type Contract, Contract}
 import vindor_core/stats/catalog
@@ -1970,6 +1971,200 @@ pub fn suggestions_go_to_jev_or_this_computer_test() {
   let assert Error(_) = suggest.run(conn, fn(_) { Error("down") }, "later")
   let assert Error(_) = suggest.run(conn, fn(_) { Ok(#(1.5, "stub")) }, "later")
   assert store.readings(conn) == [#("U2-U3", 0.83, "stub")]
+}
+
+// --- stats: when each item's work is done ----------------------------------------
+
+fn item_timing(
+  description: String,
+  label: String,
+  confidence: Float,
+  reversed_label: String,
+  reversed_confidence: Float,
+) -> store.ItemTiming {
+  store.ItemTiming(
+    description:,
+    unit: "CY",
+    label:,
+    confidence:,
+    reversed_label:,
+    reversed_confidence:,
+    model: "stub",
+    at: "now",
+  )
+}
+
+/// The fixture's bids and items, with one item paid by the day.
+fn timing_fixture(conn: sqlight.Connection) -> Nil {
+  let assert Ok(bids) = txdot.parse_bids(txdot_sample)
+  let assert Ok(_) = txdot.store_bids(conn, bids, "now", "then")
+  let assert Ok(rows) = items.parse_items(txdot_item_sample)
+  let assert Ok(Nil) =
+    items.store_month(conn, items.digest("2026-01", rows), "9|x")
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "insert into txdot_line values ('0001-01-001', '2026-01-08', 4, '1-1', 'WORKING DAYS', '$/D', 1000.0);
+       insert into txdot_item values ('0001-01-001', '2026-01-08', 1, 4, 30.0, 1000.0);",
+      conn,
+    )
+  Nil
+}
+
+/// An answer is used only when both orders agree, each at the cutoff or
+/// above; a changed answer is dropped even when the model was sure.
+pub fn a_timing_label_is_used_only_when_both_orders_agree_with_confidence_test() {
+  assert timing.label(item_timing("A", "early", 0.7, "early", 0.95))
+    == Ok("early")
+  assert timing.label(item_timing("A", "early", 0.9, "late", 0.9))
+    == Error(timing.Flipped)
+  assert timing.label(item_timing("A", "early", 0.5, "late", 0.5))
+    == Error(timing.Flipped)
+  assert timing.label(item_timing("A", "early", 0.69, "early", 0.9))
+    == Error(timing.Unsure)
+  assert timing.label(item_timing("A", "early", 0.9, "early", 0.69))
+    == Error(timing.Unsure)
+}
+
+/// The largest items by bid dollars come first, and the list stops once
+/// their dollars reach the share asked for. Items paid by the day are out.
+pub fn timing_items_are_the_biggest_first_up_to_a_share_test() {
+  use conn <- stats_memory
+  timing_fixture(conn)
+  // ITEM 2: 1,500 + 4,000; ITEM 3: 5,000; ITEM 1: 1,200 + 2,000.
+  let all = timing.items(conn, 1.0)
+  assert list.map(all, fn(i) { i.description })
+    == ["ITEM 2", "ITEM 3", "ITEM 1"]
+  assert list.map(all, fn(i) { i.dollars }) == [5500.0, 5000.0, 3200.0]
+  assert list.map(timing.items(conn, 0.4), fn(i) { i.description })
+    == ["ITEM 2"]
+  assert list.map(timing.items(conn, 0.5), fn(i) { i.description })
+    == ["ITEM 2", "ITEM 3"]
+  assert timing.total_dollars(conn) == 13_700.0
+  // Only the item and its unit are sent.
+  assert json.to_string(timing.state("ITEM 2", "CY"))
+    == "{\"item\":\"ITEM 2\",\"unit\":\"CY\"}"
+}
+
+/// Each answer is stored beside its item; an answer that is not an option,
+/// or a failed call, stores nothing.
+pub fn timing_answers_are_stored_and_bad_ones_refused_test() {
+  use conn <- stats_memory
+  let asked = [
+    timing.Item("ITEM 1", "CY", 10.0),
+    timing.Item("ITEM 2", "CY", 5.0),
+  ]
+  let stub = fn(item: timing.Item) {
+    Ok(timing.Asked(
+      forward: #("early", 0.9),
+      reversed: #(
+        case item.description {
+          "ITEM 1" -> "early"
+          _ -> "late"
+        },
+        0.8,
+      ),
+      model: "stub",
+    ))
+  }
+  assert timing.run(conn, asked, stub, "now") == Ok(2)
+  let assert [one, two] = store.timings(conn)
+  assert one == item_timing("ITEM 1", "early", 0.9, "early", 0.8)
+  assert two == item_timing("ITEM 2", "early", 0.9, "late", 0.8)
+
+  let made_up = fn(_) {
+    Ok(timing.Asked(
+      forward: #("soon", 0.9),
+      reversed: #("early", 0.9),
+      model: "stub",
+    ))
+  }
+  let assert Error(_) =
+    timing.run(conn, [timing.Item("ITEM 3", "CY", 1.0)], made_up, "later")
+  let too_sure = fn(_) {
+    Ok(timing.Asked(
+      forward: #("early", 1.5),
+      reversed: #("early", 0.9),
+      model: "stub",
+    ))
+  }
+  let assert Error(_) =
+    timing.run(conn, [timing.Item("ITEM 3", "CY", 1.0)], too_sure, "later")
+  let assert Error(_) =
+    timing.run(
+      conn,
+      [timing.Item("ITEM 3", "CY", 1.0)],
+      fn(_) { Error("down") },
+      "later",
+    )
+  assert list.length(store.timings(conn)) == 2
+}
+
+pub fn timing_agreement_counts_only_items_with_a_used_label_test() {
+  let timings = [
+    item_timing("A", "early", 0.9, "early", 0.9),
+    item_timing("B", "late", 0.9, "late", 0.9),
+    item_timing("C", "late", 0.9, "early", 0.9),
+  ]
+  assert timing.agreement(timings, []) == #(0, 0)
+  assert timing.agreement(timings, [
+      #("A", "CY", "early"),
+      #("B", "CY", "throughout"),
+      // C's answer changed, so it has no label to agree with.
+      #("C", "CY", "late"),
+      #("D", "CY", "late"),
+    ])
+    == #(1, 2)
+}
+
+/// The early-work figures are a model reading: shown only once items are
+/// labelled, with the question as asked and how far the labels can be
+/// trusted. Every share is computed from the bids.
+pub fn early_work_is_a_model_reading_beside_the_question_test() {
+  use conn <- stats_memory
+  timing_fixture(conn)
+  let page = screens.unbalanced(conn)
+  assert page.readings == []
+
+  store.set_timing(conn, item_timing("ITEM 1", "early", 0.9, "early", 0.8))
+  store.set_timing(conn, item_timing("ITEM 2", "late", 0.95, "late", 0.9))
+  store.set_timing(conn, item_timing("ITEM 3", "early", 0.9, "late", 0.9))
+  let page = screens.unbalanced(conn)
+  let assert [reading] = page.readings
+  assert reading.question == timing.instructions
+  assert reading.options == timing.options()
+  assert reading.model == "stub"
+  let assert [unsure, flipped, cover, checked] = reading.checks
+  assert string.contains(unsure, "0.7")
+  assert string.contains(unsure, "; 0 items fell short")
+  assert string.contains(flipped, "1 items whose answer changed")
+  // ITEM 1 and ITEM 2: 8,700 of 13,700 dollars.
+  assert string.contains(cover, "64%")
+  assert string.contains(checked, "No one has checked")
+  let assert [doc.Ranges(rows: rows, ..), doc.Columns(bars: bars, ..)] =
+    reading.figures
+  // Low bid: 1,200 of 2,700 early; the estimate at its quantities: 1,000
+  // of 3,000; the other bid: 2,000 of 6,000.
+  let mid = fn(label: String) {
+    list.find(rows, fn(r) { r.label == label })
+    |> result.map(fn(r) { r.mid })
+  }
+  assert near(mid("Low bid"), 0.444444)
+  assert near(mid("Engineer's estimate"), 0.333333)
+  assert near(mid("Other bids"), 0.333333)
+  // 0.444 ÷ 0.333 = 1.33.
+  assert bars
+    == [
+      #("Under 0.5", 0.0),
+      #("0.5–0.8", 0.0),
+      #("0.8–1.25", 0.0),
+      #("1.25–2", 1.0),
+      #("2 and over", 0.0),
+    ]
+
+  store.set_timing_check(conn, "ITEM 1", "CY", "early", "now")
+  let assert [reading] = screens.unbalanced(conn).readings
+  let assert [_, _, _, checked] = reading.checks
+  assert checked == "A person checked 1 item by hand: 1 agree (100%)."
 }
 
 pub fn supply_page_without_data_test() {

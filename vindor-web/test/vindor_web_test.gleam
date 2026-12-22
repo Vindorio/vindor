@@ -296,3 +296,50 @@ pub fn nothing_stored_or_garbage_is_no_saved_profile_test() {
   assert local.decode_saved("not json") == Error(Nil)
   assert local.decode_saved("{\"name\":\"only a name\"}") == Error(Nil)
 }
+
+fn news(what: alternatives_api.Happening) -> alternatives_api.News {
+  alternatives_api.News(
+    entry: "example-co",
+    url: "https://example.org/alternatives/example-co/",
+    title: "Example Co",
+    key: "k",
+    found: "2026-12-22",
+    what:,
+  )
+}
+
+/// News for a follower reads as one plain line, and the panel names the
+/// entry and links to it; no news, no panel.
+pub fn news_for_a_follower_reads_in_words_test() {
+  let event =
+    alternatives_api.Event(
+      date: "2026-12",
+      kind: "overbudget",
+      text: "twice the first estimate",
+      vendor_named: True,
+      page: None,
+      sources: [],
+      wcbt_project: None,
+    )
+  assert alternatives.news_line(news(alternatives_api.NewEvent(event)))
+    == "Over budget: twice the first estimate"
+  let award =
+    alternatives_api.Award(
+      piid: "EX-NEAR",
+      office: None,
+      naics: None,
+      current_end: Some("2027-12-31"),
+      potential_end: None,
+      rebid_window: True,
+    )
+  assert alternatives.news_line(news(alternatives_api.RebidWindow(award)))
+    == "Contract EX-NEAR ends 2027-12-31, 6 to 18 months out: a rebid is likely"
+
+  let panel =
+    element.to_string(
+      alternatives.news_panel([news(alternatives_api.NewEvent(event))]),
+    )
+  assert string.contains(panel, "New on what you follow")
+  assert string.contains(panel, "href=\"/alternatives/example-co\"")
+  assert element.to_string(alternatives.news_panel([])) == ""
+}

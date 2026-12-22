@@ -8,13 +8,16 @@
 //// ("follow"; "team" is the same record offering to team up). This server
 //// writes it there as the member, and reads it back like anyone else's: off
 //// the teaming board. Both answer with the entry as
-//// GET /api/alternatives/:id shows it to the member.
+//// GET /api/alternatives/:id shows it to the member. A new follow also
+//// starts the member's news on the entry (`vindor/alternatives/news`).
 
+import gleam/io
 import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
 import sqlight.{type Connection}
 import vindor/alternatives
+import vindor/alternatives/news
 import vindor/atproto/account.{type Auth}
 import vindor/atproto/board
 import vindor/atproto/going.{type Pds}
@@ -67,6 +70,17 @@ pub fn add(
             #("entry", id),
             #("intent", intent),
           ])
+          // What is already there is not news: take the baseline now.
+          case news.watch(conn, graph, session.did, subject, clock.today()) {
+            Ok(Nil) -> Nil
+            Error(e) ->
+              io.println_error(
+                "alternatives news: could not start watching "
+                <> subject
+                <> ": "
+                <> e.message,
+              )
+          }
           answer(conn, graph, id, session)
         }
       }

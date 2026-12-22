@@ -197,6 +197,31 @@ create table if not exists name_reading (
   at text not null
 ) without rowid;
 
+-- What a model read in a pay item's description: when in the job its work
+-- is mostly done. Asked twice, the options the second time in reverse order.
+-- A label; it is never a number on a page.
+create table if not exists item_timing (
+  description text not null,
+  unit text not null,
+  label text not null,
+  confidence real not null,
+  reversed_label text not null,
+  reversed_confidence real not null,
+  model text not null,
+  at text not null,
+  primary key (description, unit)
+) without rowid;
+
+-- A person's answer to the same question, for a sample of the items: how
+-- often the model agrees with a person. Only a person writes here.
+create table if not exists item_timing_check (
+  description text not null,
+  unit text not null,
+  answer text not null,
+  at text not null,
+  primary key (description, unit)
+) without rowid;
+
 -- What each data pull sent to each host: the only evidence of a request
 -- limit where the source publishes none.
 create table if not exists pull_log (
@@ -441,6 +466,122 @@ pub fn set_reading(
       expecting: decode.success(Nil),
     )
   Nil
+}
+
+/// A model's reading of when one pay item's work is mostly done: its answer
+/// to the question, and to the same question with the options reversed.
+pub type ItemTiming {
+  ItemTiming(
+    description: String,
+    unit: String,
+    label: String,
+    confidence: Float,
+    reversed_label: String,
+    reversed_confidence: Float,
+    model: String,
+    at: String,
+  )
+}
+
+pub fn set_timing(conn: Connection, t: ItemTiming) -> Nil {
+  let _ =
+    sqlight.query(
+      "insert into item_timing (description, unit, label, confidence,
+         reversed_label, reversed_confidence, model, at)
+       values (?, ?, ?, ?, ?, ?, ?, ?)
+       on conflict (description, unit) do update
+       set label = excluded.label, confidence = excluded.confidence,
+           reversed_label = excluded.reversed_label,
+           reversed_confidence = excluded.reversed_confidence,
+           model = excluded.model, at = excluded.at",
+      on: conn,
+      with: [
+        sqlight.text(t.description),
+        sqlight.text(t.unit),
+        sqlight.text(t.label),
+        sqlight.float(t.confidence),
+        sqlight.text(t.reversed_label),
+        sqlight.float(t.reversed_confidence),
+        sqlight.text(t.model),
+        sqlight.text(t.at),
+      ],
+      expecting: decode.success(Nil),
+    )
+  Nil
+}
+
+pub fn timings(conn: Connection) -> List(ItemTiming) {
+  sqlight.query(
+    "select description, unit, label, confidence, reversed_label,
+            reversed_confidence, model, at
+     from item_timing order by description, unit",
+    on: conn,
+    with: [],
+    expecting: {
+      use description <- decode.field(0, decode.string)
+      use unit <- decode.field(1, decode.string)
+      use label <- decode.field(2, decode.string)
+      use confidence <- decode.field(3, decode.float)
+      use reversed_label <- decode.field(4, decode.string)
+      use reversed_confidence <- decode.field(5, decode.float)
+      use model <- decode.field(6, decode.string)
+      use at <- decode.field(7, decode.string)
+      decode.success(ItemTiming(
+        description:,
+        unit:,
+        label:,
+        confidence:,
+        reversed_label:,
+        reversed_confidence:,
+        model:,
+        at:,
+      ))
+    },
+  )
+  |> result.unwrap([])
+}
+
+/// Save a person's answer about when one item's work is done.
+pub fn set_timing_check(
+  conn: Connection,
+  description: String,
+  unit: String,
+  answer: String,
+  at: String,
+) -> Nil {
+  let _ =
+    sqlight.query(
+      "insert into item_timing_check (description, unit, answer, at)
+       values (?, ?, ?, ?)
+       on conflict (description, unit) do update
+       set answer = excluded.answer, at = excluded.at",
+      on: conn,
+      with: [
+        sqlight.text(description),
+        sqlight.text(unit),
+        sqlight.text(answer),
+        sqlight.text(at),
+      ],
+      expecting: decode.success(Nil),
+    )
+  Nil
+}
+
+/// A person's answers: #(description, unit, answer).
+pub fn timing_checks(conn: Connection) -> List(#(String, String, String)) {
+  sqlight.query(
+    "select description, unit, answer from item_timing_check
+     order by description, unit",
+    on: conn,
+    with: [],
+    expecting: {
+      use description <- decode.field(0, decode.string)
+      use unit <- decode.field(1, decode.string)
+      use answer <- decode.field(2, decode.string)
+      decode.success(#(description, unit, answer))
+    },
+  )
+  |> result.unwrap([])
 }
 
 /// Record what one data pull sent to each host.
