@@ -230,13 +230,32 @@ class Walk:
             raise BrowserError("searching for %r found no notice" % self.query)
         self.notice = self.b.attribute(first, "href")
 
+    def find_frame(self):
+        """/find sits in the app's frame: the bar with the brand, the
+        sections, and the page's own title, each drawn where it can be seen."""
+        self.go("/find")
+        for css, what in [
+            (".shell-header .brand", "the top bar's brand"),
+            (".shell-sidebar .shell-link[aria-current='page']", "the current section link"),
+            (".shell-main .page-title", "the page title"),
+        ]:
+            box = self.b.js(
+                "const r = arguments[0].getBoundingClientRect();"
+                "return [r.width, r.height, r.top, r.left];",
+                {"element-6066-11e4-a52e-4f735466cecf": self.b.one(css)},
+            )
+            if box[0] < 1 or box[1] < 1 or box[2] < 0 or box[3] < 0 or box[3] >= self.width:
+                raise BrowserError("%s is not drawn where it can be seen: %r" % (what, box))
+        self.shows("First-timer finder", "Find government contracts you can actually win")
+
     def notice_page(self):
         if not self.notice:
             raise Skip("the search found no notice")
         self.b.go(self.notice) if self.notice.startswith("http") else self.go(self.notice)
-        self.shows("Why a first-timer has a shot", "What you need to bid", "Going for this")
+        # Panel labels are drawn in capitals, and innerText reads them so.
+        self.shows("WHY A FIRST-TIMER HAS A SHOT", "WHAT YOU NEED TO BID", "GOING FOR THIS")
         if self.graph:
-            self.shows("Who does this kind of work")
+            self.shows("WHO DOES THIS KIND OF WORK")
 
     def company_page(self):
         if not self.graph:
@@ -258,7 +277,7 @@ class Walk:
         if not self.b.find("a[href^='/trades/']"):
             raise Skip("this notice has no industry page")
         self.b.click("a[href^='/trades/']")
-        self.shows("contracts open to small businesses")
+        self.shows("reserved for small businesses and not promised to one company")
 
     def app_screens(self):
         self.go("/")
@@ -471,6 +490,7 @@ class Walk:
         self.width = width
         self.b.resize(width, 844 if width < 600 else 900, phone=width < 600)
         self.step("1 find: search through the form", self.find)
+        self.step("1b frame: /find in the app's bar and sections", self.find_frame)
         self.step("2 notice: why a first-timer has a shot", self.notice_page)
         self.step("3 company: a company from the contract graph", self.company_page)
         self.step("4 trade: one industry's notices", self.trade_page)

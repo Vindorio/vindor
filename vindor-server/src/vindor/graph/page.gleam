@@ -9,7 +9,7 @@ import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
 import gleam/uri
-import vindor/finder/pages.{esc, layout}
+import vindor/finder/pages.{esc, layout, page_head, panel}
 import vindor/graph/companies.{type Edge, type Profile}
 import vindor/graph/search.{type Company, type Evidence}
 import vindor_core/finder/text.{clip, long_date}
@@ -29,12 +29,15 @@ pub fn doers(
   case winners, primes, subs {
     [], [], [] -> ""
     _, _, _ ->
-      "<h2>Who does this kind of work</h2>\n<p class=\"muted\">From public "
-      <> "award and subaward reports whose descriptions read like this "
-      <> "notice. A subcontract counts as experience on your next bid.</p>\n"
-      <> doer_group("Won it as a prime", winners)
-      <> doer_group("Subcontracted it out", primes)
-      <> doer_group("Were hired as a sub for it", subs)
+      panel(
+        "Who does this kind of work",
+        "<p class=\"muted\">From public "
+          <> "award and subaward reports whose descriptions read like this "
+          <> "notice. A subcontract counts as experience on your next bid.</p>\n"
+          <> doer_group("Won it as a prime", winners)
+          <> doer_group("Subcontracted it out", primes)
+          <> doer_group("Were hired as a sub for it", subs),
+      )
   }
 }
 
@@ -85,11 +88,12 @@ pub fn company(p: Profile) -> String {
     {
       [] -> ""
       edges ->
-        "<h2>"
-        <> esc(title)
-        <> "</h2>\n<ul class=\"people\">\n"
-        <> string.concat(list.map(edges, edge_item))
-        <> "</ul>\n"
+        panel(
+          title,
+          "<ul class=\"people\">\n"
+            <> string.concat(list.map(edges, edge_item))
+            <> "</ul>\n",
+        )
     }
   }
   layout(
@@ -99,10 +103,10 @@ pub fn company(p: Profile) -> String {
     index: False,
     here: "",
     body: string.concat([
-      "<p class=\"meta\"><a href=\"/find\">← Find contracts</a></p>\n<h1>",
-      esc(p.name),
-      "</h1>\n<p class=\"lede\">",
-      esc(
+      "<p class=\"meta\"><a href=\"/find\">← Find contracts</a></p>\n",
+      page_head(
+        "Company",
+        p.name,
         [
           "UEI " <> p.uei,
           case p.small {
@@ -113,37 +117,46 @@ pub fn company(p: Profile) -> String {
           option.map(p.parent, fn(parent) { "part of " <> parent })
             |> option.unwrap(""),
         ]
-        |> list.filter(fn(part) { part != "" })
-        |> string.join(" · "),
+          |> list.filter(fn(part) { part != "" })
+          |> string.join(" · "),
       ),
-      "</p>\n<div class=\"facts\">\n",
-      fact("Prime contracts won", p.awards_won),
-      fact("Subawards it gave", p.subs_given),
-      fact("Subawards it got", p.subs_got),
-      "</div>\n",
+      panel(
+        "On the record",
+        "<div class=\"facts\">\n"
+          <> fact("Prime contracts won", p.awards_won)
+          <> fact("Subawards it gave", p.subs_given)
+          <> fact("Subawards it got", p.subs_got)
+          <> "</div>\n",
+      ),
       case p.open_notices {
         [] -> ""
         notices ->
-          "<h2>Open contracts closest to its work</h2>\n<ul class=\"people\">\n"
-          <> string.concat(
-            list.map(notices, fn(n) {
-              "<li><strong><a href=\"/notices/"
-              <> esc(uri.percent_encode(n.0))
-              <> "\">"
-              <> esc(n.1)
-              <> "</a></strong><span>"
-              <> int.to_string(float.round(n.2 *. 100.0))
-              <> "% close</span></li>\n"
-            }),
+          panel(
+            "Open contracts closest to its work",
+            "<ul class=\"people\">\n"
+              <> string.concat(
+              list.map(notices, fn(n) {
+                "<li><strong><a href=\"/notices/"
+                <> esc(uri.percent_encode(n.0))
+                <> "\">"
+                <> esc(n.1)
+                <> "</a></strong><span>"
+                <> int.to_string(float.round(n.2 *. 100.0))
+                <> "% close</span></li>\n"
+              }),
+            )
+              <> "</ul>\n",
           )
-          <> "</ul>\n"
       },
       case p.awards {
         [] -> ""
         awards ->
-          "<h2>Newest prime contracts</h2>\n<ul class=\"people\">\n"
-          <> string.concat(list.map(awards, award_item))
-          <> "</ul>\n"
+          panel(
+            "Newest prime contracts",
+            "<ul class=\"people\">\n"
+              <> string.concat(list.map(awards, award_item))
+              <> "</ul>\n",
+          )
       },
       group("bought-by", "in", "Offices that buy from it"),
       group("subbed-to", "out", "Subcontracted to"),
@@ -155,15 +168,21 @@ pub fn company(p: Profile) -> String {
       case p.similar {
         [] -> ""
         similar ->
-          "<h2>Companies whose work reads like this one's</h2>\n<ul class=\"people\">\n"
-          <> string.concat(list.map(similar, company_item))
-          <> "</ul>\n"
+          panel(
+            "Companies whose work reads like this one's",
+            "<ul class=\"people\">\n"
+              <> string.concat(list.map(similar, company_item))
+              <> "</ul>\n",
+          )
       },
-      "<p class=\"muted\">Every link here comes from a government record ",
-      "that names both sides: awards and subawards from USAspending since ",
-      "October 2021, and SBA's list of mentor-protégé agreements. A missing ",
-      "link isn't a missing relationship: only first-tier subcontracts are ",
-      "reported, and small firms don't have to report theirs.</p>\n",
+      panel(
+        "Where this comes from",
+        "<p class=\"muted\">Every link here comes from a government record "
+          <> "that names both sides: awards and subawards from USAspending since "
+          <> "October 2021, and SBA's list of mentor-protégé agreements. A missing "
+          <> "link isn't a missing relationship: only first-tier subcontracts are "
+          <> "reported, and small firms don't have to report theirs.</p>\n",
+      ),
     ]),
   )
 }

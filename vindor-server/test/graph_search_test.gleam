@@ -379,18 +379,24 @@ pub fn a_company_page_shows_its_record_and_links_to_the_others_test() {
   let response = ask("/company/BBBBBBBBBBB2")
   assert response.status == 200
   let page = simulate.read_body(response)
-  assert string.contains(page, "<h1>Bigprime INC</h1>")
+  assert string.contains(page, "<h1 class=\"page-title\">Bigprime INC</h1>")
   assert string.contains(
     page,
     "UEI BBBBBBBBBBB2 · not a small business · part of Mega Holdings Corp",
   )
-  assert string.contains(page, "<h2>Subcontracted to</h2>")
+  assert string.contains(
+    page,
+    "<p class=\"kit-panel-eyebrow\">Subcontracted to</p>",
+  )
   assert string.contains(
     page,
     "<a href=\"/company/CCCCCCCCCCC3\">Smallsub LLC</a>",
   )
-  assert string.contains(page, "<h2>SBA mentor to</h2>")
-  assert string.contains(page, "<h2>Owned by</h2>")
+  assert string.contains(
+    page,
+    "<p class=\"kit-panel-eyebrow\">SBA mentor to</p>",
+  )
+  assert string.contains(page, "<p class=\"kit-panel-eyebrow\">Owned by</p>")
   assert string.contains(page, "<a href=\"/notices/it-1\">")
   // A page about a named business is not offered to search engines.
   assert string.contains(page, "<meta name=\"robots\" content=\"noindex\">")
@@ -401,7 +407,10 @@ pub fn a_company_page_shows_its_record_and_links_to_the_others_test() {
 
   // A notice's page names who does that kind of work.
   let notice = simulate.read_body(ask("/notices/it-1"))
-  assert string.contains(notice, "<h2>Who does this kind of work</h2>")
+  assert string.contains(
+    notice,
+    "<p class=\"kit-panel-eyebrow\">Who does this kind of work</p>",
+  )
   assert string.contains(notice, "<h3>Won it as a prime</h3>")
   assert string.contains(
     notice,

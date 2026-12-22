@@ -488,7 +488,7 @@ pub fn a_notice_page_says_why_a_first_timer_has_a_shot_test() {
   assert status == 200
   assert string.contains(
     page,
-    "<h1>Janitorial Services, Pikes Peak National Cemetery</h1>",
+    "<h1 class=\"page-title\">Janitorial Services, Pikes Peak National Cemetery</h1>",
   )
   // Surname-first agency names are turned round, and capitals softened.
   assert string.contains(page, "Department of Veterans Affairs")
@@ -596,7 +596,7 @@ pub fn a_trade_page_lists_what_a_small_business_can_bid_on_test() {
   assert status == 200
   assert string.contains(
     page,
-    "Janitorial Services contracts open to small businesses",
+    "<h1 class=\"page-title\">Janitorial Services</h1>",
   )
   assert string.contains(page, "2 open contracts in industry code 561720")
   assert string.contains(page, "<a href=\"/notices/jan-1\">")
@@ -614,6 +614,21 @@ pub fn a_trade_page_lists_what_a_small_business_can_bid_on_test() {
     "Nothing in this industry is open to small businesses today",
   )
   assert get(ctx, "/trades/999999").0 == 404
+}
+
+pub fn a_trade_page_sits_in_the_app_frame_under_the_finder_test() {
+  let #(path, conn, model) = database("page-trade-frame")
+  let _ = sqlight.close(conn)
+  let ctx = context(path, model)
+  let #(status, page) = get(ctx, "/trades/111110")
+  assert status == 200
+  assert string.contains(page, "<div class=\"shell\"")
+  assert string.contains(page, "class=\"page-head\"")
+  assert string.contains(
+    page,
+    "<a class=\"shell-link\" href=\"/find\" aria-current=\"page\">First-timer finder</a>",
+  )
+  assert !string.contains(page, "<script")
 }
 
 pub fn the_finder_page_searches_without_script_test() {

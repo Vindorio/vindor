@@ -83,26 +83,32 @@ pub fn notice(page: NoticePage) -> String {
     // A closed notice stays up for anyone who has the link, but isn't a
     // search result anyone should land on.
     index: option.is_some(page.found),
-    here: "",
+    here: "/find",
     body: string.concat([
       "<p class=\"meta\"><a href=\"/find",
       query_string(page.context),
-      "\">← Find contracts</a></p>\n<h1>",
-      esc(c.title),
-      "</h1>\n<p class=\"lede\">",
-      esc(
-        [text.agency(c.agency), soften(c.office)]
-        |> list.filter(fn(part) { part != "" })
-        |> string.join(" · "),
+      "\">← Find contracts</a></p>\n",
+      page_head(
+        "Contract notice",
+        c.title,
+        [
+          text.agency(c.agency),
+          soften(c.office),
+          place(page.notice),
+          case c.deadline {
+            "" -> ""
+            deadline -> "Closes " <> long_date(deadline)
+          },
+        ]
+          |> list.filter(fn(part) { part != "" })
+          |> string.join(" · "),
       ),
-      "</p>\n",
-      facts(page),
+      panel("Details", facts(page)),
       verdict(page),
-      going(page.posts),
-      share(page),
+      panel("Going for this", going(page.posts) <> share(page)),
       won(page.awards),
       page.doers,
-      checklist(c.set_aside),
+      panel("What you need to bid", checklist(c.set_aside)),
       description(c.description, c.link),
     ]),
   )
@@ -116,9 +122,15 @@ pub fn missing() -> String {
     canonical: None,
     index: False,
     here: "",
-    body: "<h1>No such notice</h1>\n<p class=\"muted\">Vindor has no notice at "
-      <> "this address. It may have closed, or the link may be wrong.</p>\n"
-      <> "<p><a class=\"button\" href=\"/find\">Find contracts</a></p>\n",
+    body: page_head(
+      "Not found",
+      "No such notice",
+      "Vindor has no notice at this address. It may have closed, or the link may be wrong.",
+    )
+      <> panel(
+      "Where to next",
+      "<p><a class=\"button\" href=\"/find\">Find contracts</a></p>\n",
+    ),
   )
 }
 
@@ -167,33 +179,35 @@ fn facts(page: NoticePage) -> String {
 fn verdict(page: NoticePage) -> String {
   case page.found {
     None ->
-      "<h2>Not open for offers</h2>\n<p>This notice has closed, or is not a request for offers.</p>\n"
+      panel(
+        "Not open for offers",
+        "<p>This notice has closed, or is not a request for offers.</p>\n",
+      )
     Some(f) ->
-      string.concat([
-        "<h2>",
+      panel(
         case f.stage, f.needs_partner {
           breakin.BidNow, [] -> "Why a first-timer has a shot"
           breakin.BidNow, _ -> "How you could get in on this"
           breakin.Upcoming, _ -> "Why reply now"
         },
-        "</h2>\n<div class=\"card\">",
-        case f.stage, f.reasons {
-          breakin.Upcoming, _ ->
-            "<p style=\"margin-top:0\">The agency is still planning this purchase. Replying is how a small business gets on its radar before the contract is written.</p>"
-          breakin.BidNow, [] ->
-            "<p style=\"margin-top:0\">Nothing in the notice summary makes this especially friendly to a first-time bidder.</p>"
-          breakin.BidNow, _ -> ""
-        },
-        bullets("why", f.reasons),
-        bullets("watch", f.cautions),
-        "</div>\n",
-      ])
+        string.concat([
+          case f.stage, f.reasons {
+            breakin.Upcoming, _ ->
+              "<p style=\"margin-top:0\">The agency is still planning this purchase. Replying is how a small business gets on its radar before the contract is written.</p>"
+            breakin.BidNow, [] ->
+              "<p style=\"margin-top:0\">Nothing in the notice summary makes this especially friendly to a first-time bidder.</p>"
+            breakin.BidNow, _ -> ""
+          },
+          bullets("why", f.reasons),
+          bullets("watch", f.cautions),
+          "\n",
+        ]),
+      )
   }
 }
 
 fn going(posts: List(board.Post)) -> String {
-  "<h2>Going for this</h2>\n"
-  <> case posts {
+  case posts {
     [] ->
       "<p class=\"muted\">No member has said they are going for this yet.</p>\n"
     _ ->
@@ -269,31 +283,34 @@ fn won(awards: List(#(Award, Bool))) -> String {
   case awards {
     [] -> ""
     _ ->
-      "<h2>Who has won work like this</h2>\n<p class=\"muted\">Recent award "
-      <> "notices in the same industry, from SAM.gov. A company that wins "
-      <> "this kind of work is one to watch, and sometimes one to team "
-      <> "with.</p>\n<ul class=\"won\">\n"
-      <> string.concat(
-        list.map(awards, fn(row) {
-          let #(a, same_office) = row
-          "<li><strong>"
-          <> esc(soften(awards.name(a)))
-          <> "</strong> won "
-          <> award_title(a)
-          <> " on "
-          <> esc(long_date(a.award_date))
-          <> case same_office {
-            True -> ", from this same office"
-            False ->
-              case a.office {
-                "" -> ""
-                office -> ", from " <> esc(soften(office))
-              }
-          }
-          <> "</li>\n"
-        }),
+      panel(
+        "Who has won work like this",
+        "<p class=\"muted\">Recent award "
+          <> "notices in the same industry, from SAM.gov. A company that wins "
+          <> "this kind of work is one to watch, and sometimes one to team "
+          <> "with.</p>\n<ul class=\"won\">\n"
+          <> string.concat(
+          list.map(awards, fn(row) {
+            let #(a, same_office) = row
+            "<li><strong>"
+            <> esc(soften(awards.name(a)))
+            <> "</strong> won "
+            <> award_title(a)
+            <> " on "
+            <> esc(long_date(a.award_date))
+            <> case same_office {
+              True -> ", from this same office"
+              False ->
+                case a.office {
+                  "" -> ""
+                  office -> ", from " <> esc(soften(office))
+                }
+            }
+            <> "</li>\n"
+          }),
+        )
+          <> "</ul>\n",
       )
-      <> "</ul>\n"
   }
 }
 
@@ -312,7 +329,7 @@ fn award_title(a: Award) -> String {
 
 fn checklist(set_aside: String) -> String {
   string.concat([
-    "<h2>What you need to bid</h2>\n<ol class=\"steps\">",
+    "<ol class=\"steps\">",
     "<li>Register your business at <a href=\"https://sam.gov\" rel=\"noopener\">SAM.gov</a>. It's free and can take a few weeks, so start now.</li>",
     case setaside.normalize(set_aside) {
       Ok(code) ->
@@ -337,13 +354,17 @@ fn description(body: String, link: String) -> String {
       <> "\" rel=\"noopener nofollow\">Read the full notice on SAM.gov</a></p>\n"
     False -> ""
   }
-  case string.trim(body) {
-    "" -> source
-    body ->
-      "<h2>From the notice</h2>\n<p class=\"description\">"
-      <> esc(clip(body, 1500))
-      <> "</p>\n"
-      <> source
+  case string.trim(body), source {
+    "", "" -> ""
+    "", _ -> panel("The full notice", source)
+    body, _ ->
+      panel(
+        "From the notice",
+        "<p class=\"description\">"
+          <> esc(clip(body, 1500))
+          <> "</p>\n"
+          <> source,
+      )
   }
 }
 
@@ -391,23 +412,25 @@ pub fn trade(page: TradePage) -> String {
       <> "), reserved for small businesses and ranked for first-time bidders.",
     canonical: Some(trade_url(page.site, t.code)),
     index: count >= trade_min,
-    here: "",
+    here: "/find",
     body: string.concat([
-      "<p class=\"meta\"><a href=\"/find\">← Find contracts</a></p>\n<h1>",
-      esc(name),
-      " contracts open to small businesses</h1>\n<p class=\"lede\">",
-      esc(contracts),
-      " in industry code ",
-      esc(t.code),
-      ", reserved for small businesses and not promised to one company. Ranked for a company bidding for the first time.</p>\n",
-      case page.found {
+      "<p class=\"meta\"><a href=\"/find\">← Find contracts</a></p>\n",
+      page_head(
+        "Trade",
+        name,
+        contracts
+          <> " in industry code "
+          <> t.code
+          <> ", reserved for small businesses and not promised to one company. Ranked for a company bidding for the first time.",
+      ),
+      panel("Open contracts", case page.found {
         [] ->
           "<p>Nothing in this industry is open to small businesses today. New contracts are posted every weekday.</p>\n"
         found ->
           "<div class=\"results\">\n"
           <> string.concat(list.map(found, fn(f) { card(f, 0, []) }))
           <> "</div>\n"
-      },
+      }),
       "<p><a class=\"button\" href=\"/find\">Search by what you do</a></p>\n",
     ]),
   )
@@ -737,19 +760,24 @@ fn sidebar(here: String) -> String {
   ])
 }
 
-/// The top of a page: a small uppercase eyebrow, the title, the lede.
-fn page_head(eyebrow: String, title: String, lede: String) -> String {
+/// The top of a page: a small uppercase eyebrow, the title, the lede ("" leaves
+/// it out). The markup of the app's `kit.page_head`.
+pub fn page_head(eyebrow: String, title: String, lede: String) -> String {
   "<header class=\"page-head\"><p class=\"page-eyebrow\">"
   <> esc(eyebrow)
   <> "</p><h1 class=\"page-title\">"
   <> esc(title)
-  <> "</h1><p class=\"page-lede\">"
-  <> esc(lede)
-  <> "</p></header>\n"
+  <> "</h1>"
+  <> case lede {
+    "" -> ""
+    _ -> "<p class=\"page-lede\">" <> esc(lede) <> "</p>"
+  }
+  <> "</header>\n"
 }
 
-/// A bordered panel with a small uppercase label in its head row.
-fn panel(eyebrow: String, body: String) -> String {
+/// A bordered panel with a small uppercase label in its head row, as the
+/// app's `kit.panel`. `body` is HTML, already escaped.
+pub fn panel(eyebrow: String, body: String) -> String {
   "<section class=\"kit-panel\"><div class=\"kit-panel-head\"><p class=\"kit-panel-eyebrow\">"
   <> esc(eyebrow)
   <> "</p></div><div class=\"kit-panel-body\">\n"
