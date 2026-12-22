@@ -44,6 +44,7 @@ anything the page reads go in `vindor-core`, the rest in `vindor-server`.
 | Work | PRD | Epic | Left to do |
 |---|---|---|---|
 | Rookery: Vindor's own account server | `~/github/_gleam/rookery/docs/prd/pds.md` | `T374` to `T377` | Decided 2026-12-12: members live on Vindor's own network, not on accounts from Bluesky or other servers. Rookery is finished as a standalone server first. Released as rookery 0.2.0 (tagged 2026-12-23, not pushed yet) |
+| Rookery works for any AT Protocol app | `docs/prd/rookery-atproto.md` (to move to `rookery/docs/prd/atproto.md`) | `T482` | Scoped 2026-12-22, updated 2026-12-25 for rookery 0.3's lexicon checker; in the backlog until the owner answers the open questions at the top of the PRD. Five milestones: identity and auth, lexicons, blobs and sync reads, a relay-crawlable firehose, a rookery account used end to end in a self-hosted Tangled stack |
 | Stage A of the move | above | `T370` | `T369` is done; its last step (sign in with a Bluesky account) was replaced by `T378` |
 | Procurement stats | `docs/prd/stats.md` | `T335` | `T319` and `T333` done 2026-12-22; `T335` in progress |
 | The page looks like the ui_system playground | none (plan in the epic) | `T463` | Decided 2026-12-21: a left sidebar replaces the top tabs (Stats' own tabs too), always the light theme, and every screen gets the playground's page header and panels. The `/find` pages followed in `T471`, done 2026-12-22. `T463` done 2026-12-22 |
