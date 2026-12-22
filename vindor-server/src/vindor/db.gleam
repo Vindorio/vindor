@@ -114,6 +114,18 @@ create table if not exists events (
 -- (`vindor/alternatives`): one row, replaced whole.
 create table if not exists alternatives_feed (
   fetched_at text not null, body text not null);
+-- News for the members who follow an open-alternatives entry
+-- (`vindor/alternatives/news`). A watch is when Vindor started looking on a
+-- member's behalf; each happening seen since has a row in follow_news,
+-- baseline 1 when it was already there at the watch (never shown).
+create table if not exists follow_watch (
+  did text not null, subject text not null, since text not null,
+  primary key (did, subject));
+create table if not exists follow_news (
+  did text not null, subject text not null, key text not null,
+  found_at text not null, baseline integer not null, body text not null,
+  primary key (did, subject, key));
+create index if not exists follow_news_found on follow_news (did, found_at);
 -- Live federal software awards the public could build in the open, built
 -- from the contract graph by the daily refresh (`vindor/candidates`) and
 -- replaced whole. One 0/1 column a signal, so filters and counts are SQL;
