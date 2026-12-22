@@ -1,6 +1,8 @@
 # Model tiers, chosen by eval
 
-Status: planned. Written 2026-12-08.
+Status: E1 run for every contender but the hosted one (`docs/eval-report.md`); none clears the
+bar yet. Steps 1 to 5 and the optional step 7 are built; step 6 (E2 and E3 on every contender) is
+not started. Written 2026-12-08.
 
 ## Why
 The router sends a task to Jev or to "something else". Nothing yet says what the something
@@ -77,7 +79,9 @@ The two local models are the ones `llmfit` 1.1.22 ranked highest for this machin
 4. Install a local model server, pull the two local models, run E1.
 5. E4 sweep and the report: `make eval` writes `docs/eval-report.md`.
 6. Grow E2 and E3 to about 50 rows each and run every contender on them.
-7. Optional: tier 3 with a hosted LLM, after an estimate.
+7. Optional: tier 3 with a hosted LLM, after an estimate. Built: Claude Haiku 5.5 behind
+   `ANTHROPIC_API_KEY`, gated on a dollar estimate under `spend_ceiling` ($0.05, or
+   `VINDOR_EVAL_SPEND=1`). Not yet run — no key in any environment this has built in.
 
 ## Done when
 `docs/eval-report.md` names one contender per tier and one threshold, or says that none
