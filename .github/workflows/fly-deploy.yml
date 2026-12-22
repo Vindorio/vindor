@@ -1,0 +1,17 @@
+# Deploys vindor.io: every push to main builds the Dockerfile on Fly's builder
+# and rolls the vindor-site app. Needs the FLY_API_TOKEN repository secret
+# (a deploy token from `fly tokens create deploy -a vindor-site`).
+name: Fly Deploy
+on:
+  push:
+    branches: [main]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    concurrency: deploy-group
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - run: flyctl deploy --remote-only
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

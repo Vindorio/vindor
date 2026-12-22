@@ -24,6 +24,7 @@ import gleam/result
 import gleam/string
 import gleam/uri as gleam_uri
 import going
+import local
 import lustre
 import lustre/attribute.{class}
 import lustre/effect.{type Effect}
@@ -202,7 +203,8 @@ fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       alternatives: alternatives.init(),
       me: None,
       signin: !site.readonly(),
-      can_edit: !site.readonly(),
+      // Anyone may edit on the public copy: the profile stays in their browser.
+      can_edit: True,
       account_note: signin_error(),
       going: going.init(),
     ))
@@ -223,16 +225,19 @@ fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
 fn enter(model: Model) -> #(Model, Effect(Msg)) {
   case model.route {
     route.Matches -> {
-      let #(profile, load_profile) = case model.profile {
-        NotAsked -> #(Loading, get_profile())
-        other -> #(other, effect.none())
+      // On the public copy a profile saved in this browser comes first: the
+      // server isn't asked for one.
+      let #(profile, draft, load_profile) = case model.profile, kept_profile() {
+        NotAsked, Ok(p) -> #(Loaded(p), to_draft(p), effect.none())
+        NotAsked, Error(Nil) -> #(Loading, model.draft, get_profile())
+        other, _ -> #(other, model.draft, effect.none())
       }
       let #(matches, load_matches) = case model.matches {
         NotAsked -> #(Loading, get_matches())
         other -> #(other, effect.none())
       }
       #(
-        Model(..model, profile:, matches:),
+        Model(..model, profile:, draft:, matches:),
         effect.batch([load_profile, load_matches]),
       )
     }
@@ -327,7 +332,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         ..model,
         me: account.me,
         signin: account.signin,
-        can_edit: account.can_edit,
+        can_edit: account.can_edit || site.readonly(),
       ),
       effect.none(),
     )
@@ -470,7 +475,12 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     ApiReturnedStatus(Error(_)) -> #(model, effect.none())
     ApiReturnedProfile(Ok(p)) -> #(
       Model(..model, profile: Loaded(p), draft: to_draft(p)),
-      effect.none(),
+      // A member whose profile the server already has: keep a copy in the
+      // browser, which the public copy reads from then on.
+      case site.readonly() && p.own {
+        True -> keep_locally(p)
+        False -> effect.none()
+      },
     )
     ApiReturnedProfile(Error(e)) -> #(
       Model(..model, profile: Failed(describe(e))),
@@ -484,7 +494,12 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         editing: False,
         matches: Loading,
       ),
-      get_matches(),
+      // The public copy sends the profile it just saved, so matching works
+      // even when the browser refused to keep it.
+      case site.readonly() {
+        True -> post_matches(p)
+        False -> get_matches()
+      },
     )
     ApiSavedProfile(Error(e)) -> #(
       Model(..model, profile: Failed(describe(e))),
@@ -628,14 +643,53 @@ fn get_profile() -> Effect(Msg) {
   )
 }
 
+/// The closest notices. On the public copy, a profile saved in this browser
+/// goes along with the request; otherwise the server matches the profile it
+/// has.
 fn get_matches() -> Effect(Msg) {
-  rsvp.get(
+  case kept_profile() {
+    Ok(p) -> post_matches(p)
+    Error(Nil) ->
+      rsvp.get(
+        "/api/matches?limit=12",
+        rsvp.expect_json(matches_decoder(), ApiReturnedMatches),
+      )
+  }
+}
+
+/// The closest notices for this profile, which the server matches and keeps
+/// nowhere.
+fn post_matches(p: Profile) -> Effect(Msg) {
+  rsvp.post(
     "/api/matches?limit=12",
+    profile_body(p),
     rsvp.expect_json(matches_decoder(), ApiReturnedMatches),
   )
 }
 
+/// The profile saved in this browser. Only the public copy keeps one; the
+/// owner's own copy always uses the server's.
+fn kept_profile() -> Result(Profile, Nil) {
+  case site.readonly() {
+    True -> local.saved_profile()
+    False -> Error(Nil)
+  }
+}
+
+fn keep_locally(p: Profile) -> Effect(Msg) {
+  use _dispatch <- effect.from
+  local.save_profile_locally(p)
+}
+
+/// Save your profile. The public copy keeps it in this browser and tells the
+/// server nothing; the owner's copy writes it to the server.
 fn save_profile(p: Profile) -> Effect(Msg) {
+  use <- bool.lazy_guard(site.readonly(), fn() {
+    let p = Profile(..p, own: True)
+    use dispatch <- effect.from
+    local.save_profile_locally(p)
+    dispatch(ApiSavedProfile(Ok(p)))
+  })
   let body = profile_body(p) |> json.to_string
   let handler = rsvp.expect_json(profile_decoder(), ApiSavedProfile)
   case rsvp.parse_relative_uri("/api/profile") |> result.try(request.from_uri) {
@@ -1263,7 +1317,7 @@ fn match_card(
     ]),
     card.header([], [
       card.title([class("match-title")], [
-        html.a([attribute.href(c.link), attribute.target("_blank")], [
+        html.a([attribute.href("/notices/" <> c.id)], [
           html.text(c.title),
         ]),
       ]),

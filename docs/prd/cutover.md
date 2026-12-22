@@ -53,6 +53,8 @@ That reverses the cost-plan answer of 2026-12-11 ("keep the Rails portal exactly
    `VINDOR_PLC_URL`, `VINDOR_STREAM_URL`, `VINDOR_OAUTH_URL`, `VINDOR_SECRET_KEY`,
    `VINDOR_PUBLIC_URL`), the contract graph file (it needs a free place to download from; not
    chosen yet), and a full check at its Railway address before any DNS change.
+   *Done differently (2026-12-22): Vindor runs on Fly (`vindor-site`, `fly.toml`), and every
+   push to `main` deploys it through `.github/workflows/fly-deploy.yml`.*
 4. **The switch:** move the `vindor.io` and `www` custom domains from the portal service to
    `vindor-site`; check every old link; point or remove the Stripe, Resend, Tango and Supabase
    settings (decisions 1 and 3).

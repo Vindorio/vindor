@@ -1,6 +1,6 @@
 # Roadmap
 
-**Last updated:** 2026-12-21
+**Last updated:** 2026-12-22
 
 The one page that says where Vindor is going and what is being worked on. Each piece of work has
 a PRD in `docs/prd/`. Ids like `T370` are epics on the owner's task board.
@@ -56,7 +56,7 @@ anything the page reads go in `vindor-core`, the rest in `vindor-server`.
 |---|---|---|---|
 | Stage B, then C1, then C2 | above | `T371`, `T372`, `T373` | In that order |
 | Vindor runs on its own network | `docs/prd/own-network.md` | `T378` | Steps 1 to 4 built on branch `t378-own-network` (2026-12-12), not merged: sign up and sign in on rookery, other servers refused, the reader follows rookery's stream and pings it, `make backfill` asks rookery, `make dev`, and `make browser-check` signs up a real account on a local rookery. Two rookery fixes found (`Origin: null` on its forms, `prompt=create`). Hosting rookery is a new Railway service, about $2.70 a month, on the owner's yes |
-| vindor.io moves to Vindor and rookery | `docs/prd/cutover.md` | `T380` | After `T378`. The owner decided 2026-12-12: portal accounts close without email, Vindor answers old unsubscribe links, all outreach stops, the portal runs 14 more days then goes. Every production step on the owner's yes. Bill afterwards about $6 a month |
+| vindor.io moves to Vindor and rookery | `docs/prd/cutover.md` | `T380` | After `T378`. The owner decided 2026-12-12: portal accounts close without email, Vindor answers old unsubscribe links, all outreach stops, the portal runs 14 more days then goes. Every production step on the owner's yes. Since 2026-12-22 vindor.io runs on Fly and deploys from GitHub Actions on `main` (`.github/workflows/fly-deploy.yml`). Bill afterwards about $6 a month |
 | Jev guides each pursuit stage | `docs/prd/pursuit.md` | `T338` | |
 | Notices from Tango, and who holds the work now | `docs/prd/pursuit.md` | `T339` | Needs a Tango key |
 | Notifications follow your pursuits | `docs/prd/pursuit.md` | `T340` | |
@@ -67,7 +67,7 @@ Each gets its PRD read again, or written, before work starts.
 
 | Work | PRD | Epic | What is already decided |
 |---|---|---|---|
-| The open data platform | `docs/prd/open-data-platform.md` (to be written) | `T379` | Added by the owner 2026-12-12, to run after rookery. Scope not written yet: its first step is the PRD. The open stream below, the published vectors and the Stats data are the parts that exist or are planned |
+| The open data platform | `docs/prd/open-data-platform.md` (draft 2026-12-22, for the owner's review) | `T379` | Added by the owner 2026-12-12, to run after rookery. The PRD proposes: a `/data` catalog (schema.org and DCAT-US), every table the site reads as paged JSON lines the way `/vectors/` works, and a government event log so notice versions stop being lost. Three epics (D1 catalog, D2 downloads, D3 event log), created when the owner approves. Later (added 2026-12-22 from the owner's data-hub note): D4 API keys, D5 a read-only MCP server, D6 a knowledge base; the bid-writing model the note names is an open question, not a milestone. Waits on the owner's decision on prices (the PRD proposes holding the rule) and on the licence (CC0 proposed) |
 | Open alternatives: vendors with a cited record of failure, paired with open-source replacements | `docs/prd/open-alternatives.md` | `T466` → `T464` → `T467` → `T468` (WCBT); `T465` → `T469` → `T470` (Vindor) | Approved 2026-12-21; T466, T464, T467, T465, T469, T470 built on branches (not pushed); T470's alerts wait for `T340`; T468 waits for the owner's three picks. Entries live in the public We Could've Built That repo, edited by pull request; Vindor adds rebid dates, Follow and Team up. Tagged `#opendata`, so it feeds `T379`. No prices |
 | Contracts the public could build in the open: a ranked list of live software contracts, linked with We Could've Built That | `docs/prd/open-candidates.md` | `T472` → `T473` → `T474`; `T475`, `T476` after `T473` | Written 2026-12-22. 47,216 live software awards; ranked by plain signals (custom work, one way in, same company 8+ years, rebid in 6–18 months, shared need, cited record). Jev reads each candidate only after a 50-award hand check and the owner's yes (about $0.24). No prices, no blame |
 | Open government-data stream and company link | `docs/prd/open-stream-and-company-link.md` | `T170` | After stage C. The stream is built on the event log |

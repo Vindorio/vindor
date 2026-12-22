@@ -300,6 +300,12 @@ fn log_run(
   let agree = list.count(by_jev, fn(m) { route_of(m) == m.rules_route })
   let total = list.length(found)
   let jev_count = list.length(by_jev)
+  // Only the owner's business is named: a profile someone else sent is
+  // matched and forgotten, so the log keeps no trace of who it was.
+  let whose = case profile.did == db.local_did {
+    True -> profile.name
+    False -> "a sent profile"
+  }
   db.log_event(
     conn,
     kind: "matches",
@@ -309,7 +315,7 @@ fn log_run(
     tokens: 0,
     summary: int.to_string(total)
       <> " contracts for "
-      <> profile.name
+      <> whose
       <> ": "
       <> int.to_string(jev_count)
       <> " by Jev, "

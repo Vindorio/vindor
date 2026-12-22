@@ -1,13 +1,18 @@
 import alternatives/page as alternatives
+import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
 import gleam/uri
 import gleeunit
+import local
 import lustre/element
 import pursuit/page
 import route
 import vindor_core/api/alternatives as alternatives_api
+import vindor_core/api/matches.{
+  type Profile, Profile, profile_body, profile_decoder,
+}
 import vindor_core/api/pursuit as pursuit_api
 
 pub fn main() -> Nil {
@@ -264,4 +269,30 @@ pub fn an_agency_system_has_no_live_contracts_panel_test() {
   let html = rendered(full_entry(None, False))
   assert !string.contains(html, "Live contracts")
   assert string.contains(html, "None yet.")
+}
+
+fn sample_profile(own: Bool) -> Profile {
+  Profile(
+    name: "Acme Paving",
+    capabilities: "Asphalt paving and striping",
+    naics: ["237310"],
+    certifications: ["SDVOSB"],
+    states: ["OR", "WA"],
+    first_contract: True,
+    own:,
+  )
+}
+
+/// What the page stores in the browser reads back as the same profile, and
+/// as your own even when it was the sample business.
+pub fn a_profile_stored_in_the_browser_reads_back_test() {
+  let stored = profile_body(sample_profile(False)) |> json.to_string
+  assert json.parse(stored, profile_decoder()) == Ok(sample_profile(True))
+  assert local.decode_saved(stored) == Ok(sample_profile(True))
+}
+
+pub fn nothing_stored_or_garbage_is_no_saved_profile_test() {
+  assert local.decode_saved("") == Error(Nil)
+  assert local.decode_saved("not json") == Error(Nil)
+  assert local.decode_saved("{\"name\":\"only a name\"}") == Error(Nil)
 }
