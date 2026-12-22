@@ -25,7 +25,7 @@ pub type Candidate {
     /// The current end date, or the potential one when that is empty.
     end_date: String,
     /// Each signal as `#(code, words)`, in the order custom work, one way
-    /// in, long hold, rebid soon, cited record. Codes are
+    /// in, long hold, rebid soon, shared need, cited record. Codes are
     /// `candidates.kind_code`'s.
     signals: List(#(String, String)),
     /// The alternatives-feed entry id behind the cited-record signal, for

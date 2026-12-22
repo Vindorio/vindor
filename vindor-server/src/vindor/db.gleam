@@ -125,6 +125,7 @@ create table if not exists open_candidates (
   end_date text not null, signal_count integer not null,
   custom integer not null, one_way_in integer not null,
   long_hold integer not null, rebid_soon integer not null,
+  shared_need integer not null default 0,
   cited integer not null default 0, cited_entry text not null default '',
   not_competed integer not null, one_offer integer not null,
   signals text not null);
@@ -244,7 +245,7 @@ pub fn migrate(conn: Connection) -> Result(Nil, sqlight.Error) {
   |> result.try(fn(_) { migrate_open_candidates(conn) })
 }
 
-/// The cited-record signal, added after the first version.
+/// The cited-record and shared-need signals, added after the first version.
 fn migrate_open_candidates(conn: Connection) -> Result(Nil, sqlight.Error) {
   let have =
     sqlight.query(
@@ -257,6 +258,7 @@ fn migrate_open_candidates(conn: Connection) -> Result(Nil, sqlight.Error) {
   [
     #("cited", "integer not null default 0"),
     #("cited_entry", "text not null default ''"),
+    #("shared_need", "integer not null default 0"),
   ]
   |> list.filter(fn(column) { !list.contains(have, column.0) })
   |> list.try_each(fn(column) {

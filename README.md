@@ -531,7 +531,8 @@ vindor-server/src/
   vindor/graph.gleam, graph/
                        the contract graph: open graph.db read-only; search, companies,
                        http and page (io.vindor.gov.*, /company/<uei>), embed (make
-                       graph-vectors), check (make graph-check), published (/vectors/)
+                       graph-vectors), neighbours (make graph-neighbours), check (make
+                       graph-check), published (/vectors/)
   vindor/atproto/      AT Protocol: identity, OAuth + DPoP, sessions, PDS writes, the
                        stream reader, the event log, and the teaming board
 vindor-server/dev/     gleam dev: the dev server the browser check runs against
@@ -780,6 +781,7 @@ scripts/fetch-subawards.sh 2021-10 2026-10
 scripts/fetch-mentors.sh
 make graph                                   # data/ -> vindor-server/graph.db
 make graph-vectors                           # a vector for each description
+make graph-neighbours                        # which live software descriptions are close
 ```
 
 `make graph DATA=/somewhere/else` reads the files from another folder. With five years of

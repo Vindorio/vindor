@@ -58,7 +58,21 @@ live software awards at 1,430 offices. Of those, 11,821 are custom work, 19,291 
 
 Rank: number of signals 1–6, ties by the soonest end date. Signal 7 filters out awards the
 model reads as licences, hardware, staffing or telecom, and the page says how many it hid.
-Signals 5 and 7 arrive in later epics; until then the page lists what is built.
+Signal 7 arrives in a later epic; until then the page lists what is built.
+
+**Signal 5.** `make graph-neighbours` (after `make graph-vectors`) compares the vector of every
+live software award's description with every other and keeps, for each, its 50 closest at
+cosine 0.80 or more in `graph.db`'s `text_neighbours` table. A 5-minute sample (2026-12-22)
+averaged 13 rows a text, so about 550k rows and 13 MB in all; 2.2M rows if every text hit the
+cap. `make graph-neighbours-fresh` refills it so older texts learn of newer ones. The daily
+build counts, for each candidate, the other offices with a live software award among those
+neighbours, and the signal fires at three or more; with the cap of 50 the count is "at least".
+Measured on 300 random candidates (2026-12-22): at 0.75 a pair only
+shares a category ("software maintenance and support"), at 0.80 to 0.85 it is the same product
+or service ("Graykey license", "Adobe Creative Cloud renewal"), above 0.90 near-duplicates.
+Three other offices at 0.80 fires on about 5 to 6% of candidates (at 0.85, about 2%). Caveat:
+what clears 0.80 is mostly licences, renewals and telecom, the same product at many offices,
+rather than custom work; the chip will often sit on awards signal 7 later hides.
 
 ## The screen
 

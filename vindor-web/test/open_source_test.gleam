@@ -129,6 +129,7 @@ pub fn the_filters_offer_each_agency_with_its_count_and_each_signal_test() {
   assert string.contains(html, "Not competed or one offer")
   assert string.contains(html, "Same company there 8 years or more")
   assert string.contains(html, "Ends in 6 to 18 months")
+  assert string.contains(html, "Other offices buy similar work")
   assert string.contains(html, "<option selected value=\"rebid_soon\">")
   assert string.contains(html, "<option selected value=\"Example Agency\">")
 }

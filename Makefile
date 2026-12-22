@@ -26,7 +26,7 @@ DB = vindor-server/vindor.db
 # Where a checkout of ui_system is, for `make ui-css` and `make vendor-ui`.
 UI_SYSTEM ?= $(HOME)/github/_gleam/ui_system
 
-.PHONY: import-unsubscribes run dev model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go candidates-read candidates-read-go stats-data stats-suggest replay backfill import-log picks numbers sources graph graph-vectors graph-check graph-pack browser-check
+.PHONY: import-unsubscribes run dev model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go candidates-read candidates-read-go stats-data stats-suggest replay backfill import-log picks numbers sources graph graph-vectors graph-neighbours graph-neighbours-fresh graph-check graph-pack browser-check
 
 run: $(MODEL) $(BUNDLE)
 	cd vindor-server && $(GLEAM) run
@@ -157,6 +157,18 @@ graph:
 # stopped. Run it after every make graph.
 graph-vectors: $(MODEL)
 	cd vindor-server && $(GLEAM) run -m vindor/graph/embed
+
+# Find, for each live software award's description, the others whose vectors
+# are close (text_neighbours in graph.db), for the open candidates' shared-need
+# signal. Minutes the first time, seconds after; picks up where it stopped.
+# Run it after every make graph-vectors.
+graph-neighbours:
+	cd vindor-server && $(GLEAM) run -m vindor/graph/neighbours
+
+# The same from scratch: clears text_neighbours first, so the texts compared
+# earlier learn of the ones added since.
+graph-neighbours-fresh:
+	cd vindor-server && VINDOR_NEIGHBOURS_FRESH=1 $(GLEAM) run -m vindor/graph/neighbours
 
 # How much a graph search misses by not comparing every description: runs
 # each line of QUERIES both ways and says how many of the exact closest the

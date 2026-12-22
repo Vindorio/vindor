@@ -5,6 +5,7 @@
 //// at the bottom says how it was counted. No amount, price or rate of any
 //// award is on this page, and no contract here is called a failure.
 
+import gleam/float
 import gleam/int
 import gleam/list
 import gleam/result
@@ -76,6 +77,7 @@ pub fn signal_choices() -> List(#(String, String)) {
       "Same company there 8 years or more",
     ),
     #(candidates.kind_code(candidates.Rebid), "Ends in 6 to 18 months"),
+    #(candidates.kind_code(candidates.Shared), "Other offices buy similar work"),
     #(candidates.kind_code(candidates.Cited), "Cited record"),
   ]
 }
@@ -340,6 +342,14 @@ fn how_it_was_counted(listing: Listing) -> Element(msg) {
         rule(
           "Ends in 6 to 18 months",
           "The current end date, or the potential one when that is empty, is 180 to 540 days away, so a rebid is likely.",
+        ),
+        rule(
+          "Other offices buy similar work",
+          "At least "
+            <> int.to_string(candidates.shared_need_offices)
+            <> " other offices hold a live software contract whose description means nearly the same thing (cosine "
+            <> float.to_string(candidates.shared_need_cosine)
+            <> " or more between the two descriptions' vectors).",
         ),
       ]),
       html.p([], [

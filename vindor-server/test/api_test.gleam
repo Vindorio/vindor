@@ -5,6 +5,7 @@
 
 import gleam/dict
 import gleam/dynamic/decode
+import gleam/float
 import gleam/http
 import gleam/json
 import gleam/list
@@ -18,6 +19,8 @@ import vindor/atproto/board
 import vindor/candidates
 import vindor/db
 import vindor/embed/vectors
+import vindor/graph/embed
+import vindor/graph/neighbours
 import vindor/matching/jev
 import vindor/matching/matcher
 import vindor/ops/ingest
@@ -984,6 +987,217 @@ pub fn an_unknown_entry_id_lists_nothing_test() {
     read(
       ctx,
       get("/api/open-candidates?entry=no-such-entry"),
+      open_candidates_api.listing_decoder(),
+    )
+  assert found.total == 0
+  assert found.candidates == []
+}
+
+/// A 256-dimension unit vector along `x` and `y`: `a` of the first axis,
+/// the rest on the second, stored as the graph stores one.
+fn axis_vector(a: Float) -> BitArray {
+  let assert Ok(b) = float.square_root(1.0 -. a *. a)
+  embed.quantize([a, b, ..list.repeat(0.0, 254)])
+}
+
+/// A graph for the shared-need signal, as of 2026-12-22: one candidate
+/// text at OFF1 ('Case management system', with two of signals 1 to 4), the
+/// same text bought at OFF2, close texts (cosine about 0.90) bought at OFF3
+/// and OFF4, a text at cosine about 0.75 at OFF5 (below the cutoff), an
+/// unrelated text at OFF6, and a close text whose award has
+/// ended at OFF7. Three other offices buy similar work.
+fn candidates_shared_graph(name: String) -> String {
+  let path = "build/graph-candidates-" <> name <> ".db"
+  let _ = simplifile.delete(path)
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
+  let assert Ok(schema) = simplifile.read(priv <> "/graph/schema.sql")
+  let assert Ok(conn) = sqlight.open(path)
+  let assert Ok(Nil) = sqlight.exec(schema, conn)
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "insert into offices (code, name, agency) values
+         ('OFF1', 'Test Office One', 'Department of Testing'),
+         ('OFF2', 'Test Office Two', 'Department of Testing'),
+         ('OFF3', 'Test Office Three', 'Department of Testing'),
+         ('OFF4', 'Test Office Four', 'Department of Testing'),
+         ('OFF5', 'Test Office Five', 'Department of Testing'),
+         ('OFF6', 'Test Office Six', 'Department of Testing'),
+         ('OFF7', 'Test Office Seven', 'Department of Testing');
+       insert into texts (id, text, kind) values
+         (1, 'Case management system', 1),
+         (2, 'Case management software', 1),
+         (3, 'Case tracking system', 1),
+         (4, 'Software maintenance', 1),
+         (5, 'Office furniture', 1),
+         (6, 'Case management system support', 1);
+       insert into awards
+         (id, key, piid, last_action_date, start_date, current_end_date,
+          potential_end_date, office_code, recipient_uei, naics, psc,
+          extent_competed, offers, text_id) values
+       (1, 'k1', 'OC-SHARED', '2026-10-01', '2025-01-01', '2027-09-30', '', 'OFF1', 'HOLDERUEI001', '541511', 'DA01', 'A', 3, 1),
+       (2, 'k2', 'OC-SAME', '2026-10-01', '2025-01-01', '2028-01-31', '', 'OFF2', 'OTHERUEI0002', '541512', 'DA01', 'A', 3, 1),
+       (3, 'k3', 'OC-CLOSE-A', '2026-10-01', '2025-01-01', '2028-01-31', '', 'OFF3', 'OTHERUEI0002', '541512', 'DA01', 'A', 3, 2),
+       (4, 'k4', 'OC-CLOSE-B', '2026-10-01', '2025-01-01', '2028-01-31', '', 'OFF4', 'OTHERUEI0002', '541512', 'DA01', 'A', 3, 3),
+       (5, 'k5', 'OC-NEAR', '2026-10-01', '2025-01-01', '2028-01-31', '', 'OFF5', 'OTHERUEI0002', '541512', 'DA01', 'A', 3, 4),
+       (6, 'k6', 'OC-FAR', '2026-10-01', '2025-01-01', '2028-01-31', '', 'OFF6', 'OTHERUEI0002', '541512', 'DA01', 'A', 3, 5),
+       (7, 'k7', 'OC-ENDED', '2021-10-01', '2019-01-01', '2020-01-31', '', 'OFF7', 'OTHERUEI0002', '541512', 'DA01', 'A', 3, 6);",
+      conn,
+    )
+  [
+    #(1, axis_vector(1.0)),
+    #(2, axis_vector(0.9)),
+    #(3, axis_vector(0.9)),
+    #(4, axis_vector(0.75)),
+    #(5, axis_vector(0.0)),
+    #(6, axis_vector(0.9)),
+  ]
+  |> list.each(fn(row) {
+    let assert Ok(_) =
+      sqlight.query(
+        "insert into vectors values (?, ?)",
+        on: conn,
+        with: [sqlight.int(row.0), sqlight.blob(row.1)],
+        expecting: decode.success(Nil),
+      )
+  })
+  let _ = sqlight.close(conn)
+  path
+}
+
+fn pairs(graph: String) -> List(#(Int, Int)) {
+  let assert Ok(conn) = sqlight.open(graph)
+  let assert Ok(found) =
+    sqlight.query(
+      "select text_id, neighbour_id from text_neighbours
+       order by text_id, neighbour_id",
+      on: conn,
+      with: [],
+      expecting: {
+        use a <- decode.field(0, decode.int)
+        use b <- decode.field(1, decode.int)
+        decode.success(#(a, b))
+      },
+    )
+  let _ = sqlight.close(conn)
+  found
+}
+
+pub fn graph_neighbours_keep_each_texts_closest_and_pick_up_where_they_stopped_test() {
+  let graph = candidates_shared_graph("neighbours")
+  let assert Ok(conn) = sqlight.open(graph)
+  // Text 6 is only on an ended award, so it is not compared.
+  assert neighbours.fill(conn, "2026-12-22", 2, fn(_) { Nil }) == 5
+  assert neighbours.fill(conn, "2026-12-22", 2, fn(_) { Nil }) == 0
+  // Each text with itself and its two closest at 0.80 or more: 1 has 2 and
+  // 3 (0.90; 4 is 0.75); 2 and 3 have each other (the same vector) and 4
+  // (about 0.96) ahead of 1 (0.90); 4 has 2 and 3; 5 has none.
+  assert pairs(graph)
+    == [
+      #(1, 1),
+      #(1, 2),
+      #(1, 3),
+      #(2, 2),
+      #(2, 3),
+      #(2, 4),
+      #(3, 2),
+      #(3, 3),
+      #(3, 4),
+      #(4, 2),
+      #(4, 3),
+      #(4, 4),
+      #(5, 5),
+    ]
+  // A text added later is compared on the next run and finds 5; 5, compared
+  // before, does not learn of it.
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "insert into texts (id, text, kind) values (7, 'Office chairs', 1);
+       insert into awards
+         (id, key, piid, last_action_date, start_date, current_end_date,
+          potential_end_date, office_code, recipient_uei, naics, psc,
+          extent_competed, offers, text_id) values
+       (8, 'k8', 'OC-LATER', '2026-11-01', '2025-01-01', '2028-01-31', '', 'OFF6', 'OTHERUEI0002', '541512', 'DA01', 'A', 3, 7)",
+      conn,
+    )
+  let assert Ok(_) =
+    sqlight.query(
+      "insert into vectors values (?, ?)",
+      on: conn,
+      with: [sqlight.int(7), sqlight.blob(axis_vector(0.0))],
+      expecting: decode.success(Nil),
+    )
+  assert neighbours.fill(conn, "2026-12-22", 2, fn(_) { Nil }) == 1
+  let _ = sqlight.close(conn)
+  let found = pairs(graph)
+  assert list.contains(found, #(7, 5))
+  assert list.contains(found, #(7, 7))
+  assert !list.contains(found, #(5, 7))
+}
+
+pub fn open_candidates_count_the_other_offices_that_buy_similar_work_test() {
+  let graph = candidates_shared_graph("shared")
+  let assert Ok(graph_conn) = sqlight.open(graph)
+  let assert 5 =
+    neighbours.fill(
+      graph_conn,
+      "2026-12-22",
+      core_candidates.shared_need_kept,
+      fn(_) { Nil },
+    )
+  let _ = sqlight.close(graph_conn)
+  let ctx = context("candidates-shared")
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(6) = candidates.build(conn, graph, "2026-12-22")
+  let _ = sqlight.close(conn)
+  let found =
+    read(
+      ctx,
+      get("/api/open-candidates?signal=shared_need"),
+      open_candidates_api.listing_decoder(),
+    )
+  // OC-SHARED's text is bought at OFF2 and close texts at OFF3 and OFF4:
+  // three other offices. OFF5's text is below the shown cutoff, OFF6's is
+  // unrelated and OFF7's award has ended. The close texts (2 and 3) are
+  // also close to OFF5's, so their awards count four. OC-NEAR's text has
+  // only two other buyers at 0.80, so it gets no signal.
+  assert piids(found) == ["OC-SHARED", "OC-CLOSE-A", "OC-CLOSE-B", "OC-SAME"]
+  assert found.total == 4
+  let assert [shared, close, _, _] = found.candidates
+  assert shared.signals
+    == [
+      #("custom", "Custom software work (NAICS 541511)"),
+      #("rebid_soon", "Ends 2027-09: rebid likely in 2027"),
+      #("shared_need", "3 other offices buy similar work"),
+    ]
+  assert list.contains(close.signals, #(
+    "shared_need",
+    "4 other offices buy similar work",
+  ))
+  let all =
+    read(
+      ctx,
+      get("/api/open-candidates"),
+      open_candidates_api.listing_decoder(),
+    )
+  assert piids(all)
+    == ["OC-SHARED", "OC-CLOSE-A", "OC-CLOSE-B", "OC-SAME", "OC-FAR", "OC-NEAR"]
+  let assert Ok(near) = list.find(all.candidates, fn(c) { c.piid == "OC-NEAR" })
+  assert !list.any(near.signals, fn(s) { s.0 == "shared_need" })
+}
+
+pub fn a_graph_without_text_neighbours_still_builds_without_the_signal_test() {
+  let graph = candidates_shared_graph("no-neighbours")
+  let assert Ok(graph_conn) = sqlight.open(graph)
+  let assert Ok(Nil) = sqlight.exec("drop table text_neighbours", graph_conn)
+  let _ = sqlight.close(graph_conn)
+  let ctx = context("candidates-no-neighbours")
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(6) = candidates.build(conn, graph, "2026-12-22")
+  let _ = sqlight.close(conn)
+  let found =
+    read(
+      ctx,
+      get("/api/open-candidates?signal=shared_need"),
       open_candidates_api.listing_decoder(),
     )
   assert found.total == 0
