@@ -35,6 +35,7 @@ import vindor/stats/txdot
 import vindor_core/contract.{type Contract, Contract}
 import vindor_core/stats/catalog
 import vindor_core/stats/doc
+import waggle
 import wisp
 
 pub fn main() -> Nil {
@@ -826,6 +827,130 @@ pub fn a_reading_is_saved_with_its_source_test() {
   assert string.contains(shown, "\"stage\":\"tracking\"")
   assert string.contains(shown, "\"days_left\":10")
   assert string.contains(shown, "\"stage\":\"pursuing\",\"label\":\"Pursuing\"")
+}
+
+/// The guide comes from the pursuit's log: with nothing asked, the rules
+/// read the notice on the fly and nothing is written; asking writes the
+/// answers; ticks are decisions in the log; and the guide at any earlier
+/// event reads back as it stood then.
+pub fn a_pursuit_is_guided_from_its_log_test() {
+  use conn <- memory
+  ingest.apply(
+    conn,
+    [
+      notice(
+        "a",
+        "2026-12-20",
+        "A bid bond is required. Past performance: three similar projects.",
+      ),
+    ],
+    "2026-12-01T06:00:00Z",
+  )
+  let assert Ok(#(p, True)) = pursuit.track(conn, "a", "2026-12-02T09:00:00Z")
+  // Nothing asked yet: the rules read the notice now, and write nothing.
+  let first = pursuit.guide(conn, p, "2026-12-02")
+  assert list.map(first.items, fn(i) { #(i.id, i.status, i.source) })
+    == [
+      #("bonding", "needed", "rules"),
+      #("past_performance", "needed", "rules"),
+    ]
+  assert string.starts_with(first.next, "Read the notice and decide")
+  assert list.length(pursuit.events(conn, "a")) == 1
+  // Asking with no key: the rules answer, the log says why Jev was not asked.
+  assert pursuit.ask(conn, "a", option.None, "2026-12-03T09:00:00Z") == Ok(Nil)
+  let assert [asked, ..] = pursuit.events(conn, "a")
+  assert asked.kind == "answer"
+  assert asked.text
+    == "The rules read the notice for the checklist. Jev is off: TYPESAFE_API_KEY is not set. Rules: Line up a surety for the bonds it asks for, found; Rules: Gather past-performance references, found."
+  // Pursuing with a role: the next step is the first item not done.
+  let assert Ok(_) =
+    pursuit.move(conn, "a", pursuit.Pursuing, "2026-12-04T09:00:00Z")
+  let assert Ok(p) =
+    pursuit.set_facts(
+      conn,
+      "a",
+      pursuit.Facts(
+        role: "prime",
+        partner: "",
+        partner_secured: False,
+        held_before: "",
+      ),
+      "2026-12-04T10:00:00Z",
+    )
+  assert pursuit.guide(conn, p, "2026-12-04").next
+    == "Next on the list: Line up a surety for the bonds it asks for."
+  // A tick is a decision in the log; the same tick again writes nothing.
+  assert pursuit.tick(conn, "a", "bonding", True, "2026-12-05T09:00:00Z")
+    == Ok(Nil)
+  assert pursuit.tick(conn, "a", "bonding", True, "2026-12-05T09:01:00Z")
+    == Ok(Nil)
+  assert pursuit.tick(conn, "a", "pricing", True, "2026-12-05T09:02:00Z")
+    == Error(pursuit.Invalid("There is no checklist item pricing."))
+  let ticked = pursuit.guide(conn, p, "2026-12-05")
+  assert ticked.next == "Next on the list: Gather past-performance references."
+  assert list.filter(ticked.items, fn(i) { i.done })
+    |> list.map(fn(i) { i.id })
+    == ["bonding"]
+  let assert Ok(_) =
+    pursuit.tick(conn, "a", "past_performance", True, "2026-12-06T09:00:00Z")
+  assert pursuit.guide(conn, p, "2026-12-06").next
+    == "Everything on the list is done. Move it to Bid ready."
+  // The history, oldest first: every event is in the log, numbered.
+  let history = list.reverse(pursuit.events(conn, "a"))
+  assert list.map(history, fn(e) { #(e.id, e.kind) })
+    == [
+      #(1, "stage"),
+      #(2, "answer"),
+      #(3, "stage"),
+      #(4, "facts"),
+      #(5, "decision"),
+      #(6, "decision"),
+    ]
+  // The guide as it stood after the move to Pursuing: no role yet, nothing
+  // ticked, on that day.
+  let assert Ok(then) = pursuit.guide_at(conn, "a", 3)
+  assert then.next == "Say whether you bid as the prime or as a sub."
+  assert list.all(then.items, fn(i) { !i.done })
+  let assert Ok(later) = pursuit.guide_at(conn, "a", 5)
+  assert later.next == "Next on the list: Gather past-performance references."
+  assert pursuit.guide_at(conn, "a", 7)
+    == Error(pursuit.Invalid("This pursuit's history has no event 7."))
+  assert pursuit.guide_at(conn, "a", 0)
+    == Error(pursuit.Invalid("This pursuit's history has no event 0."))
+  // Past the deadline the next step says so, whatever is on the list.
+  assert pursuit.guide(conn, p, "2026-12-21").next
+    == "The deadline has passed. Move it to Passed."
+}
+
+/// Events written before the log kept its own fields still fold: a facts
+/// line's role is read from its text, and a row of an unknown kind is
+/// skipped, not fatal.
+pub fn old_history_rows_still_fold_test() {
+  use conn <- memory
+  ingest.apply(conn, [notice("a", "2026-12-20", "one")], "2026-12-01T06:00:00Z")
+  let assert Ok(#(p, True)) = pursuit.track(conn, "a", "2026-12-02T09:00:00Z")
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "insert into pursuit_events (owner, contract_id, at, kind, from_stage, to_stage, text)
+       values ('local', 'a', 't1', 'stage', 'tracking', 'pursuing', ''),
+              ('local', 'a', 't2', 'facts', '', '', 'Role: subcontractor. Partner: none.'),
+              ('local', 'a', 't3', 'mystery', '', '', 'From some later version.')",
+      conn,
+    )
+  let assert Ok(state) =
+    waggle.state_at(
+      pursuit.log(conn, "a", "t9"),
+      pursuit.start(),
+      pursuit.apply,
+      3,
+    )
+  assert #(state.stage, state.role) == #("pursuing", "sub")
+  let assert Ok(contents) = waggle.read_contents(pursuit.log(conn, "a", "t9"))
+  assert list.length(contents.events) == 3
+  assert list.map(contents.skipped, fn(s) { s.n }) == [4]
+  // The guide still reads.
+  assert pursuit.guide(conn, p, "2026-12-02").next
+    == "Read the notice and decide whether to pursue it."
 }
 
 /// Stars came before pursuits: each one becomes a pursuit at Tracking that

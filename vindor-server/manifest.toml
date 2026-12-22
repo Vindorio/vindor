@@ -39,6 +39,7 @@ packages = [
   { name = "sqlight", version = "1.2.0", build_tools = ["gleam"], requirements = ["esqlite", "gleam_stdlib"], otp_app = "sqlight", source = "hex", outer_checksum = "841768D0A81107EE2DB46B949354F284A68B2E8098315C28A1FE3C07D206C17A" },
   { name = "stratus", version = "3.0.0", build_tools = ["gleam"], requirements = ["exception", "gleam_crypto", "gleam_erlang", "gleam_http", "gleam_otp", "gleam_stdlib", "gramps", "logging"], otp_app = "stratus", source = "hex", outer_checksum = "21C93D657E4E7964E36EACDE83609459F259289DF403B5FEBD3C60612594BE24" },
   { name = "vindor_core", version = "1.0.0", build_tools = ["gleam"], requirements = ["gleam_json", "gleam_stdlib", "gleam_time"], source = "local", path = "../vindor-core" },
+  { name = "waggle", version = "0.3.0", build_tools = ["gleam"], requirements = ["gleam_erlang", "gleam_json", "gleam_otp", "gleam_stdlib"], otp_app = "waggle", source = "hex", outer_checksum = "23D20ACC3CE3E8CD9C7DC89720B5D834C17FD63E675DB2C5014074266026B4A5" },
   { name = "wisp", version = "2.2.2", build_tools = ["gleam"], requirements = ["directories", "exception", "filepath", "gleam_crypto", "gleam_erlang", "gleam_http", "gleam_json", "gleam_stdlib", "houdini", "logging", "marceau", "mist", "simplifile"], otp_app = "wisp", source = "hex", outer_checksum = "5FF5F1E288C3437252ABB93D8F9CF42FF652CE7AD54480CFE736038DC09C4F22" },
 ]
 
@@ -59,4 +60,5 @@ simplifile = { version = ">= 2.7.0 and < 3.0.0" }
 sqlight = { version = ">= 1.2.0 and < 2.0.0" }
 stratus = { version = ">= 3.0.0 and < 4.0.0" }
 vindor_core = { path = "../vindor-core" }
+waggle = { version = ">= 0.3.0 and < 1.0.0" }
 wisp = { version = ">= 2.2.2 and < 3.0.0" }

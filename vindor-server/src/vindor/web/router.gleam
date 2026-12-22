@@ -12,6 +12,9 @@
 //// PUT  /api/pursuits/<id>               {"stage": …} or the facts
 //// POST /api/pursuits/<id>/notes         {"text": …}
 //// DELETE /api/pursuits/<id>             stop tracking (only at Tracking)
+//// GET  /api/pursuits/<id>/guide?at=N    the next step and checklist right after event N
+//// POST /api/pursuits/<id>/guide         read the notice for the checklist (Jev, or the rules)
+//// POST /api/pursuits/<id>/checklist     {"item": …, "done": true} tick an item
 //// POST /api/jev/ping                    one uncached question, to test the key
 //// POST /api/jev/cache/clear             forget Jev's cached answers
 //// POST /api/fake/<mode>                 set the fake feature: healthy | slow | flaky | failing
@@ -88,6 +91,7 @@ import vindor/web/portal_moved
 import vindor/web/unsubscribe
 import vindor_core/api/alternatives as alternatives_api
 import vindor_core/api/open_candidates as open_candidates_api
+import vindor_core/api/pursuit as pursuit_api
 import vindor_core/candidates as core_candidates
 import vindor_core/clock
 import wisp.{type Request, type Response}
@@ -454,6 +458,9 @@ fn api(req: Request, path: List(String), ctx: Context) -> Response {
     http.Put, ["pursuits", id] -> change_pursuit(req, conn, id)
     http.Post, ["pursuits", id, "notes"] -> add_note(req, conn, id)
     http.Delete, ["pursuits", id] -> untrack(conn, id)
+    http.Get, ["pursuits", id, "guide"] -> guide_at(req, conn, id)
+    http.Post, ["pursuits", id, "guide"] -> ask_guide(conn, id, ctx)
+    http.Post, ["pursuits", id, "checklist"] -> tick(req, conn, id)
     http.Post, ["jev", "cache", "clear"] -> clear_cache(conn)
     http.Post, ["fake", mode] ->
       case health.set_fake_mode(conn, mode) {
@@ -1126,6 +1133,54 @@ fn add_note(req: Request, conn: sqlight.Connection, id: String) -> Response {
     Ok(Nil), Ok(found) -> ok(pursuit.detail_json(conn, found, clock.today()))
     Error(refusal), _ -> refused(refusal)
     _, Error(Nil) -> refused(pursuit.NotTracked)
+  }
+}
+
+/// The guide as it stood right after event `at` of the pursuit's history.
+fn guide_at(req: Request, conn: sqlight.Connection, id: String) -> Response {
+  case list.key_find(wisp.get_query(req), "at") |> result.try(int.parse) {
+    Ok(n) ->
+      case pursuit.guide_at(conn, id, n) {
+        Ok(guide) -> ok(pursuit_api.guide_to_json(guide))
+        Error(refusal) -> refused(refusal)
+      }
+    Error(Nil) -> error(400, "Say which event: ?at= and its number.")
+  }
+}
+
+/// Read the notice for the checklist: Jev when there is a key, the phrase
+/// rules when there is not. Only the owner's click asks; nothing else does.
+fn ask_guide(conn: sqlight.Connection, id: String, ctx: Context) -> Response {
+  case
+    pursuit.ask(conn, id, ctx.jev_key(), clock.now()),
+    pursuit.get(conn, id)
+  {
+    Ok(Nil), Ok(found) -> ok(pursuit.detail_json(conn, found, clock.today()))
+    Error(refusal), _ -> refused(refusal)
+    _, Error(Nil) -> refused(pursuit.NotTracked)
+  }
+}
+
+fn tick(req: Request, conn: sqlight.Connection, id: String) -> Response {
+  use body <- wisp.require_json(req)
+  let ticked =
+    decode.run(body, {
+      use item <- decode.field("item", decode.string)
+      use done <- decode.field("done", decode.bool)
+      decode.success(#(item, done))
+    })
+  case ticked {
+    Error(_) -> error(400, "Send the item and whether it is done.")
+    Ok(#(item, done)) ->
+      case
+        pursuit.tick(conn, id, item, done, clock.now()),
+        pursuit.get(conn, id)
+      {
+        Ok(Nil), Ok(found) ->
+          ok(pursuit.detail_json(conn, found, clock.today()))
+        Error(refusal), _ -> refused(refusal)
+        _, Error(Nil) -> refused(pursuit.NotTracked)
+      }
   }
 }
 
