@@ -25,8 +25,12 @@ pub type Candidate {
     /// The current end date, or the potential one when that is empty.
     end_date: String,
     /// Each signal as `#(code, words)`, in the order custom work, one way
-    /// in, long hold, rebid soon. Codes are `candidates.kind_code`'s.
+    /// in, long hold, rebid soon, shared need, cited record. Codes are
+    /// `candidates.kind_code`'s.
     signals: List(#(String, String)),
+    /// The alternatives-feed entry id behind the cited-record signal, for
+    /// its link; "" without that signal.
+    cited_entry: String,
   )
 }
 
@@ -89,6 +93,7 @@ pub fn candidate_to_json(candidate: Candidate) -> Json {
     #("psc", json.string(candidate.psc)),
     #("end_date", json.string(candidate.end_date)),
     #("signals", json.array(candidate.signals, signal_to_json)),
+    #("cited_entry", json.string(candidate.cited_entry)),
   ])
 }
 
@@ -140,6 +145,7 @@ pub fn candidate_decoder() -> decode.Decoder(Candidate) {
   use psc <- decode.field("psc", decode.string)
   use end_date <- decode.field("end_date", decode.string)
   use signals <- decode.field("signals", decode.list(signal_decoder()))
+  use cited_entry <- decode.optional_field("cited_entry", "", decode.string)
   decode.success(Candidate(
     piid:,
     office_code:,
@@ -152,6 +158,7 @@ pub fn candidate_decoder() -> decode.Decoder(Candidate) {
     psc:,
     end_date:,
     signals:,
+    cited_entry:,
   ))
 }
 

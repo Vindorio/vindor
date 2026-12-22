@@ -5,8 +5,10 @@
 //// at the bottom says how it was counted. No amount, price or rate of any
 //// award is on this page, and no contract here is called a failure.
 
+import gleam/float
 import gleam/int
 import gleam/list
+import gleam/result
 import gleam/string
 import gleam/uri
 import lustre/attribute.{class}
@@ -31,14 +33,14 @@ import vindor_core/candidates
 /// How many candidates the page asks for.
 pub const limit = 50
 
-/// What the list is narrowed to: an agency's name and a signal's code, each
-/// "" for all of them.
+/// What the list is narrowed to: an agency's name, a signal's code and an
+/// alternatives-feed entry id, each "" for all of them.
 pub type Filters {
-  Filters(agency: String, signal: String)
+  Filters(agency: String, signal: String, entry: String)
 }
 
 /// The list unfiltered.
-pub const no_filters = Filters(agency: "", signal: "")
+pub const no_filters = Filters(agency: "", signal: "", entry: "")
 
 /// What to ask the server for the list under `filters`.
 pub fn path(filters: Filters) -> String {
@@ -52,6 +54,16 @@ pub fn path(filters: Filters) -> String {
   <> int.to_string(limit)
   <> param("agency", filters.agency)
   <> param("signal", filters.signal)
+  <> param("entry", filters.entry)
+}
+
+/// The filters a link's query string asks for: `?signal=` and `?entry=`
+/// (an agency is never linked to). Anything else, or none at all, is
+/// `no_filters`.
+pub fn filters_from_query(query: String) -> Filters {
+  let params = uri.parse_query(query) |> result.unwrap([])
+  let get = fn(key) { list.key_find(params, key) |> result.unwrap("") }
+  Filters(agency: "", signal: get("signal"), entry: get("entry"))
 }
 
 /// The signals a reader can narrow the list to: code and plain words, in the
@@ -65,7 +77,17 @@ pub fn signal_choices() -> List(#(String, String)) {
       "Same company there 8 years or more",
     ),
     #(candidates.kind_code(candidates.Rebid), "Ends in 6 to 18 months"),
+    #(candidates.kind_code(candidates.Shared), "Other offices buy similar work"),
+    #(candidates.kind_code(candidates.Cited), "Cited record"),
   ]
+}
+
+/// WCBT's open alternatives list.
+pub const wcbt_list_url = "https://wecouldhavebuiltthat.github.io/alternatives/"
+
+/// The entry's own page on WCBT, for the cited-record chip's link.
+pub fn wcbt_entry_url(entry_id: String) -> String {
+  wcbt_list_url <> entry_id <> "/"
 }
 
 /// The screen. `on_agency` and `on_signal` take the value a reader picked.
@@ -82,6 +104,20 @@ pub fn view(
       "Live federal software contracts ranked by how much of an opening they leave for an open-source replacement. Every reason is a fact from public data; no prices, and no contract here is a failure.",
       [],
     ),
+    html.p([class("section-lede")], [
+      html.text("Some incumbents have a cited record on "),
+      html.a(
+        [
+          attribute.href(wcbt_list_url),
+          attribute.target("_blank"),
+          attribute.rel("noopener noreferrer"),
+        ],
+        [
+          html.text("We Could've Built That"),
+        ],
+      ),
+      html.text(", a list of government software built or bought in the open."),
+    ]),
     case state {
       NotAsked | Loading -> html.p([class("muted")], [html.text("Loading…")])
       Failed(_) ->
@@ -307,6 +343,14 @@ fn how_it_was_counted(listing: Listing) -> Element(msg) {
           "Ends in 6 to 18 months",
           "The current end date, or the potential one when that is empty, is 180 to 540 days away, so a rebid is likely.",
         ),
+        rule(
+          "Other offices buy similar work",
+          "At least "
+            <> int.to_string(candidates.shared_need_offices)
+            <> " other offices hold a live software contract whose description means nearly the same thing (cosine "
+            <> float.to_string(candidates.shared_need_cosine)
+            <> " or more between the two descriptions' vectors).",
+        ),
       ]),
       html.p([], [
         html.text(
@@ -356,7 +400,16 @@ fn candidate_row(candidate: Candidate) -> Element(msg) {
     table.cell([], [
       cluster.cluster(
         [cluster.space("6px")],
-        list.map(candidate.signals, fn(signal) { kit.chip(signal.1) }),
+        list.map(candidate.signals, fn(signal) {
+          case signal.0 == candidates.kind_code(candidates.Cited) {
+            True ->
+              // WCBT's own page, so a plain link.
+              html.a([attribute.href(wcbt_entry_url(candidate.cited_entry))], [
+                kit.chip(signal.1),
+              ])
+            False -> kit.chip(signal.1)
+          }
+        }),
       ),
     ]),
   ])

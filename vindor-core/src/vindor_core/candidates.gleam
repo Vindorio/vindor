@@ -1,7 +1,7 @@
 //// Open candidates: whether one federal award is software work, and which of
-//// the four signals it shows that the public could build it in the open
-//// (custom work, one way in, long hold, rebid soon), with the words the page
-//// shows for each. The rules are the ones measured in
+//// the signals it shows that the public could build it in the open (custom
+//// work, one way in, long hold, rebid soon, shared need, cited record), with
+//// the words the page shows for each. The rules are the ones measured in
 //// docs/prd/open-candidates.md; the server's SQL mirrors them.
 
 import gleam/int
@@ -31,6 +31,22 @@ pub const software_psc_prefixes = ["D", "7"]
 /// under simplified acquisition).
 pub const not_competed_codes = ["C", "B", "G"]
 
+/// The cosine at or above which two award texts count as similar work, and
+/// the floor of the pairs kept in the graph's `text_neighbours` table:
+/// measured on 300 candidates, at 0.75 pairs only share a category
+/// ("software maintenance"), at 0.80 to 0.85 they are the same product or
+/// service.
+pub const shared_need_cosine = 0.8
+
+/// How many of a text's closest neighbours the table keeps: caps it at about
+/// 2M rows. The office count is then "at least n", which keeps the words
+/// true.
+pub const shared_need_kept = 50
+
+/// How many other offices must buy similar work for the shared-need signal:
+/// three fires on about 5 to 6% of candidates at 0.80.
+pub const shared_need_offices = 3
+
 /// One award, as much of it as the rules read. No amounts: Vindor has no
 /// prices.
 pub type Award {
@@ -54,6 +70,12 @@ pub type Signal {
   LongHold(since: String)
   /// The award ends on `ends` (a date), 6 to 18 months from today.
   RebidSoon(ends: String)
+  /// `offices` other offices hold a live software award whose text is close
+  /// to this one's (cosine at least `shared_need_cosine`).
+  SharedNeed(offices: Int)
+  /// The incumbent's UEI is in the alternatives feed, on an entry where the
+  /// vendor is named: `entry_id` and `entry_title` are that entry's.
+  CitedRecord(entry_id: String, entry_title: String)
 }
 
 /// Which signal, without its details: what a filter asks for.
@@ -62,6 +84,8 @@ pub type Kind {
   OneWay
   Hold
   Rebid
+  Shared
+  Cited
 }
 
 /// Whether the work is software, by NAICS (SQL: `naics like '5415%' or naics
@@ -176,6 +200,8 @@ pub fn kind(signal: Signal) -> Kind {
     OneWayIn(..) -> OneWay
     LongHold(..) -> Hold
     RebidSoon(..) -> Rebid
+    SharedNeed(..) -> Shared
+    CitedRecord(..) -> Cited
   }
 }
 
@@ -191,6 +217,8 @@ pub fn kind_code(kind: Kind) -> String {
     OneWay -> "one_way_in"
     Hold -> "long_hold"
     Rebid -> "rebid_soon"
+    Shared -> "shared_need"
+    Cited -> "cited"
   }
 }
 
@@ -201,6 +229,8 @@ pub fn from_code(code: String) -> Result(Kind, Nil) {
     "one_way_in" -> Ok(OneWay)
     "long_hold" -> Ok(Hold)
     "rebid_soon" -> Ok(Rebid)
+    "shared_need" -> Ok(Shared)
+    "cited" -> Ok(Cited)
     _ -> Error(Nil)
   }
 }
@@ -223,5 +253,41 @@ pub fn words(signal: Signal) -> String {
       <> string.slice(ends, 0, 7)
       <> ": rebid likely in "
       <> string.slice(ends, 0, 4)
+    SharedNeed(offices:) ->
+      int.to_string(offices) <> " other offices buy similar work"
+    // The PRD's "No blame" sentence, word for word: the record is about the
+    // company, never this contract.
+    CitedRecord(..) ->
+      "This company has a cited record on We Could've Built That. That record does not name this contract."
+  }
+}
+
+/// The shared-need signal when `offices` other offices buy similar work:
+/// none below `shared_need_offices`.
+pub fn shared_signal(offices: Int) -> List(Signal) {
+  case offices >= shared_need_offices {
+    True -> [SharedNeed(offices:)]
+    False -> []
+  }
+}
+
+/// An alternatives-feed entry where the vendor is named, as the cited-record
+/// signal needs it: its id, title and the company's UEIs.
+pub type CitedEntry {
+  CitedEntry(entry_id: String, entry_title: String, ueis: List(String))
+}
+
+/// The cited-record signal for this UEI, when it matches one of `entries`
+/// exactly: no signal when `uei` is empty or matches none.
+pub fn cited_signal(uei: String, entries: List(CitedEntry)) -> List(Signal) {
+  case uei {
+    "" -> []
+    _ ->
+      case list.find(entries, fn(entry) { list.contains(entry.ueis, uei) }) {
+        Ok(entry) -> [
+          CitedRecord(entry_id: entry.entry_id, entry_title: entry.entry_title),
+        ]
+        Error(Nil) -> []
+      }
   }
 }

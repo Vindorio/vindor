@@ -38,6 +38,7 @@ import remote.{type Remote, Failed, Loaded, Loading, NotAsked, describe}
 import route.{type Route}
 import rsvp
 import site
+import stats/open_source
 import stats/page as stats
 import ui/kit.{
   bytes, chip, compact, meter, ms_text, ordinal, panel, pct, thousands, tile,
@@ -199,7 +200,7 @@ fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       tracked: [],
       pending: [],
       pursuit: pursuit.init(),
-      stats: stats.init(),
+      stats: stats.Model(..stats.init(), open_filters: initial_open_filters()),
       alternatives: alternatives.init(),
       me: None,
       signin: !site.readonly(),
@@ -262,14 +263,20 @@ fn enter(model: Model) -> #(Model, Effect(Msg)) {
       #(Model(..model, pursuit: page), effect.map(loading, PursuitMsg))
     }
     route.Alternatives -> {
-      let #(page, loading) = alternatives.enter(model.alternatives, None)
+      let #(page, loading) =
+        alternatives.enter(model.alternatives, None, alternatives_signin(model))
       #(
         Model(..model, alternatives: page),
         effect.map(loading, AlternativesMsg),
       )
     }
     route.Alternative(id:) -> {
-      let #(page, loading) = alternatives.enter(model.alternatives, Some(id))
+      let #(page, loading) =
+        alternatives.enter(
+          model.alternatives,
+          Some(id),
+          alternatives_signin(model),
+        )
       #(
         Model(..model, alternatives: page),
         effect.map(loading, AlternativesMsg),
@@ -327,15 +334,22 @@ pub type Msg {
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
   case msg {
-    ApiReturnedMe(Ok(account)) -> #(
-      Model(
-        ..model,
-        me: account.me,
-        signin: account.signin,
-        can_edit: account.can_edit || site.readonly(),
-      ),
-      effect.none(),
-    )
+    ApiReturnedMe(Ok(account)) -> {
+      let model =
+        Model(
+          ..model,
+          me: account.me,
+          signin: account.signin,
+          can_edit: account.can_edit || site.readonly(),
+        )
+      // The list may have been entered before we knew who is looking.
+      let news = case model.route, alternatives_signin(model) {
+        route.Alternatives, alternatives.SignedIn ->
+          effect.map(alternatives.load_news(), AlternativesMsg)
+        _, _ -> effect.none()
+      }
+      #(model, news)
+    }
     ApiReturnedMe(Error(_)) -> #(model, effect.none())
     GoingMsg(inner) -> {
       let #(page, then) = going.update(model.going, inner)
@@ -343,7 +357,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     }
     UserClickedPublishProfile -> #(
       Model(..model, account_note: "Publishing your profile…"),
-      publish_profile(),
+      publish_profile(model.profile),
     )
     ApiPublishedProfile(Ok(uri)) -> #(
       Model(..model, account_note: "Published " <> uri),
@@ -612,12 +626,29 @@ fn get_me() -> Effect(Msg) {
 }
 
 /// Write your profile to your own atproto repo.
-fn publish_profile() -> Effect(Msg) {
+/// On the public copy the profile lives in this browser, so it goes along;
+/// elsewhere the server publishes the one it holds.
+fn publish_profile(profile: Remote(Profile)) -> Effect(Msg) {
+  let body = case profile, site.readonly() {
+    Loaded(p), True -> profile_body(p)
+    _, _ -> json.object([])
+  }
   rsvp.post(
     "/api/me/profile",
-    json.object([]),
+    body,
     rsvp.expect_json(decode.at(["uri"], decode.string), ApiPublishedProfile),
   )
+}
+
+/// `?entry=` and `?signal=` on a deep link to the open-source stats: open it
+/// already narrowed to that alternatives-feed entry or signal.
+fn initial_open_filters() -> open_source.Filters {
+  case modem.initial_uri() {
+    Ok(uri) ->
+      option.unwrap(uri.query, "")
+      |> open_source.filters_from_query
+    Error(Nil) -> open_source.no_filters
+  }
 }
 
 /// `?signin_error=…`: the server sends a failed sign-in back with its reason.

@@ -133,3 +133,14 @@ create table mentor_agreements (
 -- times 127. Filled by `make graph-vectors`; meta 'vectors_recipe' says
 -- which model made them.
 create table vectors (text_id integer primary key, vec blob not null);
+
+-- Each award description's closest others (cosine 0.80 or more, at most
+-- 50, one way round), and each description with itself at 1.0 as the mark
+-- that it was compared. Filled by `make graph-neighbours`; read by the
+-- open candidates' shared-need signal (vindor/candidates.gleam).
+create table text_neighbours (
+  text_id integer not null,
+  neighbour_id integer not null,
+  cos real not null,
+  primary key (text_id, neighbour_id)
+) without rowid;

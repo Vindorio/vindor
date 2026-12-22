@@ -28,15 +28,19 @@
 ////                                       the old site's addresses: 301 to where they live now
 //// GET  /api/stats/…                     the Stats screens: see `vindor/stats/api`
 //// GET  /api/alternatives                the open-alternatives feed, with each company's live awards
+//// GET  /api/alternatives/news          what is new on the entries the signed-in member
+////                                       follows: see `vindor/alternatives/news`
 //// GET  /api/alternatives/<id>           one entry of it: see `vindor/alternatives`
 //// POST, DELETE /api/alternatives/<id>/follow   follow it, or stop: see `vindor/atproto/follow`
 //// POST, DELETE /api/alternatives/<id>/team     offer to team up on it, or withdraw the offer
-//// GET  /api/open-candidates?agency=&signal=&limit=&offset=   live federal software contracts
-////                                       the public could build in the open: see `vindor/candidates`
+//// GET  /api/open-candidates?agency=&entry=&signal=&limit=&offset=   live federal software
+////                                       contracts the public could build in the open: see `vindor/candidates`
 //// POST /api/stats/verdict/<id>/<answer> an answer about names that match
 //// GET or POST /unsubscribe/<token>      an email's unsubscribe link: see `vindor/web/unsubscribe`
 //// /oauth/…, GET /api/me, POST /api/me/profile, GET /api/records, GET /api/members
 ////                                       atproto sign-in and records: see `vindor/atproto/account`
+////                                       (POST /api/me/profile publishes the profile in its body,
+////                                       or the saved one when the body is `{}`)
 ////
 //// With `readonly` (VINDOR_READONLY=1, the public site) an `/api` request
 //// other than GET is refused with 403 before it reaches its handler, and
@@ -63,6 +67,7 @@ import sqlight
 import vindor/alerts/alert
 import vindor/alerts/mailer
 import vindor/alternatives
+import vindor/alternatives/news
 import vindor/atproto/account as atproto
 import vindor/atproto/follow
 import vindor/atproto/going
@@ -165,6 +170,27 @@ fn publishable(
       Error(
         "This is still the sample profile. Save your own first, then publish it.",
       )
+  }
+}
+
+/// The profile a member publishes: the one in the body when it is one (on
+/// the public copy it lives in their browser), else the one they saved.
+/// Only a member's body is read, so a visitor is still refused with 401.
+fn to_publish(
+  req: Request,
+  conn: sqlight.Connection,
+  who: Viewer,
+  next: fn(Result(db.Profile, String)) -> Response,
+) -> Response {
+  case who {
+    Member(did:, ..) -> {
+      use body <- wisp.require_json(req)
+      case decode.run(body, db.partner_decoder()) {
+        Ok(p) -> next(Ok(db.Partner(..clean_profile(p), did:)))
+        Error(_) -> next(publishable(conn, who))
+      }
+    }
+    Owner | Visitor -> next(publishable(conn, who))
   }
 }
 
@@ -390,14 +416,10 @@ fn api(req: Request, path: List(String), ctx: Context) -> Response {
     http.Get, ["me"] -> atproto.me(req, conn, ctx.atproto, who != Visitor)
     http.Post, ["me", "profile"] ->
       case ctx.atproto {
-        option.Some(auth) ->
-          atproto.publish_profile(
-            req,
-            conn,
-            auth,
-            ctx.pds(auth).put,
-            publishable(conn, who),
-          )
+        option.Some(auth) -> {
+          use profile <- to_publish(req, conn, who)
+          atproto.publish_profile(req, conn, auth, ctx.pds(auth).put, profile)
+        }
         option.None -> error(404, "sign-in is off on this copy")
       }
     http.Get, ["going"] -> going.list(req, conn, ctx.atproto)
@@ -467,6 +489,21 @@ fn open_alternatives(
       |> alternatives_api.listing_to_json
       |> ok
     }
+    // Before `[id]`: news for the member, none for a visitor.
+    http.Get, ["news"] ->
+      case ctx.atproto {
+        option.None -> error(404, "sign-in is off on this copy")
+        option.Some(auth) -> {
+          use conn <- sqlight.with_connection(ctx.db_path)
+          let items = case atproto.current(req, conn, auth) {
+            option.Some(session) -> news.for_member(conn, session.did, 50)
+            option.None -> []
+          }
+          ok(
+            alternatives_api.news_list_to_json(alternatives_api.NewsList(items:)),
+          )
+        }
+      }
     http.Get, [id] -> {
       use conn <- sqlight.with_connection(ctx.db_path)
       let viewer =
@@ -491,8 +528,10 @@ fn open_alternatives(
 }
 
 /// The open candidates, public: no sign-in, and a page on any site may read
-/// them. `signal` is one of `candidates.kind_code`'s codes; `limit` is 1 to
-/// 200, 50 unless asked.
+/// them. `signal` is one of `candidates.kind_code`'s codes; `entry` is an
+/// alternatives-feed entry id, narrowing to awards held by its named
+/// vendor's UEIs (an unknown id gives an empty list); `limit` is 1 to 200,
+/// 50 unless asked.
 fn open_candidates(req: Request, ctx: Context) -> Response {
   case req.method {
     http.Get -> {
@@ -525,6 +564,7 @@ fn open_candidates(req: Request, ctx: Context) -> Response {
           candidates.listing(
             conn,
             agency: given("agency"),
+            entry: given("entry"),
             signal:,
             limit: number("limit", candidates.default_limit),
             offset: number("offset", 0),

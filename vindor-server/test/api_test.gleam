@@ -5,19 +5,24 @@
 
 import gleam/dict
 import gleam/dynamic/decode
+import gleam/float
 import gleam/http
 import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
+import gleam/string
 import simplifile
 import sqlight
 import stand_in
 import vindor/alternatives
+import vindor/alternatives/news
 import vindor/atproto/account
 import vindor/atproto/board
 import vindor/candidates
 import vindor/db
 import vindor/embed/vectors
+import vindor/graph/embed
+import vindor/graph/neighbours
 import vindor/matching/jev
 import vindor/matching/matcher
 import vindor/ops/ingest
@@ -757,6 +762,148 @@ pub fn an_award_ending_in_a_year_is_in_its_rebid_window_and_one_in_three_is_not_
     == []
 }
 
+// --- news for followers ---------------------------------------------------------
+
+/// Sign in a stand-in member and follow example-co as them. Returns how to
+/// send a request as that member.
+fn follow_example_co(
+  ctx: router.Context,
+  name: String,
+) -> fn(wisp.Request) -> wisp.Request {
+  let assert Some(auth) = ctx.atproto
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(Nil) =
+    stand_in.sign_in(
+      conn,
+      auth,
+      "session-" <> name,
+      "did:plc:" <> name,
+      name <> ".example",
+    )
+  let _ = sqlight.close(conn)
+  let as_member = fn(req) {
+    simulate.cookie(req, "vindor_session", "session-" <> name, wisp.Signed)
+  }
+  let _ =
+    read(
+      ctx,
+      simulate.request(http.Post, "/api/alternatives/example-co/follow")
+        |> as_member,
+      alternatives_api.shown_decoder(),
+    )
+  as_member
+}
+
+fn news_of(
+  ctx: router.Context,
+  as_member: fn(wisp.Request) -> wisp.Request,
+) -> List(alternatives_api.News) {
+  read(
+    ctx,
+    get("/api/alternatives/news") |> as_member,
+    alternatives_api.news_list_decoder(),
+  ).items
+}
+
+fn refresh_news(ctx: router.Context, graph: String, today: String) -> Int {
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(added) = news.refresh(conn, graph, today)
+  let _ = sqlight.close(conn)
+  added
+}
+
+/// What was on the record when the member followed is not news; an event
+/// added after is, once; and stopping following drops it all.
+pub fn a_new_record_event_is_news_for_a_follower_once_test() {
+  let ctx = with_alternatives("news-event")
+  let as_member = follow_example_co(ctx, "news-event")
+  assert news_of(ctx, as_member) == []
+  assert refresh_news(ctx, ctx.graph, "2026-12-22") == 0
+
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(Nil) =
+    alternatives.store(
+      conn,
+      string.replace(
+        alternatives_feed,
+        "\"record\": [ { \"date\": \"2022-01\"",
+        "\"record\": [ { \"date\": \"2026-12\", \"kind\": \"outage\", \"text\": \"down a week\",
+                  \"vendor_named\": true, \"sources\": [\"a\"] },
+                { \"date\": \"2022-01\"",
+      ),
+    )
+  let _ = sqlight.close(conn)
+  assert refresh_news(ctx, ctx.graph, "2026-12-23") == 1
+  let assert [item] = news_of(ctx, as_member)
+  assert #(item.entry, item.title, item.found)
+    == #("example-co", "Example Co", "2026-12-23")
+  let assert alternatives_api.NewEvent(event) = item.what
+  assert #(event.date, event.kind, event.text)
+    == #("2026-12", "outage", "down a week")
+  // The next refresh finds nothing new.
+  assert refresh_news(ctx, ctx.graph, "2026-12-24") == 0
+  assert list.length(news_of(ctx, as_member)) == 1
+
+  let _ =
+    read(
+      ctx,
+      simulate.request(http.Delete, "/api/alternatives/example-co/follow")
+        |> as_member,
+      alternatives_api.shown_decoder(),
+    )
+  assert refresh_news(ctx, ctx.graph, "2026-12-25") == 0
+  assert news_of(ctx, as_member) == []
+  let assert Ok(conn) = db.open(ctx.db_path)
+  assert db.scalar(
+      conn,
+      "select (select count(*) from follow_watch)
+         + (select count(*) from follow_news)",
+      [],
+    )
+    == 0
+  let _ = sqlight.close(conn)
+}
+
+/// An award already in its rebid window when the member started following
+/// is not news; one that enters the window later is.
+pub fn an_award_entering_its_rebid_window_is_news_for_a_follower_test() {
+  let ctx =
+    router.Context(
+      ..with_alternatives("news-rebid"),
+      graph: alternatives_graph(),
+    )
+  let as_member = follow_example_co(ctx, "news-rebid")
+  // Take the baseline again as of mid-2026, when EX-NEAR (ending
+  // 2027-12-31) is more than 540 days out.
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(Nil) =
+    sqlight.exec("delete from follow_watch; delete from follow_news;", conn)
+  let _ = sqlight.close(conn)
+  assert refresh_news(ctx, ctx.graph, "2026-06-01") == 0
+  assert news_of(ctx, as_member) == []
+
+  assert refresh_news(ctx, ctx.graph, "2026-12-22") == 1
+  let assert [item] = news_of(ctx, as_member)
+  assert item.key == "rebid:EX-NEAR:2027-12-31"
+  let assert alternatives_api.RebidWindow(award) = item.what
+  assert #(award.piid, award.current_end, award.rebid_window)
+    == #("EX-NEAR", Some("2027-12-31"), True)
+}
+
+pub fn a_visitor_has_no_news_and_a_copy_without_sign_in_has_none_to_ask_test() {
+  let ctx = with_alternatives("news-visitor")
+  let found =
+    read(
+      ctx,
+      get("/api/alternatives/news"),
+      alternatives_api.news_list_decoder(),
+    )
+  assert found.items == []
+  let off = router.Context(..ctx, atproto: None)
+  let res = router.handle(get("/api/alternatives/news"), off)
+  assert res.status == 404
+}
+
 // --- open candidates -------------------------------------------------------------
 
 /// A graph of a few awards at two offices, as of 2026-12-22: one with all
@@ -850,6 +997,7 @@ pub fn open_candidates_are_ranked_by_how_many_reasons_they_have_test() {
         #("long_hold", "Same company at this office since 2014"),
         #("rebid_soon", "Ends 2027-09: rebid likely in 2027"),
       ],
+      cited_entry: "",
     )
   assert second.signals
     == [
@@ -924,4 +1072,278 @@ pub fn without_a_graph_the_candidates_built_before_stay_test() {
       open_candidates_api.listing_decoder(),
     )
   assert #(empty.total, empty.candidates, empty.built) == #(0, [], "")
+}
+
+/// A graph of two live software awards, one held by the alternatives
+/// feed's company (`EXAMPLEUEI01`), one held by a company the feed never
+/// names.
+fn candidates_entry_graph() -> String {
+  let path = "build/graph-candidates-entry.db"
+  let _ = simplifile.delete(path)
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
+  let assert Ok(schema) = simplifile.read(priv <> "/graph/schema.sql")
+  let assert Ok(conn) = sqlight.open(path)
+  let assert Ok(Nil) = sqlight.exec(schema, conn)
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "insert into offices (code, name, agency) values
+         ('OFF1', 'Test Office One', 'Department of Testing');
+       insert into awards
+         (id, key, piid, last_action_date, start_date, current_end_date,
+          potential_end_date, office_code, recipient_uei, naics, psc,
+          extent_competed, offers, text_id) values
+       (1, 'k1', 'OC-CITED', '2026-10-01', '2025-01-01', '2027-09-30', '', 'OFF1', 'EXAMPLEUEI01', '541511', 'DA01', 'A', 3, null),
+       (2, 'k2', 'OC-UNCITED', '2026-10-01', '2025-01-01', '2027-09-30', '', 'OFF1', 'OTHERUEI0002', '541511', 'DA01', 'A', 3, null);",
+      conn,
+    )
+  let _ = sqlight.close(conn)
+  path
+}
+
+fn with_candidates_and_feed(name: String) -> router.Context {
+  let ctx = context(name)
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(Nil) = alternatives.store(conn, alternatives_feed)
+  let assert Ok(2) =
+    candidates.build(conn, candidates_entry_graph(), "2026-12-22")
+  let _ = sqlight.close(conn)
+  ctx
+}
+
+pub fn open_candidates_narrowed_to_a_named_entry_gets_the_cited_signal_test() {
+  let ctx = with_candidates_and_feed("candidates-entry")
+  let found =
+    read(
+      ctx,
+      get("/api/open-candidates?entry=example-co"),
+      open_candidates_api.listing_decoder(),
+    )
+  assert piids(found) == ["OC-CITED"]
+  assert found.total == 1
+  let assert [candidate] = found.candidates
+  assert candidate.cited_entry == "example-co"
+  assert list.any(candidate.signals, fn(s) { s.0 == "cited" })
+}
+
+pub fn an_unknown_entry_id_lists_nothing_test() {
+  let ctx = with_candidates_and_feed("candidates-entry-unknown")
+  let found =
+    read(
+      ctx,
+      get("/api/open-candidates?entry=no-such-entry"),
+      open_candidates_api.listing_decoder(),
+    )
+  assert found.total == 0
+  assert found.candidates == []
+}
+
+/// A 256-dimension unit vector along `x` and `y`: `a` of the first axis,
+/// the rest on the second, stored as the graph stores one.
+fn axis_vector(a: Float) -> BitArray {
+  let assert Ok(b) = float.square_root(1.0 -. a *. a)
+  embed.quantize([a, b, ..list.repeat(0.0, 254)])
+}
+
+/// A graph for the shared-need signal, as of 2026-12-22: one candidate
+/// text at OFF1 ('Case management system', with two of signals 1 to 4), the
+/// same text bought at OFF2, close texts (cosine about 0.90) bought at OFF3
+/// and OFF4, a text at cosine about 0.75 at OFF5 (below the cutoff), an
+/// unrelated text at OFF6, and a close text whose award has
+/// ended at OFF7. Three other offices buy similar work.
+fn candidates_shared_graph(name: String) -> String {
+  let path = "build/graph-candidates-" <> name <> ".db"
+  let _ = simplifile.delete(path)
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
+  let assert Ok(schema) = simplifile.read(priv <> "/graph/schema.sql")
+  let assert Ok(conn) = sqlight.open(path)
+  let assert Ok(Nil) = sqlight.exec(schema, conn)
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "insert into offices (code, name, agency) values
+         ('OFF1', 'Test Office One', 'Department of Testing'),
+         ('OFF2', 'Test Office Two', 'Department of Testing'),
+         ('OFF3', 'Test Office Three', 'Department of Testing'),
+         ('OFF4', 'Test Office Four', 'Department of Testing'),
+         ('OFF5', 'Test Office Five', 'Department of Testing'),
+         ('OFF6', 'Test Office Six', 'Department of Testing'),
+         ('OFF7', 'Test Office Seven', 'Department of Testing');
+       insert into texts (id, text, kind) values
+         (1, 'Case management system', 1),
+         (2, 'Case management software', 1),
+         (3, 'Case tracking system', 1),
+         (4, 'Software maintenance', 1),
+         (5, 'Office furniture', 1),
+         (6, 'Case management system support', 1);
+       insert into awards
+         (id, key, piid, last_action_date, start_date, current_end_date,
+          potential_end_date, office_code, recipient_uei, naics, psc,
+          extent_competed, offers, text_id) values
+       (1, 'k1', 'OC-SHARED', '2026-10-01', '2025-01-01', '2027-09-30', '', 'OFF1', 'HOLDERUEI001', '541511', 'DA01', 'A', 3, 1),
+       (2, 'k2', 'OC-SAME', '2026-10-01', '2025-01-01', '2028-01-31', '', 'OFF2', 'OTHERUEI0002', '541512', 'DA01', 'A', 3, 1),
+       (3, 'k3', 'OC-CLOSE-A', '2026-10-01', '2025-01-01', '2028-01-31', '', 'OFF3', 'OTHERUEI0002', '541512', 'DA01', 'A', 3, 2),
+       (4, 'k4', 'OC-CLOSE-B', '2026-10-01', '2025-01-01', '2028-01-31', '', 'OFF4', 'OTHERUEI0002', '541512', 'DA01', 'A', 3, 3),
+       (5, 'k5', 'OC-NEAR', '2026-10-01', '2025-01-01', '2028-01-31', '', 'OFF5', 'OTHERUEI0002', '541512', 'DA01', 'A', 3, 4),
+       (6, 'k6', 'OC-FAR', '2026-10-01', '2025-01-01', '2028-01-31', '', 'OFF6', 'OTHERUEI0002', '541512', 'DA01', 'A', 3, 5),
+       (7, 'k7', 'OC-ENDED', '2021-10-01', '2019-01-01', '2020-01-31', '', 'OFF7', 'OTHERUEI0002', '541512', 'DA01', 'A', 3, 6);",
+      conn,
+    )
+  [
+    #(1, axis_vector(1.0)),
+    #(2, axis_vector(0.9)),
+    #(3, axis_vector(0.9)),
+    #(4, axis_vector(0.75)),
+    #(5, axis_vector(0.0)),
+    #(6, axis_vector(0.9)),
+  ]
+  |> list.each(fn(row) {
+    let assert Ok(_) =
+      sqlight.query(
+        "insert into vectors values (?, ?)",
+        on: conn,
+        with: [sqlight.int(row.0), sqlight.blob(row.1)],
+        expecting: decode.success(Nil),
+      )
+  })
+  let _ = sqlight.close(conn)
+  path
+}
+
+fn pairs(graph: String) -> List(#(Int, Int)) {
+  let assert Ok(conn) = sqlight.open(graph)
+  let assert Ok(found) =
+    sqlight.query(
+      "select text_id, neighbour_id from text_neighbours
+       order by text_id, neighbour_id",
+      on: conn,
+      with: [],
+      expecting: {
+        use a <- decode.field(0, decode.int)
+        use b <- decode.field(1, decode.int)
+        decode.success(#(a, b))
+      },
+    )
+  let _ = sqlight.close(conn)
+  found
+}
+
+pub fn graph_neighbours_keep_each_texts_closest_and_pick_up_where_they_stopped_test() {
+  let graph = candidates_shared_graph("neighbours")
+  let assert Ok(conn) = sqlight.open(graph)
+  // Text 6 is only on an ended award, so it is not compared.
+  assert neighbours.fill(conn, "2026-12-22", 2, fn(_) { Nil }) == 5
+  assert neighbours.fill(conn, "2026-12-22", 2, fn(_) { Nil }) == 0
+  // Each text with itself and its two closest at 0.80 or more: 1 has 2 and
+  // 3 (0.90; 4 is 0.75); 2 and 3 have each other (the same vector) and 4
+  // (about 0.96) ahead of 1 (0.90); 4 has 2 and 3; 5 has none.
+  assert pairs(graph)
+    == [
+      #(1, 1),
+      #(1, 2),
+      #(1, 3),
+      #(2, 2),
+      #(2, 3),
+      #(2, 4),
+      #(3, 2),
+      #(3, 3),
+      #(3, 4),
+      #(4, 2),
+      #(4, 3),
+      #(4, 4),
+      #(5, 5),
+    ]
+  // A text added later is compared on the next run and finds 5; 5, compared
+  // before, does not learn of it.
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "insert into texts (id, text, kind) values (7, 'Office chairs', 1);
+       insert into awards
+         (id, key, piid, last_action_date, start_date, current_end_date,
+          potential_end_date, office_code, recipient_uei, naics, psc,
+          extent_competed, offers, text_id) values
+       (8, 'k8', 'OC-LATER', '2026-11-01', '2025-01-01', '2028-01-31', '', 'OFF6', 'OTHERUEI0002', '541512', 'DA01', 'A', 3, 7)",
+      conn,
+    )
+  let assert Ok(_) =
+    sqlight.query(
+      "insert into vectors values (?, ?)",
+      on: conn,
+      with: [sqlight.int(7), sqlight.blob(axis_vector(0.0))],
+      expecting: decode.success(Nil),
+    )
+  assert neighbours.fill(conn, "2026-12-22", 2, fn(_) { Nil }) == 1
+  let _ = sqlight.close(conn)
+  let found = pairs(graph)
+  assert list.contains(found, #(7, 5))
+  assert list.contains(found, #(7, 7))
+  assert !list.contains(found, #(5, 7))
+}
+
+pub fn open_candidates_count_the_other_offices_that_buy_similar_work_test() {
+  let graph = candidates_shared_graph("shared")
+  let assert Ok(graph_conn) = sqlight.open(graph)
+  let assert 5 =
+    neighbours.fill(
+      graph_conn,
+      "2026-12-22",
+      core_candidates.shared_need_kept,
+      fn(_) { Nil },
+    )
+  let _ = sqlight.close(graph_conn)
+  let ctx = context("candidates-shared")
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(6) = candidates.build(conn, graph, "2026-12-22")
+  let _ = sqlight.close(conn)
+  let found =
+    read(
+      ctx,
+      get("/api/open-candidates?signal=shared_need"),
+      open_candidates_api.listing_decoder(),
+    )
+  // OC-SHARED's text is bought at OFF2 and close texts at OFF3 and OFF4:
+  // three other offices. OFF5's text is below the shown cutoff, OFF6's is
+  // unrelated and OFF7's award has ended. The close texts (2 and 3) are
+  // also close to OFF5's, so their awards count four. OC-NEAR's text has
+  // only two other buyers at 0.80, so it gets no signal.
+  assert piids(found) == ["OC-SHARED", "OC-CLOSE-A", "OC-CLOSE-B", "OC-SAME"]
+  assert found.total == 4
+  let assert [shared, close, _, _] = found.candidates
+  assert shared.signals
+    == [
+      #("custom", "Custom software work (NAICS 541511)"),
+      #("rebid_soon", "Ends 2027-09: rebid likely in 2027"),
+      #("shared_need", "3 other offices buy similar work"),
+    ]
+  assert list.contains(close.signals, #(
+    "shared_need",
+    "4 other offices buy similar work",
+  ))
+  let all =
+    read(
+      ctx,
+      get("/api/open-candidates"),
+      open_candidates_api.listing_decoder(),
+    )
+  assert piids(all)
+    == ["OC-SHARED", "OC-CLOSE-A", "OC-CLOSE-B", "OC-SAME", "OC-FAR", "OC-NEAR"]
+  let assert Ok(near) = list.find(all.candidates, fn(c) { c.piid == "OC-NEAR" })
+  assert !list.any(near.signals, fn(s) { s.0 == "shared_need" })
+}
+
+pub fn a_graph_without_text_neighbours_still_builds_without_the_signal_test() {
+  let graph = candidates_shared_graph("no-neighbours")
+  let assert Ok(graph_conn) = sqlight.open(graph)
+  let assert Ok(Nil) = sqlight.exec("drop table text_neighbours", graph_conn)
+  let _ = sqlight.close(graph_conn)
+  let ctx = context("candidates-no-neighbours")
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(6) = candidates.build(conn, graph, "2026-12-22")
+  let _ = sqlight.close(conn)
+  let found =
+    read(
+      ctx,
+      get("/api/open-candidates?signal=shared_need"),
+      open_candidates_api.listing_decoder(),
+    )
+  assert found.total == 0
+  assert found.candidates == []
 }

@@ -39,6 +39,7 @@ pub fn an_open_candidates_listing_reads_back_whole_test() {
             #("custom", "Custom software work (NAICS 541511)"),
             #("rebid_soon", "Ends 2027-09: rebid likely in 2027"),
           ],
+          cited_entry: "",
         ),
       ],
     )
