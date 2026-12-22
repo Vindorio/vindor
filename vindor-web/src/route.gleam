@@ -11,6 +11,11 @@ pub type Route {
   /// The workspace for one tracked notice.
   Pursuit(id: String)
   Monitor
+  /// Government software that failed and the open projects that could
+  /// replace it.
+  Alternatives
+  /// One open-alternatives entry.
+  Alternative(id: String)
   Stats(StatsRoute)
   NotFound(path: String)
 }
@@ -87,6 +92,8 @@ pub fn parse(uri: Uri) -> Route {
     ["pursuits"] -> Pursuits
     ["pursuits", id] -> Pursuit(id:)
     ["monitor"] -> Monitor
+    ["alternatives"] -> Alternatives
+    ["alternatives", id] -> Alternative(id:)
     ["stats"] -> Stats(Overview)
     ["stats", "sources"] -> Stats(Sources)
     ["stats", "review"] -> Stats(Review)
@@ -108,6 +115,8 @@ pub fn to_path(route: Route) -> String {
     Pursuits -> "/pursuits"
     Pursuit(id:) -> "/pursuits/" <> id
     Monitor -> "/monitor"
+    Alternatives -> "/alternatives"
+    Alternative(id:) -> "/alternatives/" <> id
     Stats(Overview) -> "/stats"
     Stats(Problem(problem)) -> "/stats/" <> slug(problem)
     Stats(Sources) -> "/stats/sources"

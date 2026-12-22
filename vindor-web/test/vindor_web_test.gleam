@@ -1,9 +1,11 @@
+import alternatives/page as alternatives
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/uri
 import gleeunit
 import pursuit/page
 import route
+import vindor_core/api/alternatives as alternatives_api
 import vindor_core/api/pursuit as pursuit_api
 
 pub fn main() -> Nil {
@@ -25,6 +27,8 @@ pub fn route_round_trip_test() {
     route.Pursuits,
     route.Pursuit(id: "cb29214cd4324f6fa4ec1f569c543131"),
     route.Monitor,
+    route.Alternatives,
+    route.Alternative(id: "acme-case-management"),
     route.Stats(route.Overview),
     route.Stats(route.Sources),
     route.Stats(route.Review),
@@ -61,4 +65,68 @@ pub fn a_pursuit_reads_in_words_test() {
     == #("Take the result back", False)
   assert page.move_label("passed", to("tracking", "Tracking"))
     == #("Pick it up again", True)
+}
+
+fn award(rebid_window: Bool) -> alternatives_api.Award {
+  alternatives_api.Award(
+    piid: "P1",
+    office: None,
+    naics: None,
+    current_end: None,
+    potential_end: None,
+    rebid_window:,
+  )
+}
+
+fn shown(id: String, tags: List(String)) -> alternatives_api.Shown {
+  let event = fn(date) {
+    alternatives_api.Event(
+      date:,
+      kind: "audit",
+      text: "",
+      vendor_named: False,
+      page: None,
+      sources: [],
+      wcbt_project: None,
+    )
+  }
+  alternatives_api.Shown(
+    entry: alternatives_api.Entry(
+      id:,
+      url: "",
+      title: id,
+      company: None,
+      systems: [],
+      record: [event("2021-03-01"), event("2024-06-30"), event("2019-01-01")],
+      alternatives: [],
+      tags:,
+      sources: [],
+      last_checked: "2026-12-01",
+    ),
+    awards: [],
+    followers: 0,
+    teammates: [],
+  )
+}
+
+/// The list counts live contracts and rebids in words, never an amount, and
+/// filters by one tag at a time.
+pub fn open_alternatives_read_in_words_test() {
+  assert alternatives.awards_text([]) == "No live contracts on record"
+  assert alternatives.awards_text([award(False)]) == "1 live contract"
+  assert alternatives.awards_text([award(True), award(False), award(False)])
+    == "3 live contracts, 1 ending in 6 to 18 months"
+  let entries = [shown("a", ["payroll", "health"]), shown("b", ["health"])]
+  assert alternatives.all_tags(entries) == ["health", "payroll"]
+  assert list.map(alternatives.with_tag(entries, Some("payroll")), fn(s) {
+      s.entry.id
+    })
+    == ["a"]
+  assert list.length(alternatives.with_tag(entries, None)) == 2
+  let assert [first, ..] = entries
+  assert alternatives.newest_date(first.entry.record) == Some("2024-06-30")
+  assert alternatives.suggest_url("")
+    == "https://wecouldhavebuiltthat.github.io/alternatives/"
+  assert alternatives.suggest_url("https://example.org")
+    == "https://example.org/alternatives/"
 }

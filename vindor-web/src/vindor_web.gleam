@@ -10,6 +10,7 @@
 ////   and a live feed of events. It polls while it is open.
 //// - Stats: six procurement statistics problems (see `stats/page`).
 
+import alternatives/page as alternatives
 import gleam/bool
 import gleam/dynamic/decode
 import gleam/float
@@ -153,6 +154,8 @@ pub type Model {
     pursuit: pursuit.Model,
     /// The Stats screens keep their own state.
     stats: stats.Model,
+    /// The Open alternatives screens keep their own state.
+    alternatives: alternatives.Model,
     /// The signed-in atproto account, if any.
     me: Option(Me),
     /// Whether this copy has sign-in, and whether you may save a profile.
@@ -196,6 +199,7 @@ fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       pending: [],
       pursuit: pursuit.init(),
       stats: stats.init(),
+      alternatives: alternatives.init(),
       me: None,
       signin: !site.readonly(),
       can_edit: !site.readonly(),
@@ -252,6 +256,20 @@ fn enter(model: Model) -> #(Model, Effect(Msg)) {
       let #(page, loading) = pursuit.enter(model.pursuit, Some(id))
       #(Model(..model, pursuit: page), effect.map(loading, PursuitMsg))
     }
+    route.Alternatives -> {
+      let #(page, loading) = alternatives.enter(model.alternatives, None)
+      #(
+        Model(..model, alternatives: page),
+        effect.map(loading, AlternativesMsg),
+      )
+    }
+    route.Alternative(id:) -> {
+      let #(page, loading) = alternatives.enter(model.alternatives, Some(id))
+      #(
+        Model(..model, alternatives: page),
+        effect.map(loading, AlternativesMsg),
+      )
+    }
     route.Search | route.NotFound(_) -> #(model, effect.none())
   }
 }
@@ -262,6 +280,7 @@ pub type Msg {
   /// The URL changed: a link was clicked, or back / forward was pressed.
   UserNavigatedTo(Route)
   StatsMsg(stats.Msg)
+  AlternativesMsg(alternatives.Msg)
   ApiReturnedStatus(Result(Status, rsvp.Error(String)))
   ApiReturnedProfile(Result(Profile, rsvp.Error(String)))
   ApiSavedProfile(Result(Profile, rsvp.Error(String)))
@@ -333,6 +352,10 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     StatsMsg(inner) -> {
       let #(page, then) = stats.update(model.stats, inner)
       #(Model(..model, stats: page), effect.map(then, StatsMsg))
+    }
+    AlternativesMsg(inner) -> {
+      let #(page, then) = alternatives.update(model.alternatives, inner)
+      #(Model(..model, alternatives: page), effect.map(then, AlternativesMsg))
     }
     // The timer stops itself once the Monitor screen is closed.
     ClockTicked ->
@@ -655,6 +678,16 @@ fn view(model: Model) -> Element(Msg) {
         route.Pursuit(id:) ->
           element.map(pursuit.view(model.pursuit, Some(id)), PursuitMsg)
         route.Monitor -> monitor_view(model)
+        route.Alternatives ->
+          element.map(
+            alternatives.view(model.alternatives, None),
+            AlternativesMsg,
+          )
+        route.Alternative(id:) ->
+          element.map(
+            alternatives.view(model.alternatives, Some(id)),
+            AlternativesMsg,
+          )
         route.Stats(_) -> element.map(stats.view(model.stats), StatsMsg)
         route.NotFound(path) -> not_found(path)
       },
@@ -736,6 +769,10 @@ fn sidebar(model: Model) -> List(Element(Msg)) {
     route.Pursuits | route.Pursuit(_) -> True
     _ -> False
   }
+  let in_alternatives = case model.route {
+    route.Alternatives | route.Alternative(_) -> True
+    _ -> False
+  }
   let in_review = case screen {
     Some(route.Review) | Some(route.ReviewItem(_)) -> True
     _ -> False
@@ -754,6 +791,7 @@ fn sidebar(model: Model) -> List(Element(Msg)) {
     shell.group([], "Find", [
       link(route.Matches, "Matches", model.route == route.Matches),
       link(route.Search, "Search", model.route == route.Search),
+      link(route.Alternatives, "Open alternatives", in_alternatives),
     ]),
     shell.group([], "Work", [
       link(route.Pursuits, "Pursuits", in_pursuits),
