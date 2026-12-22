@@ -82,8 +82,9 @@ reports; the owner picks which leads become entries. Claude picks none.
 
 ## Each entry holds
 
-1. **The company and the government systems it sells:** product, kind of system, and example
-   buyers, each cited.
+1. **A title, the company and the government systems it sells:** product, kind of system, and
+   example buyers, each cited. The title names the entry; an agency-system entry, with no company
+   named by its sources, is titled after the system.
 2. **Its record:** the cited events above, newest first. Each carries `vendor_named` and,
    where the source has pages, `page`.
 3. **Open alternatives:** for each project:
