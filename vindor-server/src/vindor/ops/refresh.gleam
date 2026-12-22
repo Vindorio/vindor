@@ -5,7 +5,9 @@
 ////    `data/notices.jsonl`;
 //// 2. ingest: that file into the database, embedding what is new (skipped
 ////    when the pull failed: yesterday's file has nothing new);
-//// 3. stats: the open data behind the Stats pages into stats.db.
+//// 3. stats: the open data behind the Stats pages into stats.db;
+//// 4. alternatives: the open-alternatives feed at `VINDOR_ALTERNATIVES_URL`
+////    into the database (skipped, not failed, while that is unset).
 ////
 //// Each step runs in a process of its own, so a crash in one is a failed
 //// step, never a dead server. How the run went is stored in settings, which
@@ -26,11 +28,15 @@ import gleam/time/calendar.{type Date, Date}
 import gleam/time/duration.{type Duration}
 import gleam/time/timestamp.{type Timestamp}
 import sqlight
+import vindor/alternatives
+import vindor/config
 import vindor/db
 import vindor/embed/model2vec.{type Model}
 import vindor/ops/ingest
+import vindor/stats/http
 import vindor/stats/ingest as stats_ingest
 import vindor/stats/store
+import vindor_core/api/alternatives as alternatives_api
 import vindor_core/clock
 
 /// When the refresh runs, New York time. SAM.gov's file is rebuilt
@@ -102,7 +108,8 @@ pub fn run(deps: Deps) -> List(Step) {
     False -> Step("ingest", False, 0, "skipped: the pull failed")
   }
   let stats = step("stats", fn() { stats() })
-  let steps = [pull, ingest, stats]
+  let alternatives = step("alternatives", fn() { fetch_alternatives(deps) })
+  let steps = [pull, ingest, stats, alternatives]
   let ok = list.all(steps, fn(s) { s.ok })
   let summary = describe(steps)
   let ms = since_ms(started)
@@ -187,6 +194,29 @@ fn ingest(deps: Deps) -> Result(String, String) {
 fn stats() -> Result(String, String) {
   stats_ingest.run(fn(line) { io.println("  " <> line) })
   |> result.replace("stats.db is up to date")
+}
+
+/// Fetch the open-alternatives feed and keep it, if it decodes. On any
+/// failure the feed kept before stays.
+fn fetch_alternatives(deps: Deps) -> Result(String, String) {
+  case config.get("VINDOR_ALTERNATIVES_URL") {
+    Error(Nil) | Ok("") -> Ok("skipped: VINDOR_ALTERNATIVES_URL is not set")
+    Ok(url) -> {
+      use reply <- result.try(http.get(url, []))
+      use feed <- result.try(
+        json.parse(reply.body, alternatives_api.feed_decoder())
+        |> result.replace_error("the feed at " <> url <> " does not decode"),
+      )
+      use conn <- result.try(
+        db.open(deps.db_path) |> result.map_error(fn(e) { e.message }),
+      )
+      let stored = alternatives.store(conn, reply.body)
+      let _ = sqlight.close(conn)
+      stored
+      |> result.map_error(fn(e) { e.message })
+      |> result.replace(int.to_string(list.length(feed.entries)) <> " entries")
+    }
+  }
 }
 
 fn last_line(output: String) -> String {

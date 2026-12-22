@@ -26,6 +26,8 @@
 //// GET  /notice/:id, /trade/:code, /for-you, /join, and / on a find.* host
 ////                                       the old site's addresses: 301 to where they live now
 //// GET  /api/stats/…                     the Stats screens: see `vindor/stats/api`
+//// GET  /api/alternatives                the open-alternatives feed, with each company's live awards
+//// GET  /api/alternatives/<id>           one entry of it: see `vindor/alternatives`
 //// POST /api/stats/verdict/<id>/<answer> an answer about names that match
 //// GET or POST /unsubscribe/<token>      an email's unsubscribe link: see `vindor/web/unsubscribe`
 //// /oauth/…, GET /api/me, POST /api/me/profile, GET /api/records, GET /api/members
@@ -55,6 +57,7 @@ import simplifile
 import sqlight
 import vindor/alerts/alert
 import vindor/alerts/mailer
+import vindor/alternatives
 import vindor/atproto/account as atproto
 import vindor/atproto/going
 import vindor/db
@@ -74,6 +77,7 @@ import vindor/pursuit
 import vindor/stats/api as stats_api
 import vindor/web/portal_moved
 import vindor/web/unsubscribe
+import vindor_core/api/alternatives as alternatives_api
 import vindor_core/clock
 import wisp.{type Request, type Response}
 
@@ -207,6 +211,7 @@ pub fn handle(req: Request, ctx: Context) -> Response {
     }
     ["alert", "preview"] -> alert_preview(ctx)
     ["api", "stats", ..rest] -> stats_api.handle(req, rest)
+    ["api", "alternatives", ..rest] -> open_alternatives(req, rest, ctx)
     ["api", ..rest] -> api(req, rest, ctx)
     _ -> index(ctx)
   }
@@ -405,6 +410,34 @@ fn api(req: Request, path: List(String), ctx: Context) -> Response {
         Error(Nil) ->
           error(400, "mode is one of " <> string.join(health.fake_modes, ", "))
       }
+    _, _ -> error(404, "no such endpoint")
+  }
+}
+
+/// The open-alternatives feed, public: no sign-in.
+fn open_alternatives(
+  req: Request,
+  path: List(String),
+  ctx: Context,
+) -> Response {
+  case req.method, path {
+    http.Get, [] -> {
+      use conn <- sqlight.with_connection(ctx.db_path)
+      alternatives.listing(conn, ctx.graph, clock.today())
+      |> alternatives_api.listing_to_json
+      |> ok
+    }
+    http.Get, [id] -> {
+      use conn <- sqlight.with_connection(ctx.db_path)
+      case alternatives.one(conn, ctx.graph, id, clock.today()) {
+        Ok(shown) -> ok(alternatives_api.shown_to_json(shown))
+        Error(Nil) -> error(404, "no such alternative")
+      }
+    }
+    _, [] | _, [_] -> {
+      drain(req)
+      wisp.method_not_allowed([http.Get])
+    }
     _, _ -> error(404, "no such endpoint")
   }
 }

@@ -110,6 +110,10 @@ create table if not exists events (
   kind text not null, ok integer not null, ms integer not null,
   cached integer not null, tokens integer not null,
   summary text not null, detail text not null);
+-- The open-alternatives feed as the daily refresh last fetched it
+-- (`vindor/alternatives`): one row, replaced whole.
+create table if not exists alternatives_feed (
+  fetched_at text not null, body text not null);
 "
 
 pub fn open(path: String) -> Result(Connection, sqlight.Error) {

@@ -12,6 +12,7 @@ import gleam/option.{None, Some}
 import simplifile
 import sqlight
 import stand_in
+import vindor/alternatives
 import vindor/atproto/account
 import vindor/db
 import vindor/embed/vectors
@@ -23,6 +24,7 @@ import vindor/stats/pages as stats_pages
 import vindor/stats/store as stats_store
 import vindor/web/router
 import vindor_core/api/account as account_api
+import vindor_core/api/alternatives as alternatives_api
 import vindor_core/api/going as going_api
 import vindor_core/api/matches
 import vindor_core/api/monitor
@@ -441,4 +443,144 @@ pub fn every_stats_page_reads_back_test() {
     let got = stats_get(["problem", page.slug], stats.document_decoder())
     assert got.slug == page.slug
   })
+}
+
+// --- open alternatives ---------------------------------------------------------
+
+/// A made-up feed: one company entry, one agency entry.
+const alternatives_feed = "{ \"license\": \"CC-BY-4.0\", \"generated\": \"2026-12-21\",
+  \"site\": \"https://alternatives.example.org\",
+  \"entries\": [ {
+    \"id\": \"example-co\", \"url\": \"https://alternatives.example.org/example-co/\",
+    \"title\": \"Example Co\",
+    \"company\": { \"name\": \"Example Co\", \"ueis\": [\"EXAMPLEUEI01\"], \"sources\": [\"a\"] },
+    \"systems\": [ { \"product\": \"Example Payroll\", \"kind\": \"payroll\", \"buyers\": [\"Example County\"], \"sources\": [\"a\"] } ],
+    \"record\": [ { \"date\": \"2022-01\", \"kind\": \"dropped\", \"text\": \"the source's words\",
+                  \"vendor_named\": true, \"sources\": [\"a\"] } ],
+    \"alternatives\": [ { \"name\": \"OpenPay\", \"repo\": \"https://example.org/openpay\", \"license\": \"AGPL-3.0\",
+                        \"maturity\": \"partial\" } ],
+    \"tags\": [\"payroll\"],
+    \"sources\": [ { \"id\": \"a\", \"url\": \"https://example.org/a\", \"title\": \"A\", \"publisher\": \"Example\",
+                   \"accessed\": \"2026-12-21\" } ],
+    \"last_checked\": \"2026-12-21\" }, {
+    \"id\": \"county-permits\", \"url\": \"https://alternatives.example.org/county-permits/\",
+    \"title\": \"County permits\",
+    \"systems\": [], \"record\": [], \"alternatives\": [], \"tags\": [], \"sources\": [],
+    \"last_checked\": \"2026-12-21\" } ] }"
+
+fn with_alternatives(name: String) -> router.Context {
+  let ctx = context(name)
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(Nil) = alternatives.store(conn, alternatives_feed)
+  let _ = sqlight.close(conn)
+  ctx
+}
+
+pub fn an_empty_feed_lists_no_alternatives_test() {
+  let ctx = context("alternatives-empty")
+  let found =
+    read(ctx, get("/api/alternatives"), alternatives_api.listing_decoder())
+  assert found
+    == alternatives_api.Listing(
+      site: "",
+      license: "",
+      generated: "",
+      entries: [],
+    )
+}
+
+pub fn a_stored_feed_lists_its_entries_test() {
+  let ctx = with_alternatives("alternatives-list")
+  let found =
+    read(ctx, get("/api/alternatives"), alternatives_api.listing_decoder())
+  assert found.site == "https://alternatives.example.org"
+  assert found.license == "CC-BY-4.0"
+  assert list.map(found.entries, fn(shown) { shown.entry.id })
+    == ["example-co", "county-permits"]
+  // No graph file here: no awards, and no one following yet.
+  assert list.all(found.entries, fn(shown) {
+    shown.awards == [] && shown.followers == 0 && shown.teammates == []
+  })
+}
+
+pub fn one_alternative_reads_back_test() {
+  let ctx = with_alternatives("alternatives-one")
+  let shown =
+    read(
+      ctx,
+      get("/api/alternatives/example-co"),
+      alternatives_api.shown_decoder(),
+    )
+  assert shown.entry.title == "Example Co"
+  let assert Some(company) = shown.entry.company
+  assert company.ueis == ["EXAMPLEUEI01"]
+}
+
+pub fn an_unknown_alternative_is_not_found_test() {
+  let ctx = with_alternatives("alternatives-unknown")
+  let res = router.handle(get("/api/alternatives/no-such-entry"), ctx)
+  assert res.status == 404
+  let empty = context("alternatives-unknown-empty")
+  let res = router.handle(get("/api/alternatives/example-co"), empty)
+  assert res.status == 404
+}
+
+pub fn a_write_to_alternatives_is_not_allowed_test() {
+  let ctx = with_alternatives("alternatives-post")
+  let res = router.handle(simulate.request(http.Post, "/api/alternatives"), ctx)
+  assert res.status == 405
+}
+
+/// A graph holding only the awards below, built from the real schema.
+fn alternatives_graph() -> String {
+  let path = "build/graph-alternatives.db"
+  let _ = simplifile.delete(path)
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
+  let assert Ok(schema) = simplifile.read(priv <> "/graph/schema.sql")
+  let assert Ok(conn) = sqlight.open(path)
+  let assert Ok(Nil) = sqlight.exec(schema, conn)
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "insert into awards
+         (id, key, piid, last_action_date, current_end_date,
+          potential_end_date, office_code, recipient_uei, naics) values
+       (1, 'k1', 'EX-ENDED', '2024-01-01', '2026-06-30', '', 'OFF1', 'EXAMPLEUEI01', '541511'),
+       (2, 'k2', 'EX-FAR', '2025-01-01', '2029-12-31', '2031-12-31', '', 'EXAMPLEUEI01', ''),
+       (3, 'k3', 'EX-NEAR', '2025-01-01', '2027-12-31', '', 'OFF1', 'EXAMPLEUEI01', '541511'),
+       (4, 'k4', 'EX-OTHER', '2025-01-01', '2027-12-31', '', 'OFF1', 'OTHERUEI0002', '541511');",
+      conn,
+    )
+  let _ = sqlight.close(conn)
+  path
+}
+
+pub fn an_award_ending_in_a_year_is_in_its_rebid_window_and_one_in_three_is_not_test() {
+  let graph = alternatives_graph()
+  let held = alternatives.awards(graph, ["EXAMPLEUEI01"], "2026-12-22")
+  // The ended award and another company's are left out; soonest end first.
+  assert held
+    == [
+      alternatives_api.Award(
+        piid: "EX-NEAR",
+        office: Some("OFF1"),
+        naics: Some("541511"),
+        current_end: Some("2027-12-31"),
+        potential_end: None,
+        rebid_window: True,
+      ),
+      alternatives_api.Award(
+        piid: "EX-FAR",
+        office: None,
+        naics: None,
+        current_end: Some("2029-12-31"),
+        potential_end: Some("2031-12-31"),
+        rebid_window: False,
+      ),
+    ]
+  assert alternatives.awards(
+      "build/no-graph.db",
+      ["EXAMPLEUEI01"],
+      "2026-12-22",
+    )
+    == []
 }
