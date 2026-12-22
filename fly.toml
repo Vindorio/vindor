@@ -1,0 +1,48 @@
+# The public, read-only Vindor on Fly.io, built from the Dockerfile.
+#
+# Everything the app writes lives on the volume at /data (see the Dockerfile).
+# Secrets are set with `fly secrets set`, not here:
+#   VINDOR_OUTREACH_DATABASE_URL  the outreach sender's Postgres (for /unsubscribe)
+#   VINDOR_SECRET_KEY             seals sign-ins (not needed while read-only)
+#   VINDOR_GRAPH_URL, VINDOR_GRAPH_SHA256  the contract graph, when it ships
+#
+# One machine, never stopped: the server holds a stream connection and runs the
+# daily refresh, so it must not sleep when idle.
+
+app = "vindor-site"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8080"
+  VINDOR_READONLY = "1"
+  VINDOR_REFRESH_ON_BOOT = "1"
+  VINDOR_DAILY_REFRESH = "1"
+  VINDOR_DB = "/data/vindor.db"
+  VINDOR_STATS_DB = "/data/stats.db"
+  VINDOR_PUBLIC_URL = "https://vindor.io"
+
+[[mounts]]
+  source = "vindor_data"
+  destination = "/data"
+  initial_size = "2gb"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "60s"
+    method = "GET"
+    path = "/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"
