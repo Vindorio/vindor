@@ -298,6 +298,11 @@ Recommendations are at the end.
    from static analysis. Linear re-run-from-the-top is simpler but makes the
    reader wait for the whole document on each change, and it still cannot
    *tell* the reader what became stale.
+   **When linear is the right call:** a short document (a handful of cheap
+   snippets, well under a second to re-run end to end), a snippet whose
+   effects static analysis cannot see (file writes, network, global mutation,
+   `exec`), or the recovery path after a kernel restart. In those cases re-run
+   top to bottom; it is the fallback the DAG degrades to, not a second model.
 2. **Add one constraint the notebooks do not have: evaluation order must be
    consistent with document order.** A snippet may depend only on snippets
    above it. This is checked at authoring time, not inferred. It keeps the
