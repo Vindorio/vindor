@@ -2,7 +2,10 @@
 
 Status: approved 2026-12-21. Thread `open-alternatives`; epics `T466` (W0), `T464` (W1), `T467` (W2),
 `T468` (W3), `T465` (V1), `T469` (V2), `T470` (V3). Built on branches, not pushed (2026-12-22):
-T466, T464, T467 and T465 done; T469 done; T470 in progress; T468 waits for the owner's three picks.
+T466, T464, T467, T465 and T469 done; T470 done except telling followers, which waits for `T340`;
+T468 waits for the owner's three picks. Follow and Team up add the record type
+`io.vindor.alternatives.follow`, which widens the sign-in scope: members signed in before it
+must sign in again to follow.
 Related: the open data platform (`T379`) and We Could've Built That (WCBT,
 https://wecouldhavebuiltthat.github.io/, repo `~/github/we-couldve-built-that`).
 
