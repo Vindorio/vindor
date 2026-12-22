@@ -48,7 +48,7 @@ anything the page reads go in `vindor-core`, the rest in `vindor-server`.
 | Pursuits: track a notice to its result | `docs/prd/pursuit.md` | `T337` | In review |
 | Procurement stats | `docs/prd/stats.md` | `T319`, `T333`, `T335` | One step on `T319`; `T333` in review; `T335` in progress (early-work reading built; its billed run waits for the owner) |
 | The page looks like the ui_system playground | none (plan in the epic) | `T463` | Decided 2026-12-21: a left sidebar replaces the top tabs (Stats' own tabs too), always the light theme, and every screen gets the playground's page header and panels. The `/find` pages followed in `T471`, done 2026-12-22 |
-| Each model tier chosen by an eval | `docs/prd/model-evals.md` | `T366` | The name match (`docs/eval-report.md`) and, on 2026-12-22, the route and notice evals (`docs/eval-report-tasks.md`, 56 and 57 rows) have run for every local contender. None reaches 95%: Jev is best (79% of routes, 93% of notice answers) but never picks prime. The optional tier 3 contender (Claude Haiku 5.5) is built, with a cost estimate before any call, but has not been run (needs `ANTHROPIC_API_KEY`) |
+| Each model tier chosen by an eval | `docs/prd/model-evals.md` | `T366` | The name match (`docs/eval-report.md`) and, on 2026-12-22, the route and notice evals (`docs/eval-report-tasks.md`, 56 and 57 rows) have run for every local contender. None reaches 95%: Jev is best (79% of routes, 93% of notice answers) but never picks prime. The optional tier 3 contender (Claude Haiku 5.5) is built, with a cost estimate before any call (`docs/estimates/tier3-hosted-llm.md`, 2026-12-22): no-go for now, since even a perfect tier 3 leaves E4 under 95%; run if that ever changes |
 
 ## Next
 

@@ -82,7 +82,10 @@ The two local models are the ones `llmfit` 1.1.22 ranked highest for this machin
    `make eval` writes `docs/eval-report-tasks.md`.
 7. Optional: tier 3 with a hosted LLM, after an estimate. Built: Claude Haiku 5.5 behind
    `ANTHROPIC_API_KEY`, gated on a dollar estimate under `spend_ceiling` ($0.05, or
-   `VINDOR_EVAL_SPEND=1`). Not yet run — no key in any environment this has built in.
+   `VINDOR_EVAL_SPEND=1`). Estimated 2026-12-22 in `docs/estimates/tier3-hosted-llm.md`:
+   no-go until tier 1 improves, since E4's final accuracy already assumes every handed pair
+   is right and still misses 95%. Not yet run — no key in any environment this has built in;
+   if it goes ahead, cost is about $0.003 for the 200-pair eval.
 
 ## Done when
 `docs/eval-report.md` names one contender per tier and one threshold, or says that none
