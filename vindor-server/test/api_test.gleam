@@ -431,6 +431,48 @@ pub fn a_pursuit_moves_and_keeps_its_facts_test() {
   assert saved.stage == "pursuing"
 }
 
+/// The guide: it comes with the detail, asking for it (with no Jev key the
+/// rules answer) and ticking an item both return the detail, and the guide
+/// at an earlier event reads back with the same decoder.
+pub fn a_pursuit_guide_reads_back_test() {
+  let ctx = context("pursuit-guide")
+  let detail =
+    read(
+      ctx,
+      simulate.request(http.Post, "/api/pursuits/" <> notice)
+        |> simulate.json_body(json.object([])),
+      pursuit.detail_decoder(),
+    )
+  assert detail.guide.next != ""
+
+  let asked =
+    read(
+      ctx,
+      simulate.request(http.Post, "/api/pursuits/" <> notice <> "/guide")
+        |> simulate.json_body(json.object([])),
+      pursuit.detail_decoder(),
+    )
+  assert asked.guide.source == "rules"
+  assert list.any(asked.events, fn(e) { e.kind == "answer" })
+
+  let ticked =
+    read(
+      ctx,
+      simulate.request(http.Post, "/api/pursuits/" <> notice <> "/checklist")
+        |> simulate.json_body(pursuit.checklist_body("bonding", True)),
+      pursuit.detail_decoder(),
+    )
+  assert list.any(ticked.events, fn(e) { e.kind == "decision" })
+
+  let first =
+    read(
+      ctx,
+      get("/api/pursuits/" <> notice <> "/guide?at=1"),
+      pursuit.guide_decoder(),
+    )
+  assert first.next == detail.guide.next
+}
+
 pub fn going_posts_read_back_test() {
   let ctx = context("going")
   let assert Some(auth) = ctx.atproto

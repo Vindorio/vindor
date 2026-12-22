@@ -17,13 +17,18 @@ import gleam/json.{type Json}
 import gleam/list
 import gleam/option
 import gleam/result
+import gleam/set.{type Set}
 import gleam/string
+import gleam/time/timestamp
 import sqlight.{type Connection}
 import vindor/db
 import vindor/matching/jev
 import vindor/matching/matcher.{type Match}
+import vindor_core/api/pursuit as api
 import vindor_core/clock
 import vindor_core/contract.{type Contract}
+import vindor_core/pursuit_guide.{type Answer}
+import waggle.{type Logged, Logged}
 
 /// Whose pursuit this is. One person uses this copy, so it is a constant;
 /// accounts will put a user here without rebuilding the tables.
@@ -286,24 +291,22 @@ pub fn get(conn: Connection, id: String) -> Result(Pursuit, Nil) {
   |> list.first
 }
 
-/// The history of a pursuit, newest first.
+/// The history of a pursuit, newest first. `id` is the event's place in
+/// the pursuit's log, 1 for the first.
 pub fn events(conn: Connection, id: String) -> List(Event) {
-  sqlight.query(
-    "select id, at, kind, from_stage, to_stage, text from pursuit_events
-     where owner = ? and contract_id = ? order by id desc",
-    on: conn,
-    with: [sqlight.text(owner), sqlight.text(id)],
-    expecting: {
-      use id <- decode.field(0, decode.int)
-      use at <- decode.field(1, decode.string)
-      use kind <- decode.field(2, decode.string)
-      use from <- decode.field(3, decode.string)
-      use to <- decode.field(4, decode.string)
-      use text <- decode.field(5, decode.string)
-      decode.success(Event(id:, at:, kind:, from:, to:, text:))
-    },
-  )
+  rows(conn, id)
   |> result.unwrap([])
+  |> list.index_map(fn(r, i) {
+    Event(
+      id: i + 1,
+      at: r.at,
+      kind: r.kind,
+      from: r.from,
+      to: r.to,
+      text: r.text,
+    )
+  })
+  |> list.reverse
 }
 
 /// The saved readings of a pursuit, newest first.
@@ -357,31 +360,12 @@ fn number() -> decode.Decoder(Float) {
 
 // --- writing -----------------------------------------------------------------
 
-fn add_event(
-  conn: Connection,
-  id: String,
-  now: String,
-  kind: String,
-  from: String,
-  to: String,
-  text: String,
-) -> Nil {
+fn add_event(conn: Connection, id: String, now: String, change: Change) -> Nil {
+  // A run-less write: `n` and `at` come from the row's place and its `at`.
   let _ =
-    sqlight.query(
-      "insert into pursuit_events
-         (owner, contract_id, at, kind, from_stage, to_stage, text)
-       values (?, ?, ?, ?, ?, ?, ?)",
-      on: conn,
-      with: [
-        sqlight.text(owner),
-        sqlight.text(id),
-        sqlight.text(now),
-        sqlight.text(kind),
-        sqlight.text(from),
-        sqlight.text(to),
-        sqlight.text(text),
-      ],
-      expecting: decode.success(Nil),
+    waggle.write(
+      log(conn, id, now),
+      Logged(id: waggle.new_id(), at: 0, n: 0, event: change),
     )
   Nil
 }
@@ -425,7 +409,7 @@ pub fn track(
             ],
             expecting: decode.success(Nil),
           )
-        add_event(conn, id, now, "stage", "", slug(Tracking), "")
+        add_event(conn, id, now, Moved(from: "", to: slug(Tracking)))
       }
       get(conn, id)
       |> result.map(fn(pursuit) { #(pursuit, True) })
@@ -486,7 +470,7 @@ pub fn move(
             ],
             expecting: decode.success(Nil),
           )
-        add_event(conn, id, now, "stage", slug(pursuit.stage), slug(to), "")
+        add_event(conn, id, now, Moved(from: slug(pursuit.stage), to: slug(to)))
       }
       Ok(Pursuit(..pursuit, stage: to, updated_at: now))
     }
@@ -561,7 +545,15 @@ pub fn set_facts(
             ],
             expecting: decode.success(Nil),
           )
-        add_event(conn, id, now, "facts", "", "", string.join(changes, " "))
+        add_event(
+          conn,
+          id,
+          now,
+          FactsSet(
+            role: option.Some(facts.role),
+            text: string.join(changes, " "),
+          ),
+        )
       }
       Ok(
         Pursuit(
@@ -592,7 +584,7 @@ pub fn note(
         True -> Error(Invalid("A note is at most 4,000 characters."))
         False -> {
           use <- db.transaction(conn)
-          add_event(conn, id, now, "note", "", "", text)
+          add_event(conn, id, now, Noted(text))
           touch(conn, id, now)
           Ok(Nil)
         }
@@ -703,27 +695,482 @@ pub fn save_reading(
       ],
       expecting: decode.success(Nil),
     )
-  add_event(conn, id, reading.at, "reading", "", "", case reading.source {
-    "jev" ->
-      "Jev ("
-      <> reading.detail
-      <> ") read this notice as: "
-      <> route_label(reading.route)
-      <> ", "
-      <> percent(reading.route_probability)
-      <> "."
-    _ ->
-      "The rules read this notice as: "
-      <> route_label(reading.route)
-      <> ". Jev was not asked: "
-      <> reading.detail
-      <> "."
-  })
+  add_event(
+    conn,
+    id,
+    reading.at,
+    Read(case reading.source {
+      "jev" ->
+        "Jev ("
+        <> reading.detail
+        <> ") read this notice as: "
+        <> route_label(reading.route)
+        <> ", "
+        <> percent(reading.route_probability)
+        <> "."
+      _ ->
+        "The rules read this notice as: "
+        <> route_label(reading.route)
+        <> ". Jev was not asked: "
+        <> reading.detail
+        <> "."
+    }),
+  )
   Ok(Nil)
 }
 
 fn percent(p: Float) -> String {
   int.to_string(float.round(p *. 100.0)) <> "%"
+}
+
+// --- the pursuit's log ---------------------------------------------------------
+
+/// One thing that happened to a pursuit: an event in its waggle log. The
+/// log is the `pursuit_events` table; the `pursuits` row is kept beside it
+/// as the current state, for lists and reminders.
+pub type Change {
+  Moved(from: String, to: String)
+  /// `role` is None on rows from before the log kept it, when the text did
+  /// not say.
+  FactsSet(role: option.Option(String), text: String)
+  Noted(text: String)
+  Read(text: String)
+  /// Answers about the notice, from Jev or the phrase rules.
+  Answered(answers: List(Answer), text: String)
+  /// The owner ticked a checklist item, or unticked it.
+  Ticked(item: String, done: Bool, text: String)
+}
+
+type EventRow {
+  EventRow(
+    row: Int,
+    event_id: String,
+    at: String,
+    kind: String,
+    from: String,
+    to: String,
+    text: String,
+    body: String,
+  )
+}
+
+fn rows(conn: Connection, id: String) -> Result(List(EventRow), sqlight.Error) {
+  sqlight.query(
+    "select id, event_id, at, kind, from_stage, to_stage, text, body
+     from pursuit_events where owner = ? and contract_id = ? order by id",
+    on: conn,
+    with: [sqlight.text(owner), sqlight.text(id)],
+    expecting: {
+      use row <- decode.field(0, decode.int)
+      use event_id <- decode.field(1, decode.string)
+      use at <- decode.field(2, decode.string)
+      use kind <- decode.field(3, decode.string)
+      use from <- decode.field(4, decode.string)
+      use to <- decode.field(5, decode.string)
+      use text <- decode.field(6, decode.string)
+      use body <- decode.field(7, decode.string)
+      decode.success(EventRow(
+        row:,
+        event_id:,
+        at:,
+        kind:,
+        from:,
+        to:,
+        text:,
+        body:,
+      ))
+    },
+  )
+}
+
+/// A pursuit's history as a waggle log. Each event written gets `now` as
+/// its time.
+pub fn log(conn: Connection, id: String, now: String) -> waggle.Log(Change) {
+  waggle.new_log(
+    read: fn() {
+      rows(conn, id)
+      |> result.map(contents)
+      |> result.map_error(fn(e) { waggle.ReadFailed(e.message) })
+    },
+    write: fn(logged: Logged(Change)) {
+      let #(kind, from, to, text, body) = to_row(logged.event)
+      sqlight.query(
+        "insert into pursuit_events
+           (owner, contract_id, at, kind, from_stage, to_stage, text,
+            event_id, body)
+         values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        on: conn,
+        with: [
+          sqlight.text(owner),
+          sqlight.text(id),
+          sqlight.text(now),
+          sqlight.text(kind),
+          sqlight.text(from),
+          sqlight.text(to),
+          sqlight.text(text),
+          sqlight.text(logged.id),
+          sqlight.text(body),
+        ],
+        expecting: decode.success(Nil),
+      )
+      |> result.replace(Nil)
+      |> result.map_error(fn(e) { waggle.WriteFailed(e.message) })
+    },
+  )
+}
+
+fn contents(rows: List(EventRow)) -> waggle.Contents(Change) {
+  let read =
+    list.index_map(rows, fn(r, i) {
+      let id = case r.event_id {
+        // A row from before the log: its row number stands in.
+        "" -> "row-" <> int.to_string(r.row)
+        id -> id
+      }
+      let at = millis(r.at)
+      case from_row(r) {
+        Ok(change) -> Ok(Logged(id:, at:, n: i + 1, event: change))
+        Error(reason) -> Error(waggle.Skipped(id:, at:, n: i + 1, reason:))
+      }
+    })
+  waggle.Contents(events: result.values(read), skipped: {
+    use r <- list.filter_map(read)
+    case r {
+      Error(skipped) -> Ok(skipped)
+      Ok(_) -> Error(Nil)
+    }
+  })
+}
+
+fn millis(at: String) -> Int {
+  case timestamp.parse_rfc3339(at) {
+    Ok(t) -> {
+      let #(seconds, nanos) = timestamp.to_unix_seconds_and_nanoseconds(t)
+      seconds * 1000 + nanos / 1_000_000
+    }
+    Error(Nil) -> 0
+  }
+}
+
+fn to_row(change: Change) -> #(String, String, String, String, String) {
+  case change {
+    Moved(from:, to:) -> #("stage", from, to, "", "")
+    FactsSet(role:, text:) -> #("facts", "", "", text, case role {
+      option.Some(role) ->
+        json.to_string(json.object([#("role", json.string(role))]))
+      option.None -> ""
+    })
+    Noted(text) -> #("note", "", "", text, "")
+    Read(text) -> #("reading", "", "", text, "")
+    Answered(answers:, text:) -> #(
+      "answer",
+      "",
+      "",
+      text,
+      json.to_string(json.array(answers, pursuit_guide.answer_to_json)),
+    )
+    Ticked(item:, done:, text:) -> #(
+      "decision",
+      "",
+      "",
+      text,
+      json.to_string(
+        json.object([#("item", json.string(item)), #("done", json.bool(done))]),
+      ),
+    )
+  }
+}
+
+fn from_row(r: EventRow) -> Result(Change, String) {
+  case r.kind {
+    "stage" -> Ok(Moved(from: r.from, to: r.to))
+    "facts" ->
+      case r.body {
+        "" -> Ok(FactsSet(role: role_in(r.text), text: r.text))
+        _ ->
+          read_body(r.body, decode.at(["role"], decode.string))
+          |> result.map(fn(role) {
+            FactsSet(role: option.Some(role), text: r.text)
+          })
+      }
+    "note" -> Ok(Noted(r.text))
+    "reading" -> Ok(Read(r.text))
+    "answer" ->
+      read_body(r.body, decode.list(pursuit_guide.answer_decoder()))
+      |> result.map(Answered(_, text: r.text))
+    "decision" ->
+      read_body(r.body, {
+        use item <- decode.field("item", decode.string)
+        use done <- decode.field("done", decode.bool)
+        decode.success(#(item, done))
+      })
+      |> result.map(fn(ticked) { Ticked(ticked.0, ticked.1, r.text) })
+    kind -> Error("No such kind of event: " <> kind)
+  }
+}
+
+fn read_body(body: String, decoder: decode.Decoder(a)) -> Result(a, String) {
+  json.parse(body, decoder)
+  |> result.replace_error("Its body could not be read: " <> body)
+}
+
+/// The role in the text of a facts event written before the log kept it.
+fn role_in(text: String) -> option.Option(String) {
+  case
+    string.contains(text, "Role: prime contractor."),
+    string.contains(text, "Role: subcontractor."),
+    string.contains(text, "Role: not set.")
+  {
+    True, _, _ -> option.Some("prime")
+    _, True, _ -> option.Some("sub")
+    _, _, True -> option.Some("")
+    _, _, _ -> option.None
+  }
+}
+
+/// What the log folds into: what the guide needs.
+pub type Guided {
+  Guided(
+    stage: String,
+    role: String,
+    answers: dict.Dict(String, Answer),
+    done: Set(String),
+  )
+}
+
+pub fn start() -> Guided {
+  Guided(stage: "", role: "", answers: dict.new(), done: set.new())
+}
+
+pub fn apply(state: Guided, change: Change) -> Guided {
+  case change {
+    Moved(to:, ..) -> Guided(..state, stage: to)
+    FactsSet(role: option.Some(role), ..) -> Guided(..state, role:)
+    Answered(answers:, ..) ->
+      Guided(
+        ..state,
+        answers: list.fold(answers, state.answers, fn(kept, answer) {
+          dict.upsert(kept, answer.requirement, fn(old) {
+            case old {
+              option.Some(old) -> pursuit_guide.prefer(old, answer)
+              option.None -> answer
+            }
+          })
+        }),
+      )
+    Ticked(item:, done: True, ..) ->
+      Guided(..state, done: set.insert(state.done, item))
+    Ticked(item:, done: False, ..) ->
+      Guided(..state, done: set.delete(state.done, item))
+    FactsSet(role: option.None, ..) | Noted(_) | Read(_) -> state
+  }
+}
+
+// --- the guide -------------------------------------------------------------------
+
+/// The text the phrase rules read, and what Jev is shown.
+pub fn notice_text(c: Contract) -> String {
+  c.title <> "\n" <> c.description
+}
+
+/// What Jev is shown: the notice, and nothing about the business.
+pub fn notice_state(c: Contract) -> Json {
+  json.object([
+    #("title", json.string(c.title)),
+    #("agency", json.string(c.agency)),
+    #("notice", json.string(c.description)),
+  ])
+}
+
+/// The seven narrow statements Jev judges about a notice.
+pub fn questions() -> List(#(String, jev.Question)) {
+  list.map(pursuit_guide.requirements, fn(r) { #(r.id, jev.Noul(r.statement)) })
+}
+
+fn guide_from(state: Guided, c: Contract, today: String) -> api.Guide {
+  let answers = case dict.values(state.answers) {
+    // Nothing asked yet: the rules read the notice now. Nothing is written.
+    [] ->
+      pursuit_guide.rules_answers(
+        notice_text(c),
+        "Jev has not been asked about this notice.",
+      )
+    answers -> answers
+  }
+  pursuit_guide.guide(
+    stage: state.stage,
+    role: state.role,
+    days_left: clock.days_until(today, c.deadline) |> option.from_result,
+    answers:,
+    done: set.to_list(state.done),
+  )
+}
+
+/// The guide now: the checklist and next step for the pursuit's stage.
+pub fn guide(conn: Connection, p: Pursuit, today: String) -> api.Guide {
+  let state =
+    rows(conn, p.contract.id)
+    |> result.unwrap([])
+    |> contents
+    |> fn(c) { waggle.fold(c.events, start(), apply) }
+  guide_from(
+    Guided(..state, stage: slug(p.stage), role: p.role),
+    p.contract,
+    today,
+  )
+}
+
+/// The guide as it stood right after event `n` of the history, on that
+/// event's day.
+pub fn guide_at(
+  conn: Connection,
+  id: String,
+  n: Int,
+) -> Result(api.Guide, Refusal) {
+  use p <- result.try(get(conn, id) |> result.replace_error(NotTracked))
+  let found =
+    rows(conn, id)
+    |> result.unwrap([])
+    |> list.drop(n - 1)
+    |> list.first
+  case n >= 1, found {
+    True, Ok(row) -> {
+      use state <- result.try(
+        waggle.state_at(log(conn, id, row.at), start(), apply, n)
+        |> result.map_error(fn(e) { Invalid(waggle.describe_log_error(e)) }),
+      )
+      let day = case string.length(row.at) >= 10 {
+        True -> string.slice(row.at, 0, 10)
+        False -> clock.today()
+      }
+      Ok(guide_from(state, p.contract, day))
+    }
+    _, _ ->
+      Error(Invalid(
+        "This pursuit's history has no event " <> int.to_string(n) <> ".",
+      ))
+  }
+}
+
+/// Read the notice for the checklist again: Jev with a key, the phrase
+/// rules without one or when Jev's call fails. Either way the answers are
+/// written to the log, and Jev's are kept over the rules' later on.
+pub fn ask(
+  conn: Connection,
+  id: String,
+  key: option.Option(String),
+  now: String,
+) -> Result(Nil, Refusal) {
+  use p <- result.try(get(conn, id) |> result.replace_error(NotTracked))
+  let rules = fn(why) {
+    let answers = pursuit_guide.rules_answers(notice_text(p.contract), why)
+    Answered(
+      answers:,
+      text: "The rules read the notice for the checklist. "
+        <> why
+        <> " "
+        <> found(answers),
+    )
+  }
+  let change = case key {
+    option.None -> rules("Jev is off: TYPESAFE_API_KEY is not set.")
+    option.Some(key) ->
+      case ask_jev(conn, key, p.contract) {
+        Ok(#(model, answers)) ->
+          Answered(
+            answers:,
+            text: "Jev ("
+              <> model
+              <> ") read the notice for the checklist. "
+              <> found(answers),
+          )
+        Error(e) -> rules("Jev's call failed: " <> jev.describe_error(e) <> ".")
+      }
+  }
+  use <- db.transaction(conn)
+  add_event(conn, id, now, change)
+  touch(conn, id, now)
+  Ok(Nil)
+}
+
+/// Jev's answers to the checklist questions about one notice, and the model
+/// that gave them. `make eval-guide` asks the same way.
+pub fn ask_jev(
+  conn: Connection,
+  key: String,
+  c: Contract,
+) -> Result(#(String, List(Answer)), jev.JevError) {
+  use reply <- result.try(jev.ask(
+    conn,
+    key,
+    "Guide: " <> c.id,
+    notice_state(c),
+    questions(),
+  ))
+  use answers <- result.map(
+    list.try_map(pursuit_guide.requirements, fn(r) {
+      case dict.get(reply.answers, r.id) {
+        Ok(jev.NoulAnswer(probability)) ->
+          Ok(pursuit_guide.Answer(
+            requirement: r.id,
+            probability:,
+            source: "jev",
+            model: reply.model,
+            why: "",
+          ))
+        _ -> Error(jev.BadReply("no answer about " <> r.id))
+      }
+    }),
+  )
+  #(reply.model, answers)
+}
+
+fn found(answers: List(Answer)) -> String {
+  case
+    list.filter(answers, fn(a) { a.probability >=. pursuit_guide.check_at })
+  {
+    [] -> "Nothing for the list."
+    some -> string.join(list.map(some, pursuit_guide.describe), "; ") <> "."
+  }
+}
+
+/// Tick a checklist item, or untick it. The same tick again writes nothing.
+pub fn tick(
+  conn: Connection,
+  id: String,
+  item: String,
+  done: Bool,
+  now: String,
+) -> Result(Nil, Refusal) {
+  use _ <- result.try(get(conn, id) |> result.replace_error(NotTracked))
+  use r <- result.try(
+    pursuit_guide.requirement(item)
+    |> result.replace_error(Invalid(
+      "There is no checklist item " <> item <> ".",
+    )),
+  )
+  let state =
+    rows(conn, id)
+    |> result.unwrap([])
+    |> contents
+    |> fn(c) { waggle.fold(c.events, start(), apply) }
+  case set.contains(state.done, item) == done {
+    True -> Ok(Nil)
+    False -> {
+      use <- db.transaction(conn)
+      add_event(
+        conn,
+        id,
+        now,
+        Ticked(item:, done:, text: case done {
+          True -> "Done: " <> r.item <> "."
+          False -> "Not done after all: " <> r.item <> "."
+        }),
+      )
+      touch(conn, id, now)
+      Ok(Nil)
+    }
+  }
 }
 
 // --- JSON --------------------------------------------------------------------
@@ -799,5 +1246,6 @@ pub fn detail_json(conn: Connection, p: Pursuit, today: String) -> Json {
     #("pursuit", to_json(p, today)),
     #("events", json.array(events(conn, p.contract.id), event_to_json)),
     #("readings", json.array(readings(conn, p.contract.id), reading_to_json)),
+    #("guide", api.guide_to_json(guide(conn, p, today))),
   ])
 }

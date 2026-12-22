@@ -82,13 +82,16 @@ create table if not exists pursuits (
   reminded_2 integer not null default 0,
   created_at text not null, updated_at text not null,
   primary key (owner, contract_id)) without rowid;
--- The history of a pursuit: every stage move, change of facts, note and
--- reading, in the order they happened.
+-- The history of a pursuit: every stage move, change of facts, note,
+-- reading, answer about the notice and ticked item, in the order they
+-- happened. It is the pursuit's waggle log (vindor/pursuit). `event_id` is
+-- waggle's id ('' on rows from before), `body` the event's JSON.
 create table if not exists pursuit_events (
   id integer primary key autoincrement,
   owner text not null, contract_id text not null, at text not null,
   kind text not null, from_stage text not null, to_stage text not null,
-  text text not null);
+  text text not null, event_id text not null default '',
+  body text not null default '');
 create index if not exists pursuit_events_of
   on pursuit_events (owner, contract_id, id);
 -- What the matcher said about a tracked notice at a moment in time, kept so
@@ -262,6 +265,30 @@ pub fn migrate(conn: Connection) -> Result(Nil, sqlight.Error) {
     )
   })
   |> result.try(fn(_) { migrate_open_candidates(conn) })
+  |> result.try(fn(_) { migrate_pursuit_events(conn) })
+}
+
+/// A pursuit's history became its waggle log (T338).
+fn migrate_pursuit_events(conn: Connection) -> Result(Nil, sqlight.Error) {
+  let have =
+    sqlight.query(
+      "select name from pragma_table_info('pursuit_events')",
+      on: conn,
+      with: [],
+      expecting: decode.at([0], decode.string),
+    )
+    |> result.unwrap([])
+  [
+    #("event_id", "text not null default ''"),
+    #("body", "text not null default ''"),
+  ]
+  |> list.filter(fn(column) { !list.contains(have, column.0) })
+  |> list.try_each(fn(column) {
+    sqlight.exec(
+      "alter table pursuit_events add column " <> column.0 <> " " <> column.1,
+      conn,
+    )
+  })
 }
 
 /// The cited-record and shared-need signals, added after the first version.

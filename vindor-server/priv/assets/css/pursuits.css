@@ -56,6 +56,13 @@
 .pursuit-reading dt { color: var(--ui-muted); }
 .pursuit-reading dd { margin: 0; color: var(--ui-ink-2); }
 
+/* What the notice asks for: the next step, then one ruled row per item. */
+.pursuit-guide-next { color: var(--ui-ink); font-size: var(--ui-text-md); }
+.pursuit-checklist { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--ui-border); }
+.pursuit-check { padding: var(--ui-space-sm) 0; border-bottom: 1px solid var(--ui-border); }
+.pursuit-check-why { margin: var(--ui-space-2xs) 0 0 1.75rem; color: var(--ui-muted); font-size: var(--ui-text-sm); }
+.pursuit-check-check .ui-checkbox-text { color: var(--ui-ink-2); }
+
 /* History: a timeline, newest first. A dot per entry on a line down the
    left; stage moves take the primary colour, notes read in full ink. */
 .pursuit-note-box { padding-bottom: var(--ui-space-sm); border-bottom: 1px solid var(--ui-border); }
@@ -86,7 +93,8 @@
 .pursuit-event-text { color: var(--ui-ink-2); }
 .pursuit-event-stage .pursuit-event-text { color: var(--ui-ink); font-weight: var(--ui-weight-medium); }
 .pursuit-event-note .pursuit-event-text { color: var(--ui-ink); white-space: pre-wrap; }
-.pursuit-event-reading .pursuit-event-text, .pursuit-event-facts .pursuit-event-text { color: var(--ui-muted); }
+.pursuit-event-reading .pursuit-event-text, .pursuit-event-facts .pursuit-event-text,
+.pursuit-event-answer .pursuit-event-text { color: var(--ui-muted); }
 
 @media (max-width: 640px) {
   .pursuit-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
