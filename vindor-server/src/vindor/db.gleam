@@ -132,6 +132,13 @@ create index if not exists open_candidates_rank
   on open_candidates (signal_count desc, end_date);
 create index if not exists open_candidates_agency
   on open_candidates (agency, signal_count desc, end_date);
+-- Jev's reading of what an open candidate is mainly for
+-- (`vindor/candidates/reading`): one of its option keys, and how sure it is.
+-- Its own table, so the daily rebuild of open_candidates keeps it.
+create table if not exists candidate_readings (
+  piid text not null, office_code text not null,
+  mainly_for text not null, confidence real not null,
+  primary key (piid, office_code));
 "
 
 pub fn open(path: String) -> Result(Connection, sqlight.Error) {

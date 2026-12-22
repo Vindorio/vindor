@@ -26,7 +26,7 @@ DB = vindor-server/vindor.db
 # Where a checkout of ui_system is, for `make ui-css` and `make vendor-ui`.
 UI_SYSTEM ?= $(HOME)/github/_gleam/ui_system
 
-.PHONY: import-unsubscribes run dev model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest replay backfill import-log picks numbers sources graph graph-vectors graph-check graph-pack browser-check
+.PHONY: import-unsubscribes run dev model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go candidates-read candidates-read-go stats-data stats-suggest replay backfill import-log picks numbers sources graph graph-vectors graph-check graph-pack browser-check
 
 run: $(MODEL) $(BUNDLE)
 	cd vindor-server && $(GLEAM) run
@@ -193,6 +193,14 @@ leads: $(MODEL)
 # Ask Jev and print the board. Refused above VINDOR_LEADS_MAX_USD (0.25).
 leads-go: $(MODEL)
 	cd vindor-server && VINDOR_LEADS_GO=1 $(GLEAM) run -m vindor/matching/leads
+
+# What Jev reading each open candidate would cost: a dry run that sends nothing.
+candidates-read:
+	cd vindor-server && $(GLEAM) run -m vindor/candidates/reading
+
+# Ask Jev what each open candidate is mainly for. Refused above VINDOR_CANDIDATES_MAX_USD (0.30).
+candidates-read-go:
+	cd vindor-server && VINDOR_CANDIDATES_GO=1 $(GLEAM) run -m vindor/candidates/reading
 
 # Fetch the open data behind the Stats pages into vindor-server/stats.db. `make reset`
 # does not touch that file.

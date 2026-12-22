@@ -95,10 +95,13 @@ Before it runs:
 1. A hand-checked sample of 50 awards with the right answer, kept in the repo.
 2. A dry run that prints the request count and token estimate (`jev.estimate_tokens`) and asks
    nothing.
-3. The owner's yes with the dollar figure. Estimate: about 300 tokens a request, so 18,825
-   requests is about 5.7 million tokens, **about $0.24** at $0.042 a million, from the $4.99
-   prepaid balance that cannot be topped up. The dry run gives the real figure. Answers are
-   cached; asking again is free.
+3. The owner's yes with the dollar figure. The dry run (`make candidates-read`, 2026-12-22):
+   18,825 awards read as 18,068 distinct requests (awards with the same words are asked once),
+   about 8.27 million input tokens, **about $0.35** at $0.042 a million, from the $4.99
+   prepaid balance that cannot be topped up. The first guess of 300 tokens a request
+   ($0.24) was low: the six option descriptions ride on every request. Answers are cached;
+   asking again is free. Answers are kept in `candidate_readings`, by award, so the daily
+   rebuild of the candidates does not wipe them.
 4. After the run, the screen shows the sample agreement ("agreed with the hand check on 44 of
    50"). If it agrees on fewer than 40 of 50, the reading is not shown and the question is
    rewritten.
