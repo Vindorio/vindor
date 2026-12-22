@@ -1,5 +1,6 @@
 //// The Stats screens: an overview of six procurement statistics problems,
-//// one page per problem, the list of sources and the review queue.
+//// one page per problem, the open-source candidates (`stats/open_source`),
+//// the list of sources and the review queue.
 ////
 //// Every problem page is the same renderer over a document the server
 //// builds (`stats/doc`). A value the server could not state arrives as
@@ -24,6 +25,7 @@ import remote.{type Remote, Failed, Loaded, Loading, NotAsked}
 import route.{type StatsRoute}
 import rsvp
 import site
+import stats/open_source
 import ui/chart
 import ui/kit
 import ui_system/alert
@@ -38,6 +40,7 @@ import ui_system/prose
 import ui_system/role
 import ui_system/table
 import ui_system/tag
+import vindor_core/api/open_candidates.{type Listing}
 import vindor_core/api/stats.{
   type Card, type Document, type Figure, type Index, type Review, type Source,
   type Unit, type Value,
@@ -51,6 +54,8 @@ pub type Model {
     pages: Dict(String, Remote(Document)),
     sources: Remote(List(Source)),
     review: Remote(List(Review)),
+    /// The contracts the public could build in the open.
+    open_source: Remote(Listing),
     /// The review page shows one page's items, or all of them when "".
     filter: String,
     /// The group whose answer is on its way to the server, or "".
@@ -74,6 +79,7 @@ pub type Msg {
   ApiReturnedPage(String, Result(Document, rsvp.Error(String)))
   ApiReturnedSources(Result(List(Source), rsvp.Error(String)))
   ApiReturnedReview(Result(List(Review), rsvp.Error(String)))
+  ApiReturnedOpenSource(Result(Listing, rsvp.Error(String)))
 }
 
 pub fn init() -> Model {
@@ -83,6 +89,7 @@ pub fn init() -> Model {
     pages: dict.new(),
     sources: NotAsked,
     review: NotAsked,
+    open_source: NotAsked,
     filter: "",
     saving: "",
     not_saved: "",
@@ -133,6 +140,20 @@ pub fn enter(model: Model, screen: StatsRoute) -> #(Model, Effect(Msg)) {
           rsvp.get(
             "/api/stats/sources",
             rsvp.expect_json(doc.sources_decoder(), ApiReturnedSources),
+          ),
+        )
+        False -> #(model, effect.none())
+      }
+    route.OpenSource ->
+      case wanted(model.open_source) {
+        True -> #(
+          Model(..model, open_source: Loading),
+          rsvp.get(
+            "/api/open-candidates?limit=" <> int.to_string(open_source.limit),
+            rsvp.expect_json(
+              open_candidates.listing_decoder(),
+              ApiReturnedOpenSource,
+            ),
           ),
         )
         False -> #(model, effect.none())
@@ -227,6 +248,10 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     )
     ApiReturnedReview(result) -> #(
       Model(..model, review: settle(result)),
+      effect.none(),
+    )
+    ApiReturnedOpenSource(result) -> #(
+      Model(..model, open_source: settle(result)),
       effect.none(),
     )
     UserGaveVerdict(id:, answer:) -> #(
@@ -360,6 +385,7 @@ pub fn view(model: Model) -> Element(Msg) {
           )),
           neighbours(titles(model), route.slug(problem)),
         ])
+      route.OpenSource -> open_source.view(model.open_source)
       route.Sources -> remote_view(model.sources, sources_page)
       route.Review ->
         remote_view(model.review, review_page(_, model.filter, titles(model)))

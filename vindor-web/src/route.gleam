@@ -23,6 +23,9 @@ pub type Route {
 pub type StatsRoute {
   Overview
   Problem(Problem)
+  /// Live federal software contracts ranked by how much of an opening they
+  /// leave for an open-source replacement.
+  OpenSource
   Sources
   Review
   /// One review item's own page: the rule and the rows it touched.
@@ -95,6 +98,7 @@ pub fn parse(uri: Uri) -> Route {
     ["alternatives"] -> Alternatives
     ["alternatives", id] -> Alternative(id:)
     ["stats"] -> Stats(Overview)
+    ["stats", "open-source"] -> Stats(OpenSource)
     ["stats", "sources"] -> Stats(Sources)
     ["stats", "review"] -> Stats(Review)
     ["stats", "review", id] -> Stats(ReviewItem(id:))
@@ -119,6 +123,7 @@ pub fn to_path(route: Route) -> String {
     Alternative(id:) -> "/alternatives/" <> id
     Stats(Overview) -> "/stats"
     Stats(Problem(problem)) -> "/stats/" <> slug(problem)
+    Stats(OpenSource) -> "/stats/open-source"
     Stats(Sources) -> "/stats/sources"
     Stats(Review) -> "/stats/review"
     Stats(ReviewItem(id:)) -> "/stats/review/" <> id
