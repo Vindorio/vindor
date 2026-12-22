@@ -77,7 +77,10 @@ The two local models are the ones `llmfit` 1.1.22 ranked highest for this machin
 4. Install a local model server, pull the two local models, run E1.
 5. E4 sweep and the report: `make eval` writes `docs/eval-report.md`.
 6. Grow E2 and E3 to about 50 rows each and run every contender on them.
-7. Optional: tier 3 with a hosted LLM, after an estimate.
+7. Optional: tier 3 with a hosted LLM, after an estimate. Estimated 2026-12-22 in
+   `docs/estimates/tier3-hosted-llm.md`: no-go until tier 1 improves, since E4's final
+   accuracy already assumes every handed pair is right and still misses 95%. Model if it
+   goes ahead: Claude Haiku 5.5, about $0.003 for the 200-pair eval.
 
 ## Done when
 `docs/eval-report.md` names one contender per tier and one threshold, or says that none
