@@ -3,6 +3,7 @@
 //// GET  /api/status                      what's loaded, and whether Jev is live
 //// GET  /api/profile, PUT /api/profile   the business the matches are for
 //// GET  /api/matches?limit=12            contracts ranked by Jev
+//// POST /api/matches?limit=12            the same, for a profile in the body (stored nowhere)
 //// GET  /api/search?q=…&kind=contract    vector search (kind: contract | partner)
 //// GET  /api/monitor?after=N             the Monitor tab: stats and new events
 //// GET  /api/pursuits                    every tracked notice with its stage
@@ -286,9 +287,10 @@ fn arrivals(req: Request, ctx: Context, next: fn() -> Response) -> Response {
   }
 }
 
-/// A write on the public copy. Two get through, to handlers that then ask
-/// who is signed in: saving your profile and publishing it. Both must come
-/// from this site's own pages.
+/// A write on the public copy. Matching a sent profile gets through for
+/// anyone; the member writes (profile, going, follow, team) only when
+/// sign-in is set up, to handlers that then ask who is signed in. All must
+/// come from this site's own pages.
 fn public_write(req: Request, path: List(String), ctx: Context) -> Response {
   let members = case req.method, path {
     http.Put, ["profile"] | http.Post, ["me", "profile"] -> True
@@ -301,7 +303,12 @@ fn public_write(req: Request, path: List(String), ctx: Context) -> Response {
     -> True
     _, _ -> False
   }
-  case members && option.is_some(ctx.atproto), same_origin(req) {
+  // Matching a profile the page sends needs no account and stores nothing.
+  let anyone = case req.method, path {
+    http.Post, ["matches"] -> True
+    _, _ -> False
+  }
+  case anyone || { members && option.is_some(ctx.atproto) }, same_origin(req) {
     True, True -> api(req, path, ctx)
     True, False -> {
       drain(req)
@@ -375,6 +382,7 @@ fn api(req: Request, path: List(String), ctx: Context) -> Response {
     http.Get, ["profile"] -> get_profile(conn, who)
     http.Put, ["profile"] -> put_profile(req, conn, who)
     http.Get, ["matches"] -> matches(req, conn, ctx, who)
+    http.Post, ["matches"] -> post_matches(req, conn, ctx, who)
     http.Get, ["search"] -> search(req, conn, ctx)
     http.Get, ["monitor"] -> monitor(req, conn, ctx)
     http.Post, ["jev", "ping"] -> ping(conn, ctx)
@@ -613,15 +621,7 @@ fn put_profile(
   case decode.run(body, db.partner_decoder()) {
     Error(_) -> error(400, "a profile needs at least name and capabilities")
     Ok(p) -> {
-      let p =
-        db.Partner(
-          ..p,
-          name: string.slice(string.trim(p.name), 0, 200),
-          capabilities: string.slice(p.capabilities, 0, 4000),
-          naics: clean(p.naics, string.trim),
-          certifications: clean(p.certifications, string.lowercase),
-          states: clean(p.states, string.uppercase),
-        )
+      let p = clean_profile(p)
       let saved = case who {
         Member(did:, ..) -> {
           let p = db.Partner(..p, did:)
@@ -641,6 +641,18 @@ fn put_profile(
   }
 }
 
+/// A profile as sent, trimmed and bounded. Anyone can send one.
+fn clean_profile(p: db.Partner) -> db.Partner {
+  db.Partner(
+    ..p,
+    name: string.slice(string.trim(p.name), 0, 200),
+    capabilities: string.slice(p.capabilities, 0, 4000),
+    naics: clean(p.naics, string.trim),
+    certifications: clean(p.certifications, string.lowercase),
+    states: clean(p.states, string.uppercase),
+  )
+}
+
 /// Trimmed, non-empty, and bounded: at most 20 items of 60 characters.
 /// Anyone signed in can send a profile, so its size is ours to cap.
 fn clean(items: List(String), f: fn(String) -> String) -> List(String) {
@@ -658,37 +670,77 @@ fn matches(
   ctx: Context,
   who: Viewer,
 ) -> Response {
+  case profile_of(conn, who) {
+    Error(Nil) -> error(409, "set a profile first")
+    Ok(#(profile, own)) ->
+      run_matches(req, conn, ctx, profile, own, ctx.jev_key())
+  }
+}
+
+/// Matches for a profile the page holds and sends in the body. Nothing
+/// about the sender is stored: the profile is matched and forgotten.
+fn post_matches(
+  req: Request,
+  conn: sqlight.Connection,
+  ctx: Context,
+  who: Viewer,
+) -> Response {
+  use body <- wisp.require_json(req)
+  case decode.run(body, db.partner_decoder()) {
+    Error(_) -> error(400, "a profile needs at least name and capabilities")
+    Ok(p) -> {
+      let did = case who {
+        Member(did:, ..) -> did
+        Owner -> db.local_did
+        Visitor -> ""
+      }
+      let profile = db.Partner(..clean_profile(p), did:)
+      // Jev is paid per question, so only the owner's own copy may spend it.
+      let key = case who {
+        Owner -> ctx.jev_key()
+        Member(..) | Visitor -> option.None
+      }
+      run_matches(req, conn, ctx, profile, True, key)
+    }
+  }
+}
+
+/// Run the matcher for a profile and answer with what it found. `limit`
+/// comes from the query: 12 unless asked, and 1 to 40.
+fn run_matches(
+  req: Request,
+  conn: sqlight.Connection,
+  ctx: Context,
+  profile: db.Profile,
+  own: Bool,
+  key: Option(String),
+) -> Response {
   let limit =
     list.key_find(wisp.get_query(req), "limit")
     |> result.try(int.parse)
     |> result.unwrap(12)
     |> int.clamp(1, 40)
-  case profile_of(conn, who) {
-    Error(Nil) -> error(409, "set a profile first")
-    Ok(#(profile, own)) -> {
-      let started = timestamp.system_time()
-      let found =
-        matcher.run(
-          conn,
-          profile,
-          ctx.model,
-          matcher.Options(
-            db_path: ctx.db_path,
-            key: ctx.jev_key(),
-            limit:,
-            only: option.None,
-            today: clock.today(),
-          ),
-        )
-      json.object([
-        #("profile", profile_json(profile, own)),
-        #("took_ms", json.int(since_ms(started))),
-        #("matches", json.array(found, matcher.to_json)),
-        #("tracked", json.array(pursuit.ids(conn), json.string)),
-      ])
-      |> ok
-    }
-  }
+  let started = timestamp.system_time()
+  let found =
+    matcher.run(
+      conn,
+      profile,
+      ctx.model,
+      matcher.Options(
+        db_path: ctx.db_path,
+        key:,
+        limit:,
+        only: option.None,
+        today: clock.today(),
+      ),
+    )
+  json.object([
+    #("profile", profile_json(profile, own)),
+    #("took_ms", json.int(since_ms(started))),
+    #("matches", json.array(found, matcher.to_json)),
+    #("tracked", json.array(pursuit.ids(conn), json.string)),
+  ])
+  |> ok
 }
 
 fn search(req: Request, conn: sqlight.Connection, ctx: Context) -> Response {

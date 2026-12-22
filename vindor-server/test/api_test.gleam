@@ -170,6 +170,88 @@ pub fn matches_read_back_test() {
   assert found.matches != []
 }
 
+/// A profile the page keeps in the browser is matched as its own, and the
+/// server keeps none of it: the stored profile is unchanged and no member
+/// profile is written.
+pub fn a_posted_profile_is_matched_and_not_stored_test() {
+  let ctx = context("posted-matches")
+  let before = read(ctx, get("/api/profile"), matches.profile_decoder())
+  let sent =
+    matches.Profile(
+      name: "Example Co",
+      capabilities: "Network monitoring software for federal data centers",
+      naics: ["541511"],
+      certifications: [],
+      states: [],
+      first_contract: True,
+      own: False,
+    )
+  let post = fn() {
+    simulate.request(http.Post, "/api/matches?limit=5")
+    |> simulate.json_body(matches.profile_body(sent))
+  }
+  let _ = read(ctx, post(), matches.matches_decoder())
+  // `Matches` leaves the profile out; it is read under its own key.
+  let profile =
+    read(ctx, post(), decode.at(["profile"], matches.profile_decoder()))
+  assert profile.name == "Example Co"
+  assert profile.own
+  assert read(ctx, get("/api/profile"), matches.profile_decoder()) == before
+  let assert Ok(conn) = sqlight.open(ctx.db_path)
+  let assert Ok([0]) =
+    sqlight.query(
+      "select count(*) from member_profiles",
+      on: conn,
+      with: [],
+      expecting: decode.at([0], decode.int),
+    )
+  let _ = sqlight.close(conn)
+}
+
+/// vindor.io is read-only and may run without sign-in. A visitor's page
+/// still gets matches for the profile it sends, and still cannot save one.
+pub fn the_public_copy_matches_a_sent_profile_without_sign_in_test() {
+  let ctx =
+    router.Context(..context("posted-public"), readonly: True, atproto: None)
+  let sent =
+    matches.Profile(
+      name: "Example Co",
+      capabilities: "Network monitoring software for federal data centers",
+      naics: ["541511"],
+      certifications: [],
+      states: [],
+      first_contract: True,
+      own: True,
+    )
+  let found =
+    read(
+      ctx,
+      simulate.request(http.Post, "/api/matches?limit=5")
+        |> simulate.json_body(matches.profile_body(sent)),
+      matches.matches_decoder(),
+    )
+  assert found.matches != []
+  let put =
+    router.handle(
+      simulate.request(http.Put, "/api/profile")
+        |> simulate.json_body(matches.profile_body(sent)),
+      ctx,
+    )
+  assert put.status == 403
+}
+
+pub fn a_posted_profile_without_capabilities_is_refused_test() {
+  let ctx = context("posted-matches-bad")
+  let body = json.object([#("name", json.string("Example Co"))])
+  let res =
+    router.handle(
+      simulate.request(http.Post, "/api/matches")
+        |> simulate.json_body(body),
+      ctx,
+    )
+  assert res.status == 400
+}
+
 /// A card Jev judged, with a partner, as the page reads it. Tests run with
 /// no Jev key, so the matches endpoint only ever sends rule-based cards; this
 /// one is built by hand and goes through the same encoder. It checks the
