@@ -13,10 +13,24 @@
   letter-spacing: -0.01em; line-height: var(--ui-leading-tight);
 }
 
+/* --- Page --- */
+
+/* Matches and Search: a page head, then playground panels. The results sit
+   in a panel as flat white cards on its grey. */
+.matches-actions { flex-wrap: wrap; }
+.match-list, .hit-list { margin-top: var(--ui-space-md); }
+.matches-page .kit-panel-body > .ui-stack > p,
+.results-count { margin: 0; }
+
 /* --- Profile --- */
 
-.profile-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--ui-space-md); }
-.profile-card .ui-card-content p { color: var(--ui-ink-2); font-size: var(--ui-text-md); }
+.profile { display: flex; flex-direction: column; gap: var(--ui-space-sm); }
+.profile-name {
+  font-size: var(--ui-text-xl); font-weight: var(--ui-weight-semibold);
+  letter-spacing: -0.01em; line-height: var(--ui-leading-tight); color: var(--ui-ink); margin: 0;
+}
+.profile-what { color: var(--ui-ink-2); font-size: var(--ui-text-md); max-width: 70ch; margin: 0; }
+.profile-buttons { margin-top: var(--ui-space-lg); }
 
 /* --- Match cards --- */
 
@@ -70,6 +84,7 @@
 
 /* --- Search --- */
 
+.search-page .segmented { margin-top: var(--ui-space-md); }
 .search-row .search-box { flex: 1 1 12rem; min-width: 0; }
 .search-go { flex: none; }
 

@@ -866,102 +866,108 @@ fn not_found(path: String) -> Element(Msg) {
 // Matches
 
 fn matches_view(model: Model) -> Element(Msg) {
-  stack.of(html.main, [class("matches-page"), stack.relaxed()], [
+  html.div([class("matches-page")], [
+    kit.page_head(
+      "Find",
+      "What to go after",
+      "The open notices closest to the business below, each with a route: "
+        <> "bid as prime, team up, or pass.",
+      [],
+    ),
     profile_view(model),
-    stack.stack([], [
-      cluster.cluster([class("matches-bar"), cluster.tight()], [
-        html.h2([class("section-title")], [html.text("What to go after")]),
-        html.span([class("spacer")], []),
-        cluster.cluster([cluster.tight()], [
-          button.button(
-            [
-              button.outline(),
-              button.small(),
-              event.on_click(UserToggledNumbers),
-            ],
-            [
-              html.text(case model.numbers {
-                True -> "Hide the numbers"
-                False -> "Show the numbers"
-              }),
-            ],
-          ),
-          case site.readonly() {
-            True -> element.none()
-            False ->
-              button.button(
-                [
-                  button.small(),
-                  event.on_click(UserClickedAskJev),
-                  attribute.disabled(model.matches == Loading),
-                ],
-                [
-                  html.text(case model.matches {
-                    Loading -> "Asking Jev…"
-                    _ -> "Ask Jev again"
-                  }),
-                ],
-              )
-          },
-        ]),
-      ]),
-      case model.matches {
-        NotAsked -> element.none()
-        Loading ->
-          html.p([class("muted")], [
-            // Without a key the rules rank; say Jev only when Jev is asked.
-            html.text(case model.status {
-              Some(Status(jev: "live", ..)) -> "Jev is reading each notice…"
-              _ -> "Finding the closest notices…"
+    kit.panel_with(
+      "Closest notices",
+      cluster.cluster([class("matches-actions"), cluster.tight()], [
+        button.button(
+          [
+            button.outline(),
+            button.small(),
+            event.on_click(UserToggledNumbers),
+          ],
+          [
+            html.text(case model.numbers {
+              True -> "Hide the numbers"
+              False -> "Show the numbers"
             }),
-          ])
-        Failed(why) -> failure(why)
-        // Nothing to rank: say why, not "0 closest contracts".
-        Loaded(Matches(matches: [], ..)) ->
-          html.p([class("muted no-open")], [
-            html.text(
-              "No open notices. Every notice this copy holds is past its "
-              <> "deadline or no longer listed.",
-            ),
-          ])
-        Loaded(m) ->
-          stack.stack([], [
-            stack.stack([stack.packed()], [
-              html.p([class("muted")], [
-                html.text(
-                  int.to_string(list.length(m.matches))
-                  <> " closest contracts, decided in "
-                  <> int.to_string(m.took_ms)
-                  <> " ms"
-                  <> agreement(m.matches),
-                ),
-              ]),
-              case model.numbers {
-                True ->
-                  html.p([class("muted small")], [
-                    html.text(
-                      "The numbers: each bar is the probability Jev gave that "
-                      <> "answer. A close call means the two most likely answers "
-                      <> "are within 20 points of each other.",
-                    ),
-                  ])
-                False -> element.none()
-              },
-            ]),
-            stack.stack(
-              [class("match-list")],
-              list.map(m.matches, fn(match) {
-                match_card(
-                  match,
-                  model.numbers,
-                  following(model, match.contract.id),
-                  going_view(model, match.contract.id),
-                )
+          ],
+        ),
+        case site.readonly() {
+          True -> element.none()
+          False ->
+            button.button(
+              [
+                button.small(),
+                event.on_click(UserClickedAskJev),
+                attribute.disabled(model.matches == Loading),
+              ],
+              [
+                html.text(case model.matches {
+                  Loading -> "Asking Jev…"
+                  _ -> "Ask Jev again"
+                }),
+              ],
+            )
+        },
+      ]),
+      [
+        case model.matches {
+          NotAsked -> element.none()
+          Loading ->
+            html.p([class("muted")], [
+              // Without a key the rules rank; say Jev only when Jev is asked.
+              html.text(case model.status {
+                Some(Status(jev: "live", ..)) -> "Jev is reading each notice…"
+                _ -> "Finding the closest notices…"
               }),
-            ),
-          ])
-      },
-    ]),
+            ])
+          Failed(why) -> failure(why)
+          // Nothing to rank: say why, not "0 closest contracts".
+          Loaded(Matches(matches: [], ..)) ->
+            html.p([class("muted no-open")], [
+              html.text(
+                "No open notices. Every notice this copy holds is past its "
+                <> "deadline or no longer listed.",
+              ),
+            ])
+          Loaded(m) ->
+            stack.stack([], [
+              stack.stack([stack.packed()], [
+                html.p([class("muted")], [
+                  html.text(
+                    int.to_string(list.length(m.matches))
+                    <> " closest contracts, decided in "
+                    <> int.to_string(m.took_ms)
+                    <> " ms"
+                    <> agreement(m.matches),
+                  ),
+                ]),
+                case model.numbers {
+                  True ->
+                    html.p([class("muted small")], [
+                      html.text(
+                        "The numbers: each bar is the probability Jev gave that "
+                        <> "answer. A close call means the two most likely answers "
+                        <> "are within 20 points of each other.",
+                      ),
+                    ])
+                  False -> element.none()
+                },
+              ]),
+              stack.stack(
+                [class("match-list")],
+                list.map(m.matches, fn(match) {
+                  match_card(
+                    match,
+                    model.numbers,
+                    following(model, match.contract.id),
+                    going_view(model, match.contract.id),
+                  )
+                }),
+              ),
+            ])
+        },
+      ],
+    ),
   ])
 }
 
@@ -980,47 +986,44 @@ fn profile_view(model: Model) -> Element(Msg) {
     Failed(why), _ -> failure(why)
     Loaded(_), True -> profile_form(model.draft)
     Loaded(p), False ->
-      card.of(html.section, [class("profile-card")], [
-        html.div([class("profile-head")], [
-          card.header([], [
-            card.eyebrow([], [
-              html.text(case p.own, model.can_edit, model.signin {
-                True, _, _ -> "Matching for"
-                False, True, _ -> "Sample business. Edit it to make it yours"
-                False, False, True ->
-                  "Sample business. Sign in to match for your own"
-                False, False, False -> "Sample business"
-              }),
-            ]),
-            card.title_of(html.h2, [], [html.text(p.name)]),
+      kit.panel_with(
+        case p.own, model.can_edit, model.signin {
+          True, _, _ -> "Matching for"
+          False, True, _ -> "Sample business. Edit it to make it yours"
+          False, False, True -> "Sample business. Sign in to match for your own"
+          False, False, False -> "Sample business"
+        },
+        case model.can_edit {
+          False -> element.none()
+          True ->
+            button.button(
+              [
+                button.outline(),
+                button.small(),
+                event.on_click(UserClickedEdit),
+              ],
+              [html.text("Edit")],
+            )
+        },
+        [
+          html.div([class("profile")], [
+            html.h2([class("profile-name")], [html.text(p.name)]),
+            html.p([class("profile-what")], [html.text(p.capabilities)]),
+            cluster.cluster(
+              [cluster.packed()],
+              list.flatten([
+                list.map(p.naics, fn(n) { chip("NAICS " <> n) }),
+                list.map(p.certifications, fn(c) { chip(string.uppercase(c)) }),
+                list.map(p.states, chip),
+                case p.first_contract {
+                  True -> [chip("first federal contract")]
+                  False -> []
+                },
+              ]),
+            ),
           ]),
-          case model.can_edit {
-            False -> element.none()
-            True ->
-              button.button(
-                [
-                  button.outline(),
-                  button.small(),
-                  event.on_click(UserClickedEdit),
-                ],
-                [html.text("Edit")],
-              )
-          },
-        ]),
-        card.content([], [html.p([], [html.text(p.capabilities)])]),
-        cluster.cluster(
-          [cluster.packed()],
-          list.flatten([
-            list.map(p.naics, fn(n) { chip("NAICS " <> n) }),
-            list.map(p.certifications, fn(c) { chip(string.uppercase(c)) }),
-            list.map(p.states, chip),
-            case p.first_contract {
-              True -> [chip("first federal contract")]
-              False -> []
-            },
-          ]),
-        ),
-      ])
+        ],
+      )
   }
 }
 
@@ -1045,9 +1048,8 @@ fn profile_form(d: Draft) -> Element(Msg) {
       },
     )
   }
-  card.of(html.section, [class("profile-card")], [
-    card.header([], [card.eyebrow([], [html.text("Matching for")])]),
-    stack.stack([], [
+  kit.panel("Matching for", [
+    stack.stack([class("profile-form")], [
       text_field("profile-name", "Name", d.name, "", UserEditedName),
       field.wired(
         [],
@@ -1088,7 +1090,7 @@ fn profile_form(d: Draft) -> Element(Msg) {
         [html.text("This would be our first federal contract")],
       ),
     ]),
-    card.footer([], [
+    cluster.cluster([class("profile-buttons"), cluster.tight()], [
       button.button([event.on_click(UserClickedSave)], [
         html.text("Save and ask Jev"),
       ]),
@@ -1313,11 +1315,15 @@ fn route_label(route: String) -> String {
 // Search
 
 fn search_view(model: Model) -> Element(Msg) {
-  stack.of(html.main, [class("search-page"), stack.relaxed()], [
-    card.of(html.section, [class("search-card")], [
-      card.header([], [
-        card.eyebrow([], [html.text("Vector search, on this computer")]),
-      ]),
+  html.div([class("search-page")], [
+    kit.page_head(
+      "Find",
+      "Search by meaning",
+      "Describe the work in your own words. The closest contracts, or the "
+        <> "businesses to partner with, come back even when the words differ.",
+      [],
+    ),
+    kit.panel("Vector search, on this computer", [
       cluster.cluster([class("search-row"), cluster.tight()], [
         input.container([input.large(), class("search-box")], [
           input.leading([], [icon.magnifying_glass([])]),
@@ -1367,8 +1373,8 @@ fn search_view(model: Model) -> Element(Msg) {
       Loading -> html.p([class("muted")], [html.text("Searching…")])
       Failed(why) -> failure(why)
       Loaded(r) ->
-        stack.stack([], [
-          html.p([class("muted")], [
+        kit.panel("Results", [
+          html.p([class("muted results-count")], [
             html.text(
               int.to_string(list.length(r.hits))
               <> " results in "
@@ -1477,22 +1483,31 @@ fn act(path: String) -> Effect(Msg) {
 // Views
 
 fn monitor_view(model: Model) -> Element(Msg) {
-  case model.monitor {
-    Loaded(m) ->
-      stack.stack([class("monitor")], [
-        health_panel(m.health),
-        actions(model),
-        case m.alerts.mail {
-          "" -> element.none()
-          _ -> alerts_panel(m.alerts)
-        },
-        jev_panel(m.jev),
-        vectors_panel(m.vectors),
-        feed(model.events),
-      ])
-    Failed(e) -> failure(e)
-    _ -> html.p([class("muted")], [html.text("Loading…")])
-  }
+  html.div([class("monitor-page")], [
+    kit.page_head(
+      "Work",
+      "Monitor",
+      "Whether each part of Vindor is working, what Jev and the vector "
+        <> "search have done, and every call as it happens.",
+      [],
+    ),
+    case model.monitor {
+      Loaded(m) ->
+        stack.stack([class("monitor")], [
+          health_panel(m.health),
+          actions(model),
+          case m.alerts.mail {
+            "" -> element.none()
+            _ -> alerts_panel(m.alerts)
+          },
+          jev_panel(m.jev),
+          vectors_panel(m.vectors),
+          feed(model.events),
+        ])
+      Failed(e) -> failure(e)
+      _ -> html.p([class("muted")], [html.text("Loading…")])
+    },
+  ])
 }
 
 // Health

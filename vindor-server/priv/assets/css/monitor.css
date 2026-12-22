@@ -4,6 +4,8 @@
    and colours the two hand-drawn marks, the check history and the column
    chart, with --ui-* tokens so they read in light and dark. */
 
+/* The page head, then playground panels in a stack: its gap spaces them. */
+.monitor > .kit-panel { margin-bottom: 0; }
 .monitor-actions .notice { font-size: var(--ui-text-sm); color: var(--ui-muted); }
 
 .verdict { align-items: center; }
