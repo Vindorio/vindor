@@ -40,6 +40,14 @@ const period_end = "2021-09-30"
 /// Action types that end a contract early: default, convenience, cause.
 pub const terminations = ["E", "F", "X"]
 
+/// Each termination action type and the kind it records, in the words FPDS
+/// uses ("TERMINATE FOR DEFAULT (COMPLETE OR PARTIAL)", and so on).
+pub const termination_kinds = [
+  #("E", "For default"),
+  #("F", "For convenience"),
+  #("X", "For cause"),
+]
+
 // --- requests -------------------------------------------------------------------
 
 /// The search filter. Only keys the API documents are sent: it ignores a key
@@ -1304,6 +1312,14 @@ pub fn ceiling_growth(history: History) -> Result(Float, Nil) {
 
 pub fn terminated(history: History) -> Bool {
   list.any(history.actions, fn(a) { list.contains(terminations, a.action_type) })
+}
+
+/// The termination actions on an award, earliest first.
+pub fn termination_actions(history: History) -> List(Action) {
+  list.filter(history.actions, fn(a) {
+    list.contains(terminations, a.action_type)
+  })
+  |> list.sort(fn(a, b) { string.compare(a.action_date, b.action_date) })
 }
 
 fn findings(conn: Connection) -> List(store.Finding) {

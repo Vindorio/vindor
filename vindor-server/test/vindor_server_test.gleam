@@ -1243,6 +1243,116 @@ pub fn federal_pages_test() {
   assert tile(page, "Firm fixed price") == doc.Share(1.0)
 }
 
+fn table_rows(page: doc.Document, title: String) -> List(List(doc.Value)) {
+  let assert Ok(table) = list.find(page.tables, fn(t) { t.title == title })
+  list.map(table.rows, fn(row) { list.map(row, fn(c) { c.value }) })
+}
+
+/// Growth is split by the reason recorded on each modification, over the
+/// awards whose growth is defined, and the types add up to the whole.
+pub fn growth_is_split_by_the_type_of_modification_test() {
+  use conn <- stats_memory
+  let assert Ok(award) = json.parse(award_sample, federal.award_decoder("A1"))
+  let assert Ok(#(actions, _)) =
+    json.parse(actions_sample, federal.actions_decoder())
+  let assert Ok(Nil) = federal.store_award(conn, award, actions, "now")
+  // No base action: its modifications are left out of the split.
+  let other = federal.Award(..award, id: "A2", piid: "X2")
+  let assert Ok(Nil) =
+    federal.store_award(conn, other, list.drop(actions, 1), "now")
+
+  let page = federal_pages.cost_overrun(conn)
+  assert table_rows(page, "Obligation growth, by type of modification")
+    == [
+      [
+        doc.Words("Supplemental agreement for work within scope"),
+        doc.Count(1),
+        doc.Count(1),
+        doc.Dollars(50.0),
+        doc.Share(0.5),
+      ],
+      [
+        doc.Words("Terminate for convenience (complete or partial)"),
+        doc.Count(1),
+        doc.Count(1),
+        doc.Dollars(0.0),
+        doc.Share(0.0),
+      ],
+      [
+        doc.Words("All modifications"),
+        doc.Count(2),
+        doc.Count(1),
+        doc.Dollars(50.0),
+        doc.Share(0.5),
+      ],
+    ]
+}
+
+/// Terminations are counted by kind, a kind with none shows zero, and each
+/// terminated award is listed with the date it was first terminated.
+pub fn terminations_are_counted_by_kind_test() {
+  use conn <- stats_memory
+  let assert Ok(award) = json.parse(award_sample, federal.award_decoder("A1"))
+  let assert Ok(#(actions, _)) =
+    json.parse(actions_sample, federal.actions_decoder())
+  let assert Ok(Nil) = federal.store_award(conn, award, actions, "now")
+  let other = federal.Award(..award, id: "A2", piid: "X2")
+  let assert Ok(Nil) =
+    federal.store_award(conn, other, list.drop(actions, 1), "now")
+  // A third award with no termination is not listed.
+  let assert Ok(Nil) =
+    federal.store_award(
+      conn,
+      federal.Award(..award, id: "A3", piid: "X3"),
+      list.take(actions, 2),
+      "now",
+    )
+
+  let page = federal_pages.contract_risk(conn)
+  assert table_rows(page, "Terminations, by kind")
+    == [
+      [
+        doc.Words("For default"),
+        doc.Words("E"),
+        doc.Count(0),
+        doc.Count(0),
+        doc.Dollars(0.0),
+      ],
+      [
+        doc.Words("For convenience"),
+        doc.Words("F"),
+        doc.Count(2),
+        doc.Count(2),
+        doc.Dollars(0.0),
+      ],
+      [
+        doc.Words("For cause"),
+        doc.Words("X"),
+        doc.Count(0),
+        doc.Count(0),
+        doc.Dollars(0.0),
+      ],
+    ]
+  let listed = table_rows(page, "Terminated awards")
+  assert list.map(listed, fn(row) { list.first(row) })
+    == [Ok(doc.Words("X1")), Ok(doc.Words("X2"))]
+  let assert [_, [_, _, _, kind, date, at_award, to_date]] = listed
+  assert kind == doc.Words("For convenience")
+  assert date == doc.Words("2021-03-01")
+  // No base action: nothing at award, not a guess.
+  assert at_award == doc.Words("—")
+  assert to_date == doc.Dollars(50.0)
+  let assert Ok(t) = list.find(page.tiles, fn(t) { t.label == "Terminated" })
+  assert string.contains(t.sub, "0 for default, 2 for convenience, 0 for cause")
+
+  // A cohort with no terminations has no termination tables.
+  use conn <- stats_memory
+  let assert Ok(Nil) =
+    federal.store_award(conn, award, list.take(actions, 2), "now")
+  let page = federal_pages.contract_risk(conn)
+  assert list.all(page.tables, fn(t) { t.title != "Terminated awards" })
+}
+
 /// The transaction file gives each award's ceiling at award: the value its
 /// one base action set.
 pub fn ceilings_come_from_the_base_action_test() {

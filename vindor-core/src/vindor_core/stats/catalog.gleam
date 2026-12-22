@@ -171,7 +171,7 @@ pub fn sources() -> List(Source) {
       format: "JSON API",
       access: Open("No key and no account."),
       verdict: Corrected(
-        "The starting list named reason_for_modification and ultimate_parent_uei. Neither is a USAspending field: terminations are action_type E, F and X, and the parent is recipient parent UEI.",
+        "The starting list named reason_for_modification and ultimate_parent_uei. Neither is a USAspending field: the reason for modification is action_type (terminations are E, F and X), and the parent is recipient parent UEI.",
       ),
       live: True,
       problems: ["cost-overrun", "contract-risk", "supply-chain"],
@@ -189,6 +189,13 @@ pub fn sources() -> List(Source) {
           Verified(
             "modification_number \"0\"",
             "https://api.usaspending.gov/api/v2/transactions/",
+          ),
+        ),
+        Fact(
+          "Reason for each modification",
+          Verified(
+            "action_type is the contract record's Reason for Modification (action_type_code in the transaction file): A additional work, B supplemental agreement within scope, C funding only, D change order, G exercise an option, K close out, and so on to Y",
+            usaspending_dictionary,
           ),
         ),
         Fact(
@@ -761,15 +768,18 @@ pub fn method_reviews() -> List(Review) {
       problem: "cost-overrun",
       kind: "method",
       title: "True cost overrun",
-      reason: "The page shows ceiling growth: each award's ceiling now against the ceiling its base action set, beside growth in obligations.",
+      reason: "The page shows ceiling growth: each award's ceiling now against the ceiling its base action set, beside growth in obligations. It splits that growth by the reason for modification the contracting officer recorded: options exercised, work added, change orders, funding and the rest.",
       count: 0,
       outcome: InApp,
-      links: [#("Ceiling growth", "/stats/cost-overrun")],
+      links: [
+        #("Ceiling growth", "/stats/cost-overrun"),
+        #("Growth by type of modification", "/stats/cost-overrun"),
+      ],
       reasons: [
         "A ceiling rises when work is added as well as when the same work costs more, and the record does not say which.",
-        "An option exercised as planned raises obligations without being an overrun, so neither measure is called overrun.",
+        "The recorded reason names the kind of change, such as an option exercised or a change order. It does not say whether the change was planned or fairly priced, so no type is called overrun.",
       ],
-      needs: "The reason for each modification, read from the contract file.",
+      needs: "The contract file for each change: what was added, and why.",
       detail: False,
     ),
     Review(
@@ -777,7 +787,7 @@ pub fn method_reviews() -> List(Review) {
       problem: "contract-risk",
       kind: "method",
       title: "A termination rate over all contracts",
-      reason: "The page counts terminations in its own cohort. It gives no rate for federal contracts as a whole.",
+      reason: "The page counts terminations in its own cohort, by kind, and lists each terminated award. It gives no rate for federal contracts as a whole.",
       count: 0,
       outcome: LeftOut,
       links: [#("Terminations in the cohort", "/stats/contract-risk")],

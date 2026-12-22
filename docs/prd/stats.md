@@ -36,7 +36,8 @@ Also `/stats` (overview), `/stats/sources` (every source with its verdict) and `
   contact details in the User-Agent).
 - **Corrections to the list we started from:** Austin and Chicago publish awarded contracts,
   not bids. The termination field is `action_type_code` (E, F, X), not
-  `reason_for_modification`. Parent UEI is not in the public SAM extract. FSRS was retired
+  `reason_for_modification`: it is USAspending's name for the contract record's Reason for
+  Modification. Parent UEI is not in the public SAM extract. FSRS was retired
   on 2025-03-08. The annual SAR ended after FY2023.
 
 ## Decisions
@@ -104,6 +105,11 @@ Also `/stats` (overview), `/stats/sources` (every source with its verdict) and `
   - a **suggestion** beside something a person answers, which changes no number;
   - a **model reading**: a figure with a "Model reading" badge, the question printed
     beside it, a confidence cutoff, and its agreement rate on a sample checked by hand.
+- Obligation growth is split by the reason for modification recorded on each action
+  (`action_type`), over the awards whose growth is defined, so the types add up to the
+  whole; terminations are counted by kind (E default, F convenience, X cause) and each
+  terminated award is listed (2026-12-22, T335). Code reads the recorded type: no model is
+  asked, and no type is called overrun.
 - A probability is put in words at the cutoffs TypeSafe suggests to start from: 0.7 and
   above reads as yes, 0.3 and below as no, anything between as unsure.
 
@@ -128,4 +134,5 @@ Also `/stats` (overview), `/stats/sources` (every source with its verdict) and `
 Kept on `/stats/review` as "Left out", each with two reasons and what would change it. The
 standing ones: a cutoff for "suspicious", any verdict on moral hazard against adverse
 selection, a structural test for common values, the population termination rate, quantity
-errors and payment timing, and the reason behind each modification.
+errors and payment timing, and whether a change was planned or fairly priced (the recorded
+reason for each modification is shown; what it cannot say is left out).
