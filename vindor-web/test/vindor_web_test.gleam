@@ -14,6 +14,7 @@ import vindor_core/api/matches.{
   type Profile, Profile, profile_body, profile_decoder,
 }
 import vindor_core/api/pursuit as pursuit_api
+import vindor_web
 
 pub fn main() -> Nil {
   gleeunit.main()
@@ -346,4 +347,41 @@ pub fn news_for_a_follower_reads_in_words_test() {
   assert string.contains(panel, "New on what you follow")
   assert string.contains(panel, "href=\"/alternatives/example-co\"")
   assert element.to_string(alternatives.news_panel([])) == ""
+}
+
+/// The public copy asks a visitor with no business of their own for one,
+/// before it shows any matches.
+pub fn a_visitor_without_a_business_is_asked_for_one_test() {
+  assert vindor_web.asks_for_business(
+    readonly: True,
+    own: False,
+    trying_sample: False,
+  )
+  // Once they have saved one, it is not asked again.
+  assert !vindor_web.asks_for_business(
+    readonly: True,
+    own: True,
+    trying_sample: False,
+  )
+}
+
+pub fn a_visitor_trying_the_sample_sees_matches_test() {
+  assert !vindor_web.asks_for_business(
+    readonly: True,
+    own: False,
+    trying_sample: True,
+  )
+}
+
+pub fn the_owners_own_copy_never_asks_for_a_business_test() {
+  assert !vindor_web.asks_for_business(
+    readonly: False,
+    own: False,
+    trying_sample: False,
+  )
+  assert !vindor_web.asks_for_business(
+    readonly: False,
+    own: True,
+    trying_sample: False,
+  )
 }
