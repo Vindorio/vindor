@@ -626,6 +626,10 @@ pub fn an_empty_trade_page_says_why_and_links_open_industries_nearby_test() {
   assert status == 200
   assert string.contains(page, "Why so few")
   assert string.contains(page, "GSA schedule")
+  assert string.contains(
+    page,
+    "<a href=\"/stats/open-source\">See which live software contracts the public could build in the open.</a>",
+  )
   assert string.contains(page, "Nearby industries with open contracts")
   assert string.contains(
     page,

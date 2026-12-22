@@ -452,6 +452,7 @@ fn why_so_few(nearby: List(Trade)) -> String {
   panel(
     "Why so few",
     "<p>Agencies buy much of this work without a public notice: they order from companies that already hold a contract vehicle, such as a GSA schedule or a governmentwide contract. Those orders don't appear on SAM.gov, so they can't appear here.</p>\n"
+      <> "<p><a href=\"/stats/open-source\">See which live software contracts the public could build in the open.</a></p>\n"
       <> case nearby {
       [] -> ""
       _ ->
