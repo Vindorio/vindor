@@ -57,6 +57,7 @@ fn listing_of(built: String, total: Int) -> open_candidates.Listing {
           #("one-way-in", "Not competed"),
         ],
         cited_entry: "",
+        buyers: [],
       ),
     ],
   )
@@ -168,6 +169,28 @@ pub fn how_it_was_counted_shows_the_codes_dates_and_the_json_test() {
   assert string.contains(html, "the rules of 1.")
   assert string.contains(html, "href=\"/api/open-candidates\"")
   assert !string.contains(html, "$")
+}
+
+pub fn the_shared_need_chip_opens_to_the_offices_that_buy_similar_work_test() {
+  let plain = listing("2026-12-22T03:00:00Z")
+  assert !string.contains(rendered(remote.Loaded(plain)), "<details")
+  let assert [candidate] = plain.candidates
+  let shared =
+    open_candidates.Listing(..plain, candidates: [
+      open_candidates.Candidate(
+        ..candidate,
+        signals: [#("shared_need", "3 other offices buy similar work")],
+        buyers: [
+          #("Test Office Two", "Department of Testing"),
+          #("Test Office Four", "Department of Testing"),
+        ],
+      ),
+    ])
+  let html = rendered(remote.Loaded(shared))
+  assert string.contains(html, "<details")
+  assert string.contains(html, "3 other offices buy similar work")
+  assert string.contains(html, "Test Office Two — Department of Testing")
+  assert string.contains(html, "Test Office Four")
 }
 
 pub fn a_filter_that_matches_nothing_says_so_test() {

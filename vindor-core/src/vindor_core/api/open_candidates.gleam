@@ -31,6 +31,9 @@ pub type Candidate {
     /// The alternatives-feed entry id behind the cited-record signal, for
     /// its link; "" without that signal.
     cited_entry: String,
+    /// With the shared-need signal, up to ten of the other offices that buy
+    /// similar work as `#(office name, agency)`, closest first; [] without.
+    buyers: List(#(String, String)),
   )
 }
 
@@ -94,6 +97,14 @@ pub fn candidate_to_json(candidate: Candidate) -> Json {
     #("end_date", json.string(candidate.end_date)),
     #("signals", json.array(candidate.signals, signal_to_json)),
     #("cited_entry", json.string(candidate.cited_entry)),
+    #("buyers", json.array(candidate.buyers, buyer_to_json)),
+  ])
+}
+
+pub fn buyer_to_json(buyer: #(String, String)) -> Json {
+  json.object([
+    #("name", json.string(buyer.0)),
+    #("agency", json.string(buyer.1)),
   ])
 }
 
@@ -146,6 +157,11 @@ pub fn candidate_decoder() -> decode.Decoder(Candidate) {
   use end_date <- decode.field("end_date", decode.string)
   use signals <- decode.field("signals", decode.list(signal_decoder()))
   use cited_entry <- decode.optional_field("cited_entry", "", decode.string)
+  use buyers <- decode.optional_field(
+    "buyers",
+    [],
+    decode.list(buyer_decoder()),
+  )
   decode.success(Candidate(
     piid:,
     office_code:,
@@ -159,7 +175,14 @@ pub fn candidate_decoder() -> decode.Decoder(Candidate) {
     end_date:,
     signals:,
     cited_entry:,
+    buyers:,
   ))
+}
+
+pub fn buyer_decoder() -> decode.Decoder(#(String, String)) {
+  use name <- decode.field("name", decode.string)
+  use agency <- decode.field("agency", decode.string)
+  decode.success(#(name, agency))
 }
 
 pub fn counts_decoder() -> decode.Decoder(Counts) {

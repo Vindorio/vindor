@@ -377,6 +377,28 @@ fn how_it_was_counted(listing: Listing) -> Element(msg) {
   ])
 }
 
+/// The shared-need chip, opening to the other offices that buy similar
+/// work: "Office name — Agency", closest first. A native disclosure, so no
+/// state.
+fn buyers(words: String, buyers: List(#(String, String))) -> Element(msg) {
+  html.details([class("candidate-buyers")], [
+    html.summary([], [kit.chip(words)]),
+    html.ul(
+      [],
+      list.map(buyers, fn(buyer) {
+        let text = case buyer.1 {
+          "" -> buyer.0
+          agency -> buyer.0 <> " — " <> agency
+        }
+        // Names in capitals read as small capitals, as in the office column.
+        html.li([attribute.classes([#("caps", kit.shouts(text))])], [
+          html.text(text),
+        ])
+      }),
+    ),
+  ])
+}
+
 fn candidate_row(candidate: Candidate) -> Element(msg) {
   let caps = fn(text: String) {
     attribute.classes([#("caps", kit.shouts(text))])
@@ -407,7 +429,14 @@ fn candidate_row(candidate: Candidate) -> Element(msg) {
               html.a([attribute.href(wcbt_entry_url(candidate.cited_entry))], [
                 kit.chip(signal.1),
               ])
-            False -> kit.chip(signal.1)
+            False ->
+              case
+                signal.0 == candidates.kind_code(candidates.Shared),
+                candidate.buyers
+              {
+                True, [_, ..] -> buyers(signal.1, candidate.buyers)
+                _, _ -> kit.chip(signal.1)
+              }
           }
         }),
       ),

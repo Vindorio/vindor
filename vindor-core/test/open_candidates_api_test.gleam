@@ -40,6 +40,10 @@ pub fn an_open_candidates_listing_reads_back_whole_test() {
             #("rebid_soon", "Ends 2027-09: rebid likely in 2027"),
           ],
           cited_entry: "",
+          buyers: [
+            #("NIH NCI", "Department of Health and Human Services (HHS)"),
+            #("Test Office Two", "Department of Testing"),
+          ],
         ),
       ],
     )
