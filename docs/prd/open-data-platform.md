@@ -1,7 +1,7 @@
 # Vindor is an open data platform
 
-Status: draft 2026-12-22, for the owner's review. Epic `T379`; the epics under "Work" are
-created when the owner approves. Related: the open stream (`docs/prd/open-stream-and-company-link.md`,
+Status: draft 2026-12-22, for the owner's review; "Later: the data hub" (D4 to D6) added the
+same day. Epic `T379`; the epics under "Work" and "Later" are created when the owner approves. Related: the open stream (`docs/prd/open-stream-and-company-link.md`,
 `T170`), the published vectors (`docs/vectors.md`), procurement stats (`docs/prd/stats.md`),
 open alternatives (`docs/prd/open-alternatives.md`), contracts the public could build in the
 open (`docs/prd/open-candidates.md`), entities (`docs/prd/entities.md`).
@@ -181,6 +181,57 @@ the owner approves. Order: D1, then D2 and D3 in either order. `T170` (the strea
 | D1 | `/data`: the catalog | a. The catalog in `vindor_core/api/catalog.gleam`: datasets, columns, sources, licence, decoder; the rule-1 test; `api_test` case for `/data/catalog.json`. b. `/data` and `/data/<dataset>` pages, in the sidebar, in robots and the sitemap, browser-check step at both widths. c. `catalog.json` as schema.org JSON-LD and DCAT-US, each checked once by hand against its validator; the fields used written into this document. d. README "Data" and "The contract graph" point at `/data`; `docs/vectors.md` becomes the first dataset page's how-to |
 | D2 | Every table downloadable | a. One publisher module with the recipe line, paging, CORS and limits; `/vectors/` moves onto it with no change of address or bytes. b. The graph datasets. c. The finder, candidates and judgement datasets. d. `scripts/fetch-dataset.sh` and `make data-check`; a test that a dataset fetched through the router round-trips. e. Counters on `/api/status`; `make data-pack`; the bandwidth price written here before any snapshot is served |
 | D3 | Nothing is thrown away | a. `gov_events`, written by the pull and ingest before any fold; `make replay` rebuilds `contracts`, `notice_facts` and `award_notices` from it. b. A week's measurement of rows and bytes a day, written here, and the retention decision. c. `notice_versions` and `notice_changes` datasets; "What changed" on a notice's page. d. The stream PRD (`T170`) re-read against the table and its cursor |
+
+## Later: the data hub (D4 to D6)
+
+Added 2026-12-22 from the owner's note on the Hermes board (card `t_356155a8`): "Vindor becomes
+a data hub where people can set up API keys, interact with an MCP and is a knowledge base. The
+data we generate and collect all goes towards improving our own model that actually completes
+filling out bids for you and helping your team."
+
+D1 to D3 make the data downloadable. D4 to D6 make it usable by people and agents who do not
+want the whole file. They come after D2, and none of them changes rule 2: **the downloads stay
+open, with no key and no sign-in.** A key buys a higher limit and a name on the requests, never
+access to data that is otherwise closed.
+
+- **D4. API keys.** A signed-in member (the AT Protocol account they already have) makes and
+  revokes keys on their account page. A key is a random token, stored hashed, shown once. It
+  raises the per-address limits of "Downloads" to per-key limits, and `/api/status` counts
+  requests per key. Anonymous use keeps working at the lower limits. No billing, no tiers: a
+  key that costs money is a pricing decision and waits for one written here.
+- **D5. An MCP server over the same data.** One endpoint (`/mcp`, streamable HTTP) whose tools
+  are the reads the site already has: search notices, read a notice with its facts and
+  first-timer signals, the six `io.vindor.gov.*` graph queries, open candidates, the catalog,
+  and "who does this kind of work" from the vectors. Read only. Each tool's answer is the
+  same JSON shape as its endpoint, defined once in `vindor_core/api/` with its decoder, and
+  `api_test` calls each tool through the router. Works without a key at the anonymous limits;
+  a key from D4 raises them. Member actions (going for this, teams) stay on the member's own
+  AT Protocol repository and are not MCP tools in this work.
+- **D6. A knowledge base.** What a reader or an agent needs to use the data well, in one place:
+  the dataset pages from D1, the rules each signal follows (why a notice is a fit, what a
+  recompete is, how open an office is), the glossary (set-aside, NAICS, PSC, IDV, sources
+  sought), and the how-tos. Written as pages under `/data` and served to D5 as a `search_docs`
+  tool over the same vectors the site uses. No chat box on the site in this work.
+
+| Id | Epic | Steps |
+|---|---|---|
+| D4 | API keys | a. Keys on the account page: make, list, revoke; hashed in `vindor.db`; per-key limits and counts on `/api/status`. b. The catalog and dataset pages say what a key changes and what it does not |
+| D5 | MCP | a. The MCP protocol version and the Gleam options read and written here first (spec as it stands; no library is assumed). b. `/mcp` with the read tools above, an `api_test` case per tool. c. A how-to on `/data` with one client configured by hand and checked |
+| D6 | Knowledge base | a. The glossary and the signal rules as pages under `/data`, each linked from where the site uses the term. b. `search_docs` on the MCP server over those pages |
+
+Open questions for D4 to D6, and the model the owner named:
+
+- **"Our own model that fills out bids."** Not a milestone yet; the owner decides what it is
+  before anything is planned. To answer first: which parts of a bid (capability statement,
+  past performance, representations and certifications, the technical volume; **never the price
+  volume**, which is the no-pricing rule, option A above); whose data trains it (public data
+  under the licence below, Vindor's own verdicts, or members' records, which need each
+  member's yes, since their repositories are theirs); and whether "our own model" means a
+  model trained here or Jev plus a hosted model with Vindor's data as context. A trained model
+  is a paid resource and gets its monthly cost written here before it is proposed.
+- **Does the licence allow it?** If the data is CC0, anyone can train the same model on it.
+  That is the point of rule 2, and it should be said out loud: the model is not a moat.
+- **Keys or no keys for MCP.** Proposed: the same as downloads, anonymous at the lower limits.
 
 ## Done when
 
