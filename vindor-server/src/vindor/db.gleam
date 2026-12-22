@@ -152,6 +152,13 @@ create table if not exists candidate_readings (
   piid text not null, office_code text not null,
   mainly_for text not null, confidence real not null,
   primary key (piid, office_code));
+-- For each open candidate with the shared-need signal, up to ten of the
+-- other offices that buy similar work, closest first (rank 0 the closest).
+-- Rebuilt with open_candidates.
+create table if not exists candidate_buyers (
+  piid text not null, office_code text not null, buyer_code text not null,
+  buyer_name text not null, buyer_agency text not null, rank integer not null,
+  primary key (piid, office_code, buyer_code));
 "
 
 pub fn open(path: String) -> Result(Connection, sqlight.Error) {

@@ -7,6 +7,7 @@ import gleam/dict
 import gleam/dynamic/decode
 import gleam/float
 import gleam/http
+import gleam/int
 import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
@@ -998,6 +999,7 @@ pub fn open_candidates_are_ranked_by_how_many_reasons_they_have_test() {
         #("rebid_soon", "Ends 2027-09: rebid likely in 2027"),
       ],
       cited_entry: "",
+      buyers: [],
     )
   assert second.signals
     == [
@@ -1317,6 +1319,19 @@ pub fn open_candidates_count_the_other_offices_that_buy_similar_work_test() {
     "shared_need",
     "4 other offices buy similar work",
   ))
+  // The page names them, closest first (the same text at OFF2, then the
+  // close texts, by name), never the candidate's own office.
+  assert shared.buyers
+    == [
+      #("Test Office Two", "Department of Testing"),
+      #("Test Office Four", "Department of Testing"),
+      #("Test Office Three", "Department of Testing"),
+    ]
+  assert list.length(close.buyers) == 4
+  assert !list.contains(close.buyers, #(
+    "Test Office Three",
+    "Department of Testing",
+  ))
   let all =
     read(
       ctx,
@@ -1327,6 +1342,42 @@ pub fn open_candidates_count_the_other_offices_that_buy_similar_work_test() {
     == ["OC-SHARED", "OC-CLOSE-A", "OC-CLOSE-B", "OC-SAME", "OC-FAR", "OC-NEAR"]
   let assert Ok(near) = list.find(all.candidates, fn(c) { c.piid == "OC-NEAR" })
   assert !list.any(near.signals, fn(s) { s.0 == "shared_need" })
+  assert near.buyers == []
+  let assert Ok(same) = list.find(all.candidates, fn(c) { c.piid == "OC-SAME" })
+  assert !list.contains(same.buyers, #(
+    "Test Office Two",
+    "Department of Testing",
+  ))
+}
+
+pub fn a_candidate_names_at_most_ten_other_offices_closest_first_test() {
+  let buyer = fn(i: Int, cos: Float) {
+    let code = "OFF" <> int.to_string(i)
+    candidates.Buyer(
+      code:,
+      name: "Office " <> int.to_string(100 + i),
+      agency: "",
+      cos:,
+    )
+  }
+  let found =
+    candidates.closest_buyers(
+      [
+        buyer(0, 1.0),
+        ..list.map([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], fn(i) {
+          buyer(i, 0.8 +. int.to_float(i % 3) /. 100.0)
+        })
+      ],
+      "OFF0",
+    )
+  assert list.length(found) == candidates.max_buyers
+  assert !list.any(found, fn(b) { b.code == "OFF0" })
+  // 0.82 first (2, 5, 8, 11 by name), then 0.81 (1, 4, 7, 10), then 0.80.
+  assert list.map(found, fn(b) { b.code })
+    == [
+      "OFF2", "OFF5", "OFF8", "OFF11", "OFF1", "OFF4", "OFF7", "OFF10", "OFF3",
+      "OFF6",
+    ]
 }
 
 pub fn a_graph_without_text_neighbours_still_builds_without_the_signal_test() {
