@@ -3,7 +3,9 @@
 
 import gleam/list
 import gleam/option.{None, Some}
-import vindor_core/candidates.{Award, CustomWork, LongHold, OneWayIn, RebidSoon}
+import vindor_core/candidates.{
+  Award, CitedEntry, CitedRecord, CustomWork, LongHold, OneWayIn, RebidSoon,
+}
 
 const today = "2026-12-22"
 
@@ -171,11 +173,42 @@ pub fn a_signal_code_reads_back_as_its_kind_test() {
     OneWayIn(not_competed: True, one_offer: False),
     LongHold(since: "2016-04-01"),
     RebidSoon(ends: "2027-09-30"),
+    CitedRecord(entry_id: "example-co", entry_title: "Example Co"),
   ]
   assert list.map(all, candidates.code)
-    == ["custom", "one_way_in", "long_hold", "rebid_soon"]
+    == ["custom", "one_way_in", "long_hold", "rebid_soon", "cited"]
   assert list.all(all, fn(signal) {
     candidates.from_code(candidates.code(signal)) == Ok(candidates.kind(signal))
   })
   assert candidates.from_code("cheap") == Error(Nil)
+}
+
+pub fn a_cited_record_has_words_that_name_no_failure_test() {
+  let words =
+    candidates.words(CitedRecord(
+      entry_id: "example-co",
+      entry_title: "Example Co",
+    ))
+  assert words
+    == "This company has a cited record on We Could've Built That. That record does not name this contract."
+}
+
+const cited_entries = [
+  CitedEntry(
+    entry_id: "example-co",
+    entry_title: "Example Co",
+    ueis: [
+      "EXAMPLEUEI01",
+    ],
+  ),
+]
+
+pub fn an_award_whose_uei_is_cited_gets_the_signal_test() {
+  assert candidates.cited_signal("EXAMPLEUEI01", cited_entries)
+    == [CitedRecord(entry_id: "example-co", entry_title: "Example Co")]
+}
+
+pub fn an_award_whose_uei_is_not_cited_gets_no_signal_test() {
+  assert candidates.cited_signal("OTHERUEI0002", cited_entries) == []
+  assert candidates.cited_signal("", cited_entries) == []
 }

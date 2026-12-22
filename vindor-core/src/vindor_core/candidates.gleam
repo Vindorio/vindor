@@ -54,6 +54,9 @@ pub type Signal {
   LongHold(since: String)
   /// The award ends on `ends` (a date), 6 to 18 months from today.
   RebidSoon(ends: String)
+  /// The incumbent's UEI is in the alternatives feed, on an entry where the
+  /// vendor is named: `entry_id` and `entry_title` are that entry's.
+  CitedRecord(entry_id: String, entry_title: String)
 }
 
 /// Which signal, without its details: what a filter asks for.
@@ -62,6 +65,7 @@ pub type Kind {
   OneWay
   Hold
   Rebid
+  Cited
 }
 
 /// Whether the work is software, by NAICS (SQL: `naics like '5415%' or naics
@@ -176,6 +180,7 @@ pub fn kind(signal: Signal) -> Kind {
     OneWayIn(..) -> OneWay
     LongHold(..) -> Hold
     RebidSoon(..) -> Rebid
+    CitedRecord(..) -> Cited
   }
 }
 
@@ -191,6 +196,7 @@ pub fn kind_code(kind: Kind) -> String {
     OneWay -> "one_way_in"
     Hold -> "long_hold"
     Rebid -> "rebid_soon"
+    Cited -> "cited"
   }
 }
 
@@ -201,6 +207,7 @@ pub fn from_code(code: String) -> Result(Kind, Nil) {
     "one_way_in" -> Ok(OneWay)
     "long_hold" -> Ok(Hold)
     "rebid_soon" -> Ok(Rebid)
+    "cited" -> Ok(Cited)
     _ -> Error(Nil)
   }
 }
@@ -223,5 +230,30 @@ pub fn words(signal: Signal) -> String {
       <> string.slice(ends, 0, 7)
       <> ": rebid likely in "
       <> string.slice(ends, 0, 4)
+    // The PRD's "No blame" sentence, word for word: the record is about the
+    // company, never this contract.
+    CitedRecord(..) ->
+      "This company has a cited record on We Could've Built That. That record does not name this contract."
+  }
+}
+
+/// An alternatives-feed entry where the vendor is named, as the cited-record
+/// signal needs it: its id, title and the company's UEIs.
+pub type CitedEntry {
+  CitedEntry(entry_id: String, entry_title: String, ueis: List(String))
+}
+
+/// The cited-record signal for this UEI, when it matches one of `entries`
+/// exactly: no signal when `uei` is empty or matches none.
+pub fn cited_signal(uei: String, entries: List(CitedEntry)) -> List(Signal) {
+  case uei {
+    "" -> []
+    _ ->
+      case list.find(entries, fn(entry) { list.contains(entry.ueis, uei) }) {
+        Ok(entry) -> [
+          CitedRecord(entry_id: entry.entry_id, entry_title: entry.entry_title),
+        ]
+        Error(Nil) -> []
+      }
   }
 }

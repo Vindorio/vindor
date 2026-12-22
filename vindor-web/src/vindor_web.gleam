@@ -38,6 +38,7 @@ import remote.{type Remote, Failed, Loaded, Loading, NotAsked, describe}
 import route.{type Route}
 import rsvp
 import site
+import stats/open_source
 import stats/page as stats
 import ui/kit.{
   bytes, chip, compact, meter, ms_text, ordinal, panel, pct, thousands, tile,
@@ -199,7 +200,7 @@ fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       tracked: [],
       pending: [],
       pursuit: pursuit.init(),
-      stats: stats.init(),
+      stats: stats.Model(..stats.init(), open_filters: initial_open_filters()),
       alternatives: alternatives.init(),
       me: None,
       signin: !site.readonly(),
@@ -624,6 +625,17 @@ fn publish_profile(profile: Remote(Profile)) -> Effect(Msg) {
     body,
     rsvp.expect_json(decode.at(["uri"], decode.string), ApiPublishedProfile),
   )
+}
+
+/// `?entry=` and `?signal=` on a deep link to the open-source stats: open it
+/// already narrowed to that alternatives-feed entry or signal.
+fn initial_open_filters() -> open_source.Filters {
+  case modem.initial_uri() {
+    Ok(uri) ->
+      option.unwrap(uri.query, "")
+      |> open_source.filters_from_query
+    Error(Nil) -> open_source.no_filters
+  }
 }
 
 /// `?signin_error=…`: the server sends a failed sign-in back with its reason.

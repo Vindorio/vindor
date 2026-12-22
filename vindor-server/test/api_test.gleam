@@ -850,6 +850,7 @@ pub fn open_candidates_are_ranked_by_how_many_reasons_they_have_test() {
         #("long_hold", "Same company at this office since 2014"),
         #("rebid_soon", "Ends 2027-09: rebid likely in 2027"),
       ],
+      cited_entry: "",
     )
   assert second.signals
     == [
@@ -924,4 +925,67 @@ pub fn without_a_graph_the_candidates_built_before_stay_test() {
       open_candidates_api.listing_decoder(),
     )
   assert #(empty.total, empty.candidates, empty.built) == #(0, [], "")
+}
+
+/// A graph of two live software awards, one held by the alternatives
+/// feed's company (`EXAMPLEUEI01`), one held by a company the feed never
+/// names.
+fn candidates_entry_graph() -> String {
+  let path = "build/graph-candidates-entry.db"
+  let _ = simplifile.delete(path)
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
+  let assert Ok(schema) = simplifile.read(priv <> "/graph/schema.sql")
+  let assert Ok(conn) = sqlight.open(path)
+  let assert Ok(Nil) = sqlight.exec(schema, conn)
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "insert into offices (code, name, agency) values
+         ('OFF1', 'Test Office One', 'Department of Testing');
+       insert into awards
+         (id, key, piid, last_action_date, start_date, current_end_date,
+          potential_end_date, office_code, recipient_uei, naics, psc,
+          extent_competed, offers, text_id) values
+       (1, 'k1', 'OC-CITED', '2026-10-01', '2025-01-01', '2027-09-30', '', 'OFF1', 'EXAMPLEUEI01', '541511', 'DA01', 'A', 3, null),
+       (2, 'k2', 'OC-UNCITED', '2026-10-01', '2025-01-01', '2027-09-30', '', 'OFF1', 'OTHERUEI0002', '541511', 'DA01', 'A', 3, null);",
+      conn,
+    )
+  let _ = sqlight.close(conn)
+  path
+}
+
+fn with_candidates_and_feed(name: String) -> router.Context {
+  let ctx = context(name)
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(Nil) = alternatives.store(conn, alternatives_feed)
+  let assert Ok(2) =
+    candidates.build(conn, candidates_entry_graph(), "2026-12-22")
+  let _ = sqlight.close(conn)
+  ctx
+}
+
+pub fn open_candidates_narrowed_to_a_named_entry_gets_the_cited_signal_test() {
+  let ctx = with_candidates_and_feed("candidates-entry")
+  let found =
+    read(
+      ctx,
+      get("/api/open-candidates?entry=example-co"),
+      open_candidates_api.listing_decoder(),
+    )
+  assert piids(found) == ["OC-CITED"]
+  assert found.total == 1
+  let assert [candidate] = found.candidates
+  assert candidate.cited_entry == "example-co"
+  assert list.any(candidate.signals, fn(s) { s.0 == "cited" })
+}
+
+pub fn an_unknown_entry_id_lists_nothing_test() {
+  let ctx = with_candidates_and_feed("candidates-entry-unknown")
+  let found =
+    read(
+      ctx,
+      get("/api/open-candidates?entry=no-such-entry"),
+      open_candidates_api.listing_decoder(),
+    )
+  assert found.total == 0
+  assert found.candidates == []
 }

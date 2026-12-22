@@ -31,8 +31,8 @@
 //// GET  /api/alternatives/<id>           one entry of it: see `vindor/alternatives`
 //// POST, DELETE /api/alternatives/<id>/follow   follow it, or stop: see `vindor/atproto/follow`
 //// POST, DELETE /api/alternatives/<id>/team     offer to team up on it, or withdraw the offer
-//// GET  /api/open-candidates?agency=&signal=&limit=&offset=   live federal software contracts
-////                                       the public could build in the open: see `vindor/candidates`
+//// GET  /api/open-candidates?agency=&entry=&signal=&limit=&offset=   live federal software
+////                                       contracts the public could build in the open: see `vindor/candidates`
 //// POST /api/stats/verdict/<id>/<answer> an answer about names that match
 //// GET or POST /unsubscribe/<token>      an email's unsubscribe link: see `vindor/web/unsubscribe`
 //// /oauth/…, GET /api/me, POST /api/me/profile, GET /api/records, GET /api/members
@@ -510,8 +510,10 @@ fn open_alternatives(
 }
 
 /// The open candidates, public: no sign-in, and a page on any site may read
-/// them. `signal` is one of `candidates.kind_code`'s codes; `limit` is 1 to
-/// 200, 50 unless asked.
+/// them. `signal` is one of `candidates.kind_code`'s codes; `entry` is an
+/// alternatives-feed entry id, narrowing to awards held by its named
+/// vendor's UEIs (an unknown id gives an empty list); `limit` is 1 to 200,
+/// 50 unless asked.
 fn open_candidates(req: Request, ctx: Context) -> Response {
   case req.method {
     http.Get -> {
@@ -544,6 +546,7 @@ fn open_candidates(req: Request, ctx: Context) -> Response {
           candidates.listing(
             conn,
             agency: given("agency"),
+            entry: given("entry"),
             signal:,
             limit: number("limit", candidates.default_limit),
             offset: number("offset", 0),

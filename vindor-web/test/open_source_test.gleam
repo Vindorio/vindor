@@ -56,6 +56,7 @@ fn listing_of(built: String, total: Int) -> open_candidates.Listing {
           #("custom", "Custom software work (NAICS 541511)"),
           #("one-way-in", "Not competed"),
         ],
+        cited_entry: "",
       ),
     ],
   )
@@ -114,7 +115,11 @@ pub fn the_filters_offer_each_agency_with_its_count_and_each_signal_test() {
   let html =
     rendered_with(
       remote.Loaded(listing("2026-12-22T03:00:00Z")),
-      open_source.Filters(agency: "Example Agency", signal: "rebid_soon"),
+      open_source.Filters(
+        agency: "Example Agency",
+        signal: "rebid_soon",
+        entry: "",
+      ),
     )
   assert string.contains(html, "All agencies")
   assert string.contains(html, "Example Agency (120)")
@@ -134,8 +139,23 @@ pub fn the_filters_ask_the_server_for_the_narrowed_list_test() {
   assert open_source.path(open_source.Filters(
       agency: "Department of Testing",
       signal: "rebid_soon",
+      entry: "",
     ))
     == "/api/open-candidates?limit=50&agency=Department%20of%20Testing&signal=rebid_soon"
+  assert open_source.path(open_source.Filters(
+      agency: "",
+      signal: "cited",
+      entry: "example-co",
+    ))
+    == "/api/open-candidates?limit=50&signal=cited&entry=example-co"
+}
+
+pub fn the_url_query_is_read_into_filters_test() {
+  assert open_source.filters_from_query("") == open_source.no_filters
+  assert open_source.filters_from_query("signal=cited&entry=example-co")
+    == open_source.Filters(agency: "", signal: "cited", entry: "example-co")
+  assert open_source.filters_from_query("entry=example-co")
+    == open_source.Filters(agency: "", signal: "", entry: "example-co")
 }
 
 pub fn how_it_was_counted_shows_the_codes_dates_and_the_json_test() {
@@ -158,7 +178,11 @@ pub fn a_filter_that_matches_nothing_says_so_test() {
   let html =
     rendered_with(
       remote.Loaded(empty),
-      open_source.Filters(agency: "Example Agency", signal: "long_hold"),
+      open_source.Filters(
+        agency: "Example Agency",
+        signal: "long_hold",
+        entry: "",
+      ),
     )
   assert string.contains(html, "No contracts match these filters.")
   assert !string.contains(html, "Showing")

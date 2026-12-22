@@ -16,12 +16,13 @@ import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import sqlight.{type Connection}
+import vindor/alternatives
 import vindor/db
 import vindor/graph
 import vindor_core/api/open_candidates.{
   type Candidate, type Listing, Candidate, Counts, Listing,
 }
-import vindor_core/candidates.{type Kind}
+import vindor_core/candidates.{type CitedEntry, type Kind}
 import vindor_core/clock
 
 /// How many candidates a page holds unless it asks, and at most.
@@ -67,13 +68,35 @@ pub fn build(
     list.filter(rows, fn(row) {
       candidates.is_software(row.award.naics, row.award.psc)
     })
+  let cited = cited_entries(conn)
   use _ <- result.try(
-    store(conn, kept, today, data_from, data_to)
+    store(conn, kept, today, data_from, data_to, cited)
     |> result.map_error(fn(e) {
       "could not store the candidates: " <> e.message
     }),
   )
   Ok(list.length(kept))
+}
+
+/// Every alternatives-feed entry where a source names the vendor for one of
+/// its events, with its UEIs: the cited-record signal (6) can only ever
+/// come from one of these. Empty without a stored feed.
+fn cited_entries(conn: Connection) -> List(CitedEntry) {
+  case alternatives.latest(conn) {
+    Some(feed) ->
+      list.filter_map(feed.entries, fn(entry) {
+        case entry.company, list.any(entry.record, fn(e) { e.vendor_named }) {
+          Some(company), True ->
+            Ok(candidates.CitedEntry(
+              entry_id: entry.id,
+              entry_title: entry.title,
+              ueis: company.ueis,
+            ))
+          _, _ -> Error(Nil)
+        }
+      })
+    None -> []
+  }
 }
 
 /// The live awards whose codes might be software, with what the rules need,
@@ -176,8 +199,12 @@ fn first_line(text: String) -> String {
 }
 
 /// One row of the table, as the JSON the insert reads.
-fn row_json(row: Row, today: String) -> json.Json {
-  let signals = candidates.signals(row.award, row.first_start, today)
+fn row_json(row: Row, today: String, cited: List(CitedEntry)) -> json.Json {
+  let signals =
+    list.append(
+      candidates.signals(row.award, row.first_start, today),
+      candidates.cited_signal(row.uei, cited),
+    )
   let has = fn(kind: Kind) {
     case list.any(signals, fn(s) { candidates.kind(s) == kind }) {
       True -> 1
@@ -190,6 +217,15 @@ fn row_json(row: Row, today: String) -> json.Json {
       False -> 0
     }
   }
+  let cited_entry =
+    list.find(signals, fn(s) { candidates.kind(s) == candidates.Cited })
+    |> result.map(fn(s) {
+      case s {
+        candidates.CitedRecord(entry_id:, ..) -> entry_id
+        _ -> ""
+      }
+    })
+    |> result.unwrap("")
   json.preprocessed_array([
     json.string(row.piid),
     json.string(row.office_code),
@@ -210,6 +246,8 @@ fn row_json(row: Row, today: String) -> json.Json {
     json.int(has(candidates.OneWay)),
     json.int(has(candidates.Hold)),
     json.int(has(candidates.Rebid)),
+    json.int(has(candidates.Cited)),
+    json.string(cited_entry),
     json.int(flag(candidates.is_not_competed(row.award.extent_competed))),
     json.int(flag(candidates.is_one_offer(row.award.offers))),
     json.string(
@@ -227,7 +265,7 @@ fn row_json(row: Row, today: String) -> json.Json {
 
 const columns = "piid, office_code, office_name, agency, text, uei, company,
   naics, psc, end_date, signal_count, custom, one_way_in, long_hold,
-  rebid_soon, not_competed, one_offer, signals"
+  rebid_soon, cited, cited_entry, not_competed, one_offer, signals"
 
 /// Replace every row, and the build's dates, in one transaction.
 fn store(
@@ -236,6 +274,7 @@ fn store(
   today: String,
   data_from: String,
   data_to: String,
+  cited: List(CitedEntry),
 ) -> Result(Nil, sqlight.Error) {
   use _ <- result.try(sqlight.exec("begin immediate", conn))
   let written = {
@@ -243,7 +282,7 @@ fn store(
     use _ <- result.try(
       list.sized_chunk(rows, chunk)
       |> list.try_each(fn(rows) {
-        let body = json.to_string(json.array(rows, row_json(_, today)))
+        let body = json.to_string(json.array(rows, row_json(_, today, cited)))
         sqlight.query("insert into open_candidates (" <> columns <> ")
            select " <> extracts() <> " from json_each(?1)", on: conn, with: [
           sqlight.text(body),
@@ -290,18 +329,22 @@ fn column(kind: Kind) -> String {
   candidates.kind_code(kind)
 }
 
-/// The candidates as the page asks for them: at one agency, with one
-/// signal, ranked by how many signals they have, then soonest to end.
+/// The candidates as the page asks for them: at one agency, held by one
+/// alternatives-feed entry's companies, with one signal, ranked by how
+/// many signals they have, then soonest to end. An unknown `entry` id
+/// matches no row, not an error.
 pub fn listing(
   conn: Connection,
   agency agency: Option(String),
+  entry entry: Option(String),
   signal signal: Option(Kind),
   limit limit: Int,
   offset offset: Int,
 ) -> Listing {
   let agency = option.unwrap(agency, "")
+  let entry = option.unwrap(entry, "")
   let where =
-    "where (?1 = '' or agency = ?1) and "
+    "where (?1 = '' or agency = ?1) and (?2 = '' or cited_entry = ?2) and "
     <> case signal {
       Some(kind) -> column(kind) <> " = 1"
       None -> "1"
@@ -309,13 +352,14 @@ pub fn listing(
   let found =
     sqlight.query(
       "select piid, office_code, office_name, agency, text, uei, company,
-         naics, psc, end_date, signals
+         naics, psc, end_date, signals, cited_entry
        from open_candidates " <> where <> "
        order by signal_count desc, end_date, rowid
-       limit ?2 offset ?3",
+       limit ?3 offset ?4",
       on: conn,
       with: [
         sqlight.text(agency),
+        sqlight.text(entry),
         sqlight.int(int.clamp(limit, 1, max_limit)),
         sqlight.int(int.max(offset, 0)),
       ],
@@ -325,6 +369,7 @@ pub fn listing(
   let total =
     db.scalar(conn, "select count(*) from open_candidates " <> where, [
       sqlight.text(agency),
+      sqlight.text(entry),
     ])
   let counts =
     sqlight.query(
@@ -400,6 +445,7 @@ fn candidate_decoder() -> decode.Decoder(Candidate) {
   use psc <- decode.field(8, decode.string)
   use end_date <- decode.field(9, decode.string)
   use signals <- decode.field(10, decode.string)
+  use cited_entry <- decode.field(11, decode.string)
   decode.success(Candidate(
     piid:,
     office_code:,
@@ -413,5 +459,6 @@ fn candidate_decoder() -> decode.Decoder(Candidate) {
     end_date:,
     signals: json.parse(signals, decode.list(open_candidates.signal_decoder()))
       |> result.unwrap([]),
+    cited_entry:,
   ))
 }

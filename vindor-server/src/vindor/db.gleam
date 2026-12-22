@@ -125,6 +125,7 @@ create table if not exists open_candidates (
   end_date text not null, signal_count integer not null,
   custom integer not null, one_way_in integer not null,
   long_hold integer not null, rebid_soon integer not null,
+  cited integer not null default 0, cited_entry text not null default '',
   not_competed integer not null, one_offer integer not null,
   signals text not null);
 create index if not exists open_candidates_rank
@@ -230,6 +231,30 @@ pub fn migrate(conn: Connection) -> Result(Nil, sqlight.Error) {
   |> list.try_each(fn(column) {
     sqlight.exec(
       "alter table contracts add column " <> column.0 <> " " <> column.1,
+      conn,
+    )
+  })
+  |> result.try(fn(_) { migrate_open_candidates(conn) })
+}
+
+/// The cited-record signal, added after the first version.
+fn migrate_open_candidates(conn: Connection) -> Result(Nil, sqlight.Error) {
+  let have =
+    sqlight.query(
+      "select name from pragma_table_info('open_candidates')",
+      on: conn,
+      with: [],
+      expecting: decode.at([0], decode.string),
+    )
+    |> result.unwrap([])
+  [
+    #("cited", "integer not null default 0"),
+    #("cited_entry", "text not null default ''"),
+  ]
+  |> list.filter(fn(column) { !list.contains(have, column.0) })
+  |> list.try_each(fn(column) {
+    sqlight.exec(
+      "alter table open_candidates add column " <> column.0 <> " " <> column.1,
       conn,
     )
   })
