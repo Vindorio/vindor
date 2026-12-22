@@ -5,6 +5,12 @@ Status: all five steps are built and tested here (2026-12-11). Turning it on for
 account · Epic: `T371` · Roadmap:
 `docs/roadmap.md`
 
+> **2026-12-22 (`T478`):** on the public copy a profile lives in the visitor's browser
+> (localStorage), not in `member_profiles`. The page sends it with `POST /api/matches`, which
+> matches it and stores nothing, and with `POST /api/me/profile` to publish it. Saved profiles
+> sync to an account later, once accounts move to Google Cloud. The owner's own copy still
+> saves to the server, because alerts, Monitor and leads read that profile.
+
 > **2026-12-12:** the owner decided members live on Vindor's own account server, rookery
 > (`T374` to `T378`), with Vindor accounts only. Sign-in with accounts from other servers, and
 > the Jetstream reader, are replaced in `T378`. What is described below is what runs until then.
