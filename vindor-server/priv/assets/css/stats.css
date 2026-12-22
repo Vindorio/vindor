@@ -23,36 +23,45 @@
 
 /* --- Page --------------------------------------------------------------------- */
 
-.stats-title {
-  font-size: var(--ui-text-5xl); font-weight: 800; letter-spacing: -0.03em;
-  line-height: 1.1; color: var(--ui-ink); text-wrap: balance;
-}
-.hero-title { font-size: 2.75rem; max-width: 18ch; }
-.lede { font-size: var(--ui-text-lg); color: var(--ui-muted); max-width: 62ch; }
-.hero { padding-block: var(--ui-space-lg) var(--ui-space-sm); }
+/* The page head is kit.page_head (shell.css); the trail and the badge sit
+   above its eyebrow. */
+.page-head-top { justify-content: space-between; margin-bottom: var(--ui-space-md); }
 
-/* The six pages, and the review filter: the toggle group's look on links and
-   buttons. The current one takes the primary soft fill: magenta is kept for
-   decisions. The row scrolls sideways when it does not fit. */
+/* The six pages, and the review filter: the playground's segmented control
+   on the toggle group's frame. Unselected ones are bare on the page; the
+   current one is solid ink. The row scrolls sideways when it does not fit. */
 .stats-switcher, .stats-filter { overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+.stats-switcher .ui-toggle-group-root, .stats-filter .ui-toggle-group-root {
+  background: transparent; border-color: var(--ui-border-strong);
+}
 .stats-switcher .ui-toggle-group-item, .stats-filter .ui-toggle-group-item {
   --_height: var(--ui-control-md); text-decoration: none; cursor: pointer;
+  background: transparent; color: var(--ui-ink-2);
 }
+.stats-switcher .ui-toggle-group-item + .ui-toggle-group-item,
+.stats-filter .ui-toggle-group-item + .ui-toggle-group-item { border-inline-start-color: var(--ui-border-strong); }
+.stats-switcher .ui-toggle-group-item:hover,
+.stats-filter .ui-toggle-group-item:hover { background: var(--ui-surface-3); color: var(--ui-ink); }
 .stats-switcher .ui-toggle-group-item[aria-current="page"],
-.stats-filter .ui-toggle-group-item[aria-pressed="true"] {
-  background: var(--ui-primary-50); color: var(--ui-primary-800);
-}
+.stats-filter .ui-toggle-group-item[aria-pressed="true"],
 .stats-switcher .ui-toggle-group-item[aria-current="page"]:hover,
-.stats-filter .ui-toggle-group-item[aria-pressed="true"]:hover { background: var(--ui-primary-100); }
+.stats-filter .ui-toggle-group-item[aria-pressed="true"]:hover {
+  background: var(--ui-ink); color: var(--ui-page); border-color: var(--ui-ink);
+}
 .switcher-no { font-family: var(--ui-font-mono); font-size: var(--ui-text-xs); color: var(--ui-muted); }
 [aria-current="page"] > .switcher-no { color: inherit; }
 
-.page-head-top { justify-content: space-between; }
-
-/* Sections below the tiles and figures. */
-.block { margin-top: var(--ui-space-lg); }
-.section-title { font-size: var(--ui-text-2xl); font-weight: 700; letter-spacing: -0.01em; color: var(--ui-ink); }
+/* Sections are kit panels (shell.css); .block lays out what is inside. */
+.stats .kit-panel { margin-bottom: 0; }
+.block { gap: var(--ui-space-md); }
 .section-lede { color: var(--ui-muted); font-size: var(--ui-text-sm); max-width: 78ch; }
+
+/* Cards and tiles: flat, bordered, no shadow. A soft card keeps its second
+   surface but takes a border too. */
+.stats .ui-card { box-shadow: none; --_border: var(--ui-border); color: var(--ui-ink-2); }
+.stats .ui-card.ui-card-soft { --_border: var(--ui-border); }
+.stats .ui-stat { box-shadow: none; border: 1px solid var(--ui-border); background: var(--ui-surface); }
+.stats .kit-tile-sub { color: var(--ui-muted); }
 
 /* --- Overview ------------------------------------------------------------------ */
 
@@ -237,9 +246,6 @@ a.multiple-name { color: var(--ui-link); }
 
 @media (max-width: 600px) {
   .stats .ui-card { --_pad: var(--ui-space-lg); }
-  .stats-title { font-size: var(--ui-text-3xl); }
-  .hero-title { font-size: 2rem; }
-  .lede { font-size: var(--ui-text-md); }
   .figure.solo { grid-template-columns: minmax(0, 1fr); }
   .defs, .facts { grid-template-columns: minmax(0, 1fr); }
   .defs dd, .facts dd { border-top: 0; padding-top: 0; }

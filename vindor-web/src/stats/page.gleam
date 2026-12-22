@@ -354,6 +354,7 @@ pub fn view(model: Model) -> Element(Msg) {
           switcher(titles(model), route.slug(problem)),
           remote_view(page_state(model, route.slug(problem)), problem_page(
             _,
+            "Stats · " <> problem_number(model, route.slug(problem)),
             [stats_crumb],
             model,
           )),
@@ -365,6 +366,7 @@ pub fn view(model: Model) -> Element(Msg) {
       route.ReviewItem(id:) ->
         remote_view(page_state(model, review_key(id)), problem_page(
           _,
+          "Stats · Review",
           [
             stats_crumb,
             #("Review", "/stats/review"),
@@ -376,6 +378,7 @@ pub fn view(model: Model) -> Element(Msg) {
           switcher(titles(model), ""),
           remote_view(page_state(model, letting_key(ccsj, date)), problem_page(
             _,
+            "Stats · Letting",
             [stats_crumb],
             model,
           )),
@@ -387,6 +390,13 @@ pub fn view(model: Model) -> Element(Msg) {
 /// "01", "02", …: a page's place among the six.
 fn ordinal(index: Int) -> String {
   string.pad_start(int.to_string(index + 1), 2, "0")
+}
+
+/// "01" to "06" for a page among the six, "" when it is not one of them.
+fn problem_number(model: Model, slug: String) -> String {
+  list.index_map(titles(model), fn(page, i) { #(page.0, ordinal(i)) })
+  |> list.key_find(slug)
+  |> result.unwrap("")
 }
 
 /// `aria-current` for a link: "page" on the page itself, nothing elsewhere.
@@ -515,58 +525,47 @@ fn title_link(href: String, text: String) -> Element(Msg) {
   ])
 }
 
-/// The top of a page: the trail, the badge, the title and the question.
+/// The top of a page in the playground look (kit.page_head): the trail and
+/// the badge, the eyebrow, the title and the question.
 fn page_head(
   crumbs: List(#(String, String)),
   current: String,
   badge: Element(Msg),
+  eyebrow: String,
   title: String,
   lede: String,
 ) -> Element(Msg) {
-  stack.of(html.header, [class("page-head"), stack.tight()], [
-    case crumbs {
-      [] -> element.none()
-      _ ->
-        cluster.cluster([class("page-head-top"), cluster.tight()], [
-          breadcrumb.breadcrumb(
-            [],
-            list.append(
-              list.map(crumbs, fn(crumb) {
-                breadcrumb.link([attribute.href(crumb.1)], [
-                  html.text(crumb.0),
-                ])
-              }),
-              [breadcrumb.current([], [html.text(current)])],
-            ),
+  kit.page_head(eyebrow, title, lede, case crumbs {
+    [] -> []
+    _ -> [
+      cluster.cluster([class("page-head-top"), cluster.tight()], [
+        breadcrumb.breadcrumb(
+          [],
+          list.append(
+            list.map(crumbs, fn(crumb) {
+              breadcrumb.link([attribute.href(crumb.1)], [
+                html.text(crumb.0),
+              ])
+            }),
+            [breadcrumb.current([], [html.text(current)])],
           ),
-          badge,
-        ])
-    },
-    html.h1([class("page-title")], [html.text(title)]),
-    case lede {
-      "" -> element.none()
-      text -> prose.prose([class("page-lede")], [html.p([], [html.text(text)])])
-    },
-  ])
+        ),
+        badge,
+      ]),
+    ]
+  })
 }
 
 // Overview
 
 fn overview(model: Model) -> Element(Msg) {
   stack.stack([stack.relaxed()], [
-    stack.of(html.header, [class("hero"), stack.tight()], [
-      eyebrow.eyebrow([], [html.text("Stats")]),
-      html.h1([class("stats-title hero-title")], [
-        html.text("Six questions public data can answer"),
-      ]),
-      prose.prose([class("lede")], [
-        html.p([], [
-          html.text(
-            "Each page shows the numbers, how they are computed and where the data comes from. Anything that cannot be stated precisely is left out, with the reasons.",
-          ),
-        ]),
-      ]),
-    ]),
+    kit.page_head(
+      "Stats",
+      "Six questions public data can answer",
+      "Each page shows the numbers, how they are computed and where the data comes from. Anything that cannot be stated precisely is left out, with the reasons.",
+      [],
+    ),
     remote_view(model.index, fn(index) {
       stack.stack([], [
         html.div(
@@ -576,21 +575,23 @@ fn overview(model: Model) -> Element(Msg) {
         case index.fetched {
           [] -> element.none()
           fetched ->
-            cluster.of(
-              html.dl,
-              [class("fetched"), cluster.space("4px 28px")],
-              list.map(fetched, fn(pull) {
-                html.div([], [
-                  html.dt([class("ui-eyebrow")], [html.text(pull.0)]),
-                  html.dd([], [
-                    html.text(case pull.1 {
-                      "" -> "not fetched yet"
-                      at -> "fetched " <> when(at)
-                    }),
-                  ]),
-                ])
-              }),
-            )
+            kit.panel("Fetched", [
+              cluster.of(
+                html.dl,
+                [class("fetched"), cluster.space("4px 28px")],
+                list.map(fetched, fn(pull) {
+                  html.div([], [
+                    html.dt([class("ui-eyebrow")], [html.text(pull.0)]),
+                    html.dd([], [
+                      html.text(case pull.1 {
+                        "" -> "not fetched yet"
+                        at -> "fetched " <> when(at)
+                      }),
+                    ]),
+                  ])
+                }),
+              ),
+            ])
         },
         html.div([class("problem-grid aside")], [
           card.card([card.interactive(), card.soft()], [
@@ -670,6 +671,7 @@ fn problem_card(problem: Card, index: Int) -> Element(Msg) {
 
 fn problem_page(
   page: Document,
+  eyebrow: String,
   crumbs: List(#(String, String)),
   model: Model,
 ) -> Element(Msg) {
@@ -678,6 +680,7 @@ fn problem_page(
       crumbs,
       page.title,
       state_badge(page.state),
+      eyebrow,
       page.title,
       page.question,
     ),
@@ -936,11 +939,9 @@ fn match_card(match: doc.Match, saving: String) -> Element(Msg) {
   ])
 }
 
+/// A section of a page: a playground panel with its title as the eyebrow.
 fn section(title: String, children: List(Element(Msg))) -> Element(Msg) {
-  stack.of(html.section, [class("block")], [
-    html.h2([class("section-title")], [html.text(title)]),
-    ..children
-  ])
+  kit.panel(title, [stack.stack([class("block")], children)])
 }
 
 fn callout(title: String, text: String) -> Element(Msg) {
@@ -1452,6 +1453,7 @@ fn sources_page(sources: List(Source)) -> Element(Msg) {
       [],
       "",
       element.none(),
+      "Stats",
       "Sources",
       int.to_string(list.length(sources))
         <> " sources, each checked against its own documentation or a live response. "
@@ -1624,6 +1626,7 @@ fn review_page(
       [stats_crumb],
       "Review",
       element.none(),
+      "Stats",
       "Review",
       "Everything that could not simply be stated as a number, and how each one ended up.",
     ),
