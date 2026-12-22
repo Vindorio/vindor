@@ -83,7 +83,9 @@ ROOKERY_DATA ?= $(CURDIR)/vindor-server/build/rookery
 dev: $(MODEL) $(BUNDLE)
 	ROOKERY_DIR="$(ROOKERY_DIR)" ROOKERY_DATA="$(ROOKERY_DATA)" GLEAM="$(GLEAM)" scripts/dev.sh
 
-# Score the rules, and Jev when there is a key, against priv/eval/golden.jsonl.
+# The route and notice-question evals (priv/eval/golden.jsonl, notices.jsonl):
+# the rules, Jev when there is a key, and the models on this computer named by
+# VINDOR_LOCAL_ENDPOINT and VINDOR_LOCAL_MODELS. Scores go to docs/eval-report-tasks.md.
 eval: $(MODEL)
 	cd vindor-server && $(GLEAM) run -m vindor/matching/eval
 

@@ -1,6 +1,7 @@
 # Model tiers, chosen by eval
 
-Status: planned. Written 2026-12-08.
+Status: in progress. Written 2026-12-08. E1, E4 and step 6 (E2, E3) have run; no contender
+clears the bar yet.
 
 ## Why
 The router sends a task to Jev or to "something else". Nothing yet says what the something
@@ -28,8 +29,8 @@ contract (prime, team, pass), and the lead board's yes/no notice questions.
 | # | Eval | Data | Measures | Status |
 |---|---|---|---|---|
 | E1 | Name match: are two names the same entity? | `vindor-server/priv/eval/names.jsonl`, 200 pairs | Accuracy, calibration (Brier score, reliability table), unsettled rate, cost, latency | New |
-| E2 | Route: prime, team or pass | `golden.jsonl`, grown from 14 to about 50 | Routes right, agreement with rules, rank order | Exists for Jev and rules |
-| E3 | Notice questions | `notices.jsonl`, grown from 17 to about 50 | Right, wrong, unsettled | Exists for Jev |
+| E2 | Route: prime, team or pass | `golden.jsonl`, grown from 14 to 56 | Routes right, agreement with rules, rank order | Run for the rules, Jev and both local models (`docs/eval-report-tasks.md`) |
+| E3 | Notice questions | `notices.jsonl`, grown from 17 to 57 | Right, wrong, unsettled | Run for Jev and both local models (`docs/eval-report-tasks.md`) |
 | E4 | Escalation threshold | E1's saved answers | For each threshold from 0.60 to 0.95: share escalated, final accuracy, cost per item | New, no model calls |
 
 E1 labels come from the public data. The same UEI under different spellings is a positive
@@ -76,7 +77,8 @@ The two local models are the ones `llmfit` 1.1.22 ranked highest for this machin
 3. Run the two baselines and Jev on E1; save answers under `vindor-server/priv/eval/results/`.
 4. Install a local model server, pull the two local models, run E1.
 5. E4 sweep and the report: `make eval` writes `docs/eval-report.md`.
-6. Grow E2 and E3 to about 50 rows each and run every contender on them.
+6. Grow E2 and E3 to about 50 rows each and run every contender on them. Built 2026-12-22:
+   `make eval` writes `docs/eval-report-tasks.md`.
 7. Optional: tier 3 with a hosted LLM, after an estimate.
 
 ## Done when
