@@ -528,7 +528,7 @@ pub fn findings(reports: List(Report)) -> List(store.Finding) {
       "sub-names-alike",
       alike,
       "Names that match under different identifiers",
-      "The names are equal once punctuation and words like INC and LLC are removed, but the UEIs differ. They may be one company or two. The page shows what is on record for each, and joins them only when you say they are the same.",
+      "The names are equal once punctuation and words like INC and LLC are removed, but the UEIs differ. They may be one company or two. Each card carries a suggestion and the reasons for it, from a rule or, where the rules are silent, one narrow question asked of a model; the suggestion is a guess and changes no number. The page shows what is on record for each, and joins them only when you say they are the same.",
     ),
     #(
       "sub-no-uei",
