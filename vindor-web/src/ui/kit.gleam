@@ -10,7 +10,6 @@ import lustre/attribute.{class}
 import lustre/element.{type Element}
 import lustre/element/html
 import ui_system/badge as ui_badge
-import ui_system/card
 import ui_system/chip as ui_chip
 import ui_system/meter as ui_meter
 import ui_system/role
@@ -18,12 +17,48 @@ import ui_system/stat
 
 // --- pieces -----------------------------------------------------------------
 
-/// A card with a small uppercase label above its content: a ui_system card
-/// with an eyebrow.
+/// The top of a screen: an optional trail (breadcrumbs) above, a small
+/// uppercase eyebrow, the title, and a lede under it ("" leaves it out).
+pub fn page_head(
+  eyebrow: String,
+  title: String,
+  lede: String,
+  trail: List(Element(msg)),
+) -> Element(msg) {
+  html.header(
+    [class("page-head")],
+    list.append(trail, [
+      case eyebrow {
+        "" -> element.none()
+        text -> html.p([class("page-eyebrow")], [html.text(text)])
+      },
+      html.h1([class("page-title")], [html.text(title)]),
+      case lede {
+        "" -> element.none()
+        text -> html.p([class("page-lede")], [html.text(text)])
+      },
+    ]),
+  )
+}
+
+/// A bordered panel with a head row: a small uppercase label on the left.
 pub fn panel(title: String, children: List(Element(msg))) -> Element(msg) {
-  card.of(html.section, [class("kit-panel")], [
-    card.header([], [card.eyebrow([], [html.text(title)])]),
-    card.content([], children),
+  panel_with(title, element.none(), children)
+}
+
+/// A panel with something on the right of its head row, such as a small
+/// outline button.
+pub fn panel_with(
+  title: String,
+  action: Element(msg),
+  children: List(Element(msg)),
+) -> Element(msg) {
+  html.section([class("kit-panel")], [
+    html.div([class("kit-panel-head")], [
+      html.p([class("kit-panel-eyebrow")], [html.text(title)]),
+      action,
+    ]),
+    html.div([class("kit-panel-body")], children),
   ])
 }
 

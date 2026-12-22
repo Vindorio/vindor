@@ -1,8 +1,10 @@
 /* Vindor. The look comes from ui_system (served first as ui_system.css, in
-   cascade layers; `make ui-css` refreshes the copy). This file holds the
-   self-hosted fonts and maps the shell's few old custom properties onto
-   ui_system's tokens, so they follow its light and dark themes. Each screen's
-   own rules are in css/. */
+   cascade layers; `make ui-css` refreshes the copy), worn the way its own
+   playground wears it: always light, square corners, a thin top bar and a
+   column of section links (css/shell.css). This file holds the self-hosted
+   fonts, maps the shell's few old custom properties onto ui_system's tokens,
+   and flattens a few ui_system elements to that look. Each screen's own
+   rules are in css/. */
 
 @import url("/assets/css/shell.css");
 @import url("/assets/css/matches.css");
@@ -45,6 +47,23 @@
   --btn: var(--ui-base-900);
   --btn-ink: var(--ui-base-0);
 }
+
+/* --- ui_system, flattened to the playground's look ----------------------------- */
+
+/* A pressed toggle is solid ink, as in the playground. ui_system's toggle
+   group draws its toggles in a shadow root and exposes only the `item` part,
+   which cannot be matched on aria-pressed; its pressed toggle reads the
+   accent's 50, 100 and 800 steps, and custom properties reach into the
+   shadow root, so those are pointed at the ink here. */
+lustre-ui-toggle-group {
+  --ui-accent-50: var(--ui-ink);
+  --ui-accent-100: var(--ui-ink-2);
+  --ui-accent-800: var(--ui-page);
+}
+
+/* Cards are flat: a 1px border and no shadow, the soft ones included. */
+.ui-card { box-shadow: none; }
+.ui-card.ui-card-soft { --_border: var(--ui-border); }
 
 /* Sign in and Create account in the top bar (vindor/atproto/account): each
    a form of one button. */

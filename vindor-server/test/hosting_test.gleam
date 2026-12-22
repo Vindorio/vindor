@@ -162,6 +162,15 @@ pub fn the_page_tells_the_client_it_is_readonly_test() {
     == "<!doctype html>\n<html lang=\"en\" data-readonly><head></head></html>"
 }
 
+pub fn the_page_is_always_light_test() {
+  let html = "<!doctype html>\n<html lang=\"en\"><head></head></html>"
+  assert router.mark_light(html)
+    == "<!doctype html>\n<html lang=\"en\" data-ui-theme=\"light\"><head></head></html>"
+  // On the read-only copy too, where the page is marked first.
+  assert router.mark_light(router.mark_readonly(html))
+    == "<!doctype html>\n<html lang=\"en\" data-ui-theme=\"light\" data-readonly><head></head></html>"
+}
+
 // --- unsubscribe --------------------------------------------------------------
 
 pub fn unsubscribe_tokens_are_url_safe_base64_test() {

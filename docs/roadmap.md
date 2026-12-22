@@ -47,6 +47,7 @@ anything the page reads go in `vindor-core`, the rest in `vindor-server`.
 | Stage A of the move | above | `T369`, `T370` | See the table above. The last step of `T369` (sign in with a Bluesky account) is replaced by `T378` |
 | Pursuits: track a notice to its result | `docs/prd/pursuit.md` | `T337` | In review |
 | Procurement stats | `docs/prd/stats.md` | `T319`, `T333`, `T335` | One step on `T319`; `T333` in review; `T335` in progress |
+| The page looks like the ui_system playground | none (plan in the epic) | `T463` | Decided 2026-12-21: a left sidebar replaces the top tabs (Stats' own tabs too), always the light theme, and every screen gets the playground's page header and panels. The `/find` pages are not part of it |
 | Each model tier chosen by an eval | `docs/prd/model-evals.md` | `T366` | The name-match eval has run (`docs/eval-report.md`); the other tiers have not |
 
 ## Next

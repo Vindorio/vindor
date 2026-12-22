@@ -70,16 +70,6 @@
 
 /* --- Search --- */
 
-/* A pressed toggle is drawn in the accent's soft fill. Here (the search kind,
-   and the fake feature on Monitor) a toggle is a filter, not Jev's answer,
-   and the accent is kept for that: feed the toggle group primary blue. The
-   custom properties reach into its shadow root. */
-.segmented {
-  --ui-accent-50: var(--ui-primary-50);
-  --ui-accent-100: var(--ui-primary-100);
-  --ui-accent-800: var(--ui-primary-700);
-}
-
 .search-row .search-box { flex: 1 1 12rem; min-width: 0; }
 .search-go { flex: none; }
 

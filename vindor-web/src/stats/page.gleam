@@ -346,8 +346,7 @@ fn when(iso: String) -> String {
 // --- view -------------------------------------------------------------------
 
 pub fn view(model: Model) -> Element(Msg) {
-  stack.of(html.main, [class("stats"), stack.relaxed()], [
-    menu(model),
+  stack.of(html.div, [class("stats"), stack.relaxed()], [
     case model.screen {
       route.Overview -> overview(model)
       route.Problem(problem) ->
@@ -493,49 +492,13 @@ fn remote_view(state: Remote(a), show: fn(a) -> Element(Msg)) -> Element(Msg) {
   }
 }
 
-/// The row of links at the top of every Stats screen: ui_system's tab bar
-/// look, on links.
-fn menu(model: Model) -> Element(Msg) {
-  let link = fn(to: StatsRoute, text: String, on: Bool) {
-    html.a(
-      [
-        class("ui-tabs-tab"),
-        attribute.href(route.to_path(route.Stats(to))),
-        attribute.classes([#("on", on)]),
-        current_if(model.screen == to),
-      ],
-      [html.text(text)],
-    )
+/// How many review items wait for a person: the count beside Review in the
+/// app's section links. Nothing until the index is here.
+pub fn review_waiting(model: Model) -> Int {
+  case model.index {
+    Loaded(index) -> index.review.yours
+    _ -> 0
   }
-  // Only what waits for a person is counted, so the number can reach zero.
-  let review = case model.index {
-    Loaded(index) if index.review.yours > 0 ->
-      "Review · " <> int.to_string(index.review.yours)
-    _ -> "Review"
-  }
-  let in_review = case model.screen {
-    route.Review | route.ReviewItem(..) -> True
-    _ -> False
-  }
-  let in_problem = case model.screen {
-    route.Problem(_) | route.Letting(..) -> True
-    _ -> False
-  }
-  html.nav(
-    [
-      class("stats-tabs ui-tabs-list"),
-      attribute.attribute("aria-label", "Stats"),
-    ],
-    [
-      link(
-        route.Overview,
-        "Overview",
-        model.screen == route.Overview || in_problem,
-      ),
-      link(route.Sources, "Sources", model.screen == route.Sources),
-      link(route.Review, review, in_review),
-    ],
-  )
 }
 
 /// A card title that is a link, as an `<h2>`: ui_system's `title_link` is an
@@ -579,10 +542,10 @@ fn page_head(
           badge,
         ])
     },
-    html.h1([class("stats-title")], [html.text(title)]),
+    html.h1([class("page-title")], [html.text(title)]),
     case lede {
       "" -> element.none()
-      text -> prose.prose([class("lede")], [html.p([], [html.text(text)])])
+      text -> prose.prose([class("page-lede")], [html.p([], [html.text(text)])])
     },
   ])
 }

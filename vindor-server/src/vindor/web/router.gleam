@@ -411,8 +411,9 @@ fn api(req: Request, path: List(String), ctx: Context) -> Response {
 
 fn index(ctx: Context) -> Response {
   case simplifile.read(ctx.static <> "/index.html") {
-    Ok(html) if ctx.readonly -> wisp.html_response(mark_readonly(html), 200)
-    Ok(html) -> wisp.html_response(html, 200)
+    Ok(html) if ctx.readonly ->
+      wisp.html_response(html |> mark_readonly |> mark_light, 200)
+    Ok(html) -> wisp.html_response(mark_light(html), 200)
     Error(_) ->
       wisp.html_response(
         "<p>The client isn't built yet: run <code>make client</code>.</p>",
@@ -425,6 +426,16 @@ fn index(ctx: Context) -> Response {
 /// no write button ever shows.
 pub fn mark_readonly(html: String) -> String {
   string.replace(html, "<html lang=\"en\">", "<html lang=\"en\" data-readonly>")
+}
+
+/// `<html data-ui-theme="light">`: the page is always light, whatever the
+/// system asks for, from the first paint.
+pub fn mark_light(html: String) -> String {
+  string.replace(
+    html,
+    "<html lang=\"en\"",
+    "<html lang=\"en\" data-ui-theme=\"light\"",
+  )
 }
 
 fn status(conn: sqlight.Connection, ctx: Context) -> Response {

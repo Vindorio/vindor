@@ -41,9 +41,9 @@ import ui/kit.{
   bytes, chip, compact, meter, ms_text, ordinal, panel, pct, thousands, tile,
   two,
 }
+import ui/shell
 import ui_system
 import ui_system/alert
-import ui_system/app_bar
 import ui_system/badge
 import ui_system/button
 import ui_system/card
@@ -632,14 +632,20 @@ fn percent_encode(s: String) -> String
 // --- view -------------------------------------------------------------------
 
 fn view(model: Model) -> Element(Msg) {
-  let wide = case model.route {
+  let in_stats = case model.route {
     route.Stats(_) -> True
     _ -> False
   }
-  // Square corners everywhere; light or dark follows the system.
-  html.div([class("app"), theme.corners(theme.Square)], [
-    header(model),
-    html.div([attribute.classes([#("page", True), #("wide", wide)])], [
+  // Always light, with square corners: the playground's look.
+  shell.view(
+    [
+      theme.mode(theme.Light),
+      theme.corners(theme.Square),
+      attribute.classes([#("in-stats", in_stats)]),
+    ],
+    header: header(model),
+    sidebar: sidebar(model),
+    main: [
       account_note(model),
       case model.route {
         route.Matches -> matches_view(model)
@@ -653,8 +659,8 @@ fn view(model: Model) -> Element(Msg) {
         route.NotFound(path) -> not_found(path)
       },
       status_line(model),
-    ]),
-  ])
+    ],
+  )
 }
 
 /// What an account action said last ("Published at://…", or why it could
@@ -699,47 +705,86 @@ fn status_line(model: Model) -> Element(Msg) {
   }
 }
 
-fn header(model: Model) -> Element(Msg) {
-  let link = fn(to: Route, label: String, on: Bool) {
-    app_bar.link(route.to_path(to), label, current: on)
-  }
-  let in_stats = case model.route {
-    route.Stats(_) -> True
-    _ -> False
-  }
-  let in_pursuits = case model.route {
-    route.Pursuits | route.Pursuit(_) -> True
-    _ -> False
-  }
-  app_bar.app_bar(
-    [class("top")],
-    brand: html.a([class("brand"), attribute.href("/")], [
+/// The bar across the top: the brand, then the account.
+fn header(model: Model) -> List(Element(Msg)) {
+  [
+    html.a([class("brand"), attribute.href("/")], [
       html.span(
         [class("brand-mark"), attribute.attribute("aria-hidden", "true")],
         [html.text("V")],
       ),
       html.span([class("brand-name")], [html.text("Vindor")]),
     ]),
-    links: [
+    html.div([class("shell-account")], account(model)),
+  ]
+}
+
+/// The sections down the left, in groups. On a phone they wrap into rows
+/// under the bar, and Stats shows only its Overview until you are in it.
+fn sidebar(model: Model) -> List(Element(Msg)) {
+  let link = fn(to: Route, text: String, on: Bool) {
+    shell.link([], route.to_path(to), text, current: on)
+  }
+  let stats_link = fn(to: route.StatsRoute, text: String, on: Bool) {
+    link(route.Stats(to), text, on)
+  }
+  let screen = case model.route {
+    route.Stats(screen) -> Some(screen)
+    _ -> None
+  }
+  let in_pursuits = case model.route {
+    route.Pursuits | route.Pursuit(_) -> True
+    _ -> False
+  }
+  let in_review = case screen {
+    Some(route.Review) | Some(route.ReviewItem(_)) -> True
+    _ -> False
+  }
+  // A letting belongs to no one problem, so Overview stands for it.
+  let in_overview = case screen {
+    Some(route.Overview) | Some(route.Letting(..)) -> True
+    _ -> False
+  }
+  // Only what waits for a person is counted, so the number can reach zero.
+  let review = case stats.review_waiting(model.stats) {
+    0 -> "Review"
+    n -> "Review · " <> int.to_string(n)
+  }
+  [
+    shell.group([], "Find", [
       link(route.Matches, "Matches", model.route == route.Matches),
       link(route.Search, "Search", model.route == route.Search),
+    ]),
+    shell.group([], "Work", [
       link(route.Pursuits, "Pursuits", in_pursuits),
       link(route.Monitor, "Monitor", model.route == route.Monitor),
-      link(route.Stats(route.Overview), "Stats", in_stats),
-    ],
-    trailing: [
-      // A plain page the server draws, so it opens outside the app.
-      html.a(
+    ]),
+    shell.group([class("shell-group-stats")], "Stats", [
+      stats_link(route.Overview, "Overview", in_overview),
+      ..list.append(
+        list.map(route.problems, fn(problem) {
+          stats_link(
+            route.Problem(problem),
+            route.title(problem),
+            screen == Some(route.Problem(problem)),
+          )
+        }),
         [
-          class("muted finder-link"),
-          attribute.href("/find"),
-          attribute.target("_blank"),
+          stats_link(route.Sources, "Sources", screen == Some(route.Sources)),
+          stats_link(route.Review, review, in_review),
         ],
-        [html.text("First-timer finder")],
+      )
+    ]),
+    shell.group([], "Tools", [
+      // A plain page the server draws, so it opens outside the app.
+      shell.link(
+        [attribute.target("_blank")],
+        "/find",
+        "First-timer finder",
+        current: False,
       ),
-      ..account(model)
-    ],
-  )
+    ]),
+  ]
 }
 
 /// Sign in with a Vindor account, or create one, on Vindor's own account

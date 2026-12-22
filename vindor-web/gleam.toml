@@ -36,7 +36,7 @@ proxy = { from = "/api", to = "http://localhost:3000/api" }
 [tools.lustre.html]
 lang = "en"
 title = "Vindor"
-meta = [{ name = "color-scheme", content = "light dark" }]
+meta = [{ name = "color-scheme", content = "light" }]
 links = [
   { rel = "preload", href = "/assets/fonts/InterVariable.woff2", as = "font", type = "font/woff2", crossorigin = "" },
 ]
