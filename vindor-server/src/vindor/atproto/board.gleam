@@ -519,6 +519,23 @@ pub fn follow_count(conn: Connection, subject: String, intent: String) -> Int {
   |> result.unwrap(0)
 }
 
+/// The handles of the active accounts holding a "team" record on this
+/// entry page: who wants to team up to bid on it, by handle. An account
+/// with no known handle is left out.
+pub fn team_handles(conn: Connection, subject: String) -> List(String) {
+  sqlight.query("select distinct coalesce(a.handle, s.handle) as h
+     from net_follows f
+     left join net_accounts a on a.did = f.did
+     left join signin_handles s on s.did = f.did
+     where" <> active_only <> "and f.subject = ? and f.intent = 'team'
+       and coalesce(a.handle, s.handle) is not null
+     order by h", on: conn, with: [sqlight.text(subject)], expecting: decode.at(
+    [0],
+    decode.string,
+  ))
+  |> result.unwrap([])
+}
+
 /// One account's follow records on one entry page, as (at:// URI, intent).
 /// Looked up before a write, so it does not ask whether the account is
 /// active.

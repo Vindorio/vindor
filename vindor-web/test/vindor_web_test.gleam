@@ -219,6 +219,26 @@ pub fn an_entry_offers_follow_by_who_is_looking_test() {
   assert string.contains(following, ">Following<")
 }
 
+pub fn an_entry_lists_who_wants_to_team_up_test() {
+  let entry = full_entry(example_co(), True)
+  assert string.contains(rendered(entry), "Nobody has offered to team up yet.")
+  let teamed =
+    alternatives_api.Shown(..entry, teammates: ["alice.example", "bob.example"])
+  let signed_out = rendered(teamed)
+  assert string.contains(
+    signed_out,
+    "Wants to team: @alice.example, @bob.example",
+  )
+  assert string.contains(signed_out, "Sign in to team up")
+  let teaming =
+    rendered_for(
+      alternatives_api.Shown(..teamed, mine: ["team"]),
+      alternatives.SignedIn,
+    )
+  assert string.contains(teaming, ">Teaming up<")
+  assert string.contains(teaming, ">Follow<")
+}
+
 pub fn an_event_without_a_named_vendor_says_so_test() {
   let html = rendered(full_entry(None, False))
   assert string.contains(html, "No vendor named in this source.")

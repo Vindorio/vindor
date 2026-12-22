@@ -29,6 +29,7 @@
 //// GET  /api/alternatives                the open-alternatives feed, with each company's live awards
 //// GET  /api/alternatives/<id>           one entry of it: see `vindor/alternatives`
 //// POST, DELETE /api/alternatives/<id>/follow   follow it, or stop: see `vindor/atproto/follow`
+//// POST, DELETE /api/alternatives/<id>/team     offer to team up on it, or withdraw the offer
 //// POST /api/stats/verdict/<id>/<answer> an answer about names that match
 //// GET or POST /unsubscribe/<token>      an email's unsubscribe link: see `vindor/web/unsubscribe`
 //// /oauth/…, GET /api/me, POST /api/me/profile, GET /api/records, GET /api/members
@@ -289,6 +290,8 @@ fn public_write(req: Request, path: List(String), ctx: Context) -> Response {
       True
     http.Post, ["alternatives", _, "follow"]
     | http.Delete, ["alternatives", _, "follow"]
+    | http.Post, ["alternatives", _, "team"]
+    | http.Delete, ["alternatives", _, "team"]
     -> True
     _, _ -> False
   }
@@ -394,24 +397,20 @@ fn api(req: Request, path: List(String), ctx: Context) -> Response {
         option.Some(auth) -> going.withdraw(req, conn, auth, ctx.pds(auth), id)
         option.None -> error(404, "sign-in is off on this copy")
       }
-    http.Post, ["alternatives", id, "follow"] ->
+    http.Post, ["alternatives", id, "follow" as intent]
+    | http.Post, ["alternatives", id, "team" as intent]
+    ->
       case ctx.atproto {
         option.Some(auth) ->
-          follow.add(req, conn, auth, ctx.pds(auth), ctx.graph, id, "follow")
+          follow.add(req, conn, auth, ctx.pds(auth), ctx.graph, id, intent)
         option.None -> error(404, "sign-in is off on this copy")
       }
-    http.Delete, ["alternatives", id, "follow"] ->
+    http.Delete, ["alternatives", id, "follow" as intent]
+    | http.Delete, ["alternatives", id, "team" as intent]
+    ->
       case ctx.atproto {
         option.Some(auth) ->
-          follow.withdraw(
-            req,
-            conn,
-            auth,
-            ctx.pds(auth),
-            ctx.graph,
-            id,
-            "follow",
-          )
+          follow.withdraw(req, conn, auth, ctx.pds(auth), ctx.graph, id, intent)
         option.None -> error(404, "sign-in is off on this copy")
       }
     http.Get, ["records"] -> atproto.records(req, conn)
@@ -440,7 +439,8 @@ fn api(req: Request, path: List(String), ctx: Context) -> Response {
 }
 
 /// The open-alternatives feed, public: no sign-in to read it. Following an
-/// entry is a member's write, so it goes the way of every other `api` write.
+/// entry or offering to team up on it is a member's write, so it goes the
+/// way of every other `api` write.
 fn open_alternatives(
   req: Request,
   path: List(String),
@@ -463,8 +463,11 @@ fn open_alternatives(
         Error(Nil) -> error(404, "no such alternative")
       }
     }
-    http.Post, [_, "follow"] | http.Delete, [_, "follow"] ->
-      api(req, ["alternatives", ..path], ctx)
+    http.Post, [_, "follow"]
+    | http.Delete, [_, "follow"]
+    | http.Post, [_, "team"]
+    | http.Delete, [_, "team"]
+    -> api(req, ["alternatives", ..path], ctx)
     _, [] | _, [_] -> {
       drain(req)
       wisp.method_not_allowed([http.Get])

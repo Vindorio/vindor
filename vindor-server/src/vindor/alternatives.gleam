@@ -1,8 +1,8 @@
 //// Open alternatives: the public `alternatives.json` feed, kept in the
 //// database as the daily refresh last fetched it, and what /api/alternatives
 //// sends the page: each entry with the live federal contracts its company
-//// holds, read from the contract graph, and how many members follow it
-//// (`vindor/atproto/follow`). No amount of any award is read.
+//// holds, read from the contract graph, how many members follow it and who
+//// offers to team up on it (`vindor/atproto/follow`). No amount of any award is read.
 
 import gleam/dynamic/decode
 import gleam/io
@@ -138,7 +138,7 @@ pub fn shown(
     entry:,
     awards: held,
     followers: board.follow_count(conn, entry.url, "follow"),
-    teammates: [],
+    teammates: board.team_handles(conn, entry.url),
     mine:,
   )
 }

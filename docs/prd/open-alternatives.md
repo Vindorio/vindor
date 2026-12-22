@@ -165,8 +165,8 @@ step with `git show`. All stay in backlog until the owner picks them.
   `GET /api/alternatives` joining live awards by UEI, contract test in `api_test.gleam`.
 - `T469` **V2: the page.** Find-group link, list and entry views with a Live contracts panel,
   browser-check step.
-- `T470` **V3: Follow and Team up** as `io.vindor.teaming.interest` records. Telling followers
-  about rebid windows waits for `T340`.
+- `T470` **V3: Follow and Team up** as `io.vindor.alternatives.follow` records (`intent`
+  "follow" or "team"). Telling followers about rebid windows waits for `T340`.
 
 ## How we know it works
 

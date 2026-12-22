@@ -260,6 +260,60 @@ pub fn a_follow_of_an_entry_is_counted_until_it_is_deleted_test() {
   assert board.own_follows(conn, alice, page) == []
 }
 
+pub fn team_handles_lists_who_offers_to_team_up_and_not_who_follows_test() {
+  let conn = fresh_db()
+  let page = "https://alternatives.example.org/example-co/"
+  let record = fn(intent) {
+    json.object([
+      #("$type", json.string(teaming.nsid_follow)),
+      #("subject", json.string(page)),
+      #("intent", json.string(intent)),
+      #("createdAt", json.string(when)),
+    ])
+  }
+  append(conn, identity_event(alice, 90, "alice.example"))
+  append(
+    conn,
+    commit(
+      alice,
+      100,
+      "create",
+      teaming.nsid_follow,
+      "3kt",
+      Some(record("team")),
+    ),
+  )
+  append(
+    conn,
+    commit(
+      alice,
+      101,
+      "create",
+      teaming.nsid_follow,
+      "3kf",
+      Some(record("follow")),
+    ),
+  )
+  // Bob only follows: not a teammate.
+  let assert Ok(Nil) =
+    board.saw_handle(conn, did: bob, handle: "bob.example", time_us: 95)
+  append(
+    conn,
+    commit(
+      bob,
+      110,
+      "create",
+      teaming.nsid_follow,
+      "3kg",
+      Some(record("follow")),
+    ),
+  )
+  assert board.team_handles(conn, page) == ["alice.example"]
+  assert board.team_handles(conn, "https://elsewhere.example/") == []
+  append(conn, commit(alice, 120, "delete", teaming.nsid_follow, "3kt", None))
+  assert board.team_handles(conn, page) == []
+}
+
 // --- posts ---------------------------------------------------------------------------
 
 pub fn posts_are_found_by_notice_with_who_posted_them_test() {

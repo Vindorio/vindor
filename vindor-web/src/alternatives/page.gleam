@@ -9,9 +9,9 @@
 //// the server adds each company's live federal contracts. No amounts are
 //// shown, only how many contracts there are and how many come up for rebid.
 ////
-//// A signed-in member can follow an entry: a public
-//// `io.vindor.alternatives.follow` record in their own atproto repository,
-//// which the server writes for them.
+//// A signed-in member can follow an entry, or offer to team up to bid on
+//// it: a public `io.vindor.alternatives.follow` record in their own atproto
+//// repository, which the server writes for them.
 
 import gleam/int
 import gleam/json
@@ -54,9 +54,9 @@ pub type Model {
     /// The tag the list is filtered by, if any.
     tag: Option(String),
     entry: Remote(Shown),
-    /// A follow or unfollow is on its way to the server.
+    /// A follow or team-up, or its withdrawal, is on its way to the server.
     busy: Bool,
-    /// Why the last follow or unfollow failed, in the server's words.
+    /// Why the last of those failed, in the server's words.
     error: String,
   )
 }
@@ -65,7 +65,7 @@ pub fn init() -> Model {
   Model(list: NotAsked, tag: None, entry: NotAsked, busy: False, error: "")
 }
 
-/// Who is looking, for the Follow button.
+/// Who is looking, for the Follow and Team up buttons.
 pub type Signin {
   /// This copy has sign-in off: no button and no link.
   SigninOff
@@ -104,9 +104,10 @@ pub type Msg {
   ApiReturnedEntry(Result(Shown, rsvp.Error(String)))
   /// A tag chip was pressed: filter by it, or clear it if it was on.
   UserClickedTag(String)
-  /// Follow the entry with this id, or stop following it.
-  UserClickedFollow(id: String, follow: Bool)
-  ApiFollowed(Result(Shown, rsvp.Error(String)))
+  /// Hold `intent` ("follow" or "team") on the entry with this id, or
+  /// withdraw it.
+  UserClickedIntent(id: String, intent: String, on: Bool)
+  ApiIntent(Result(Shown, rsvp.Error(String)))
 }
 
 pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
@@ -134,15 +135,15 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       }),
       effect.none(),
     )
-    UserClickedFollow(id:, follow:) -> {
-      let url = "/api/alternatives/" <> id <> "/follow"
-      let handler = rsvp.expect_json(shown_decoder(), ApiFollowed)
-      #(Model(..model, busy: True, error: ""), case follow {
+    UserClickedIntent(id:, intent:, on:) -> {
+      let url = "/api/alternatives/" <> id <> "/" <> intent
+      let handler = rsvp.expect_json(shown_decoder(), ApiIntent)
+      #(Model(..model, busy: True, error: ""), case on {
         True -> rsvp.post(url, json.object([]), handler)
         False -> rsvp.delete(url, json.object([]), handler)
       })
     }
-    ApiFollowed(Ok(shown)) -> #(
+    ApiIntent(Ok(shown)) -> #(
       Model(
         ..model,
         entry: Loaded(shown),
@@ -167,7 +168,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       ),
       effect.none(),
     )
-    ApiFollowed(Error(e)) -> #(
+    ApiIntent(Error(e)) -> #(
       Model(..model, busy: False, error: describe(e)),
       effect.none(),
     )
@@ -512,7 +513,8 @@ fn awards_panel(awards: List(Award)) -> Element(Msg) {
 }
 
 /// Where to help: the projects, the entry on We Could've Built That, and
-/// how many people follow it, with the button to follow it yourself.
+/// how many people follow it and who wants to team up, with the buttons to
+/// do either yourself.
 fn join_panel(model: Model, shown: Shown, signin: Signin) -> Element(Msg) {
   let entry = shown.entry
   let projects =
@@ -535,6 +537,7 @@ fn join_panel(model: Model, shown: Shown, signin: Signin) -> Element(Msg) {
         |> list.map(fn(item) { html.li([], [item]) }),
     ),
     follow_line(model, shown, signin),
+    team_line(model, shown, signin),
     case entry.company {
       Some(_) ->
         quiet(
@@ -572,7 +575,7 @@ fn follow_line(model: Model, shown: Shown, signin: Signin) -> Element(Msg) {
           attribute.title(
             "Follow in public: a record in your own atproto repository.",
           ),
-          event.on_click(UserClickedFollow(id:, follow: True)),
+          event.on_click(UserClickedIntent(id:, intent: "follow", on: True)),
         ],
         [html.text("Follow")],
       )
@@ -584,7 +587,7 @@ fn follow_line(model: Model, shown: Shown, signin: Signin) -> Element(Msg) {
           attribute.disabled(model.busy),
           attribute.title("Stop following: deletes the record."),
           attribute.aria_pressed("true"),
-          event.on_click(UserClickedFollow(id:, follow: False)),
+          event.on_click(UserClickedIntent(id:, intent: "follow", on: False)),
         ],
         [html.text("Following")],
       )
@@ -599,6 +602,60 @@ fn follow_line(model: Model, shown: Shown, signin: Signin) -> Element(Msg) {
       why -> problem(why)
     },
   ])
+}
+
+/// Who wants to team up to bid on the open alternative, by handle, and
+/// Team up / Teaming up when signed in, or a link to sign in when not.
+fn team_line(model: Model, shown: Shown, signin: Signin) -> Element(Msg) {
+  let id = shown.entry.id
+  let teaming = list.contains(shown.mine, "team")
+  let who = case shown.teammates {
+    [] -> "Nobody has offered to team up yet. "
+    handles ->
+      "Wants to team: "
+      <> string.join(list.map(handles, fn(h) { "@" <> h }), ", ")
+      <> " "
+  }
+  let action = case signin, teaming {
+    SigninOff, _ -> element.none()
+    SignedOut, _ ->
+      html.a(
+        [
+          attribute.href(
+            "/oauth/login?return_to="
+            <> uri.percent_encode("/alternatives/" <> id),
+          ),
+        ],
+        [html.text("Sign in to team up")],
+      )
+    SignedIn, False ->
+      button.button(
+        [
+          button.outline(),
+          button.small(),
+          role.base(),
+          attribute.disabled(model.busy),
+          attribute.title(
+            "Offer to team up in public: a record in your own atproto repository.",
+          ),
+          event.on_click(UserClickedIntent(id:, intent: "team", on: True)),
+        ],
+        [html.text("Team up")],
+      )
+    SignedIn, True ->
+      button.button(
+        [
+          button.small(),
+          role.base(),
+          attribute.disabled(model.busy),
+          attribute.title("Withdraw the offer: deletes the record."),
+          attribute.aria_pressed("true"),
+          event.on_click(UserClickedIntent(id:, intent: "team", on: False)),
+        ],
+        [html.text("Teaming up")],
+      )
+  }
+  html.p([class("pursuit-quiet alternatives-team")], [html.text(who), action])
 }
 
 /// Every document the entry cites, and when it was last checked.

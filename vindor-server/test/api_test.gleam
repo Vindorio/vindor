@@ -14,6 +14,7 @@ import sqlight
 import stand_in
 import vindor/alternatives
 import vindor/atproto/account
+import vindor/atproto/board
 import vindor/db
 import vindor/embed/vectors
 import vindor/matching/jev
@@ -582,6 +583,39 @@ pub fn following_an_alternative_reads_back_test() {
       ctx,
     )
   assert res.status == 404
+}
+
+/// Offer to team up on an entry: your handle is listed until you withdraw.
+pub fn teaming_up_on_an_alternative_shows_your_handle_test() {
+  let ctx = with_alternatives("alternatives-team")
+  let assert Some(auth) = ctx.atproto
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(Nil) =
+    stand_in.sign_in(conn, auth, "session-team", "did:plc:team", "t.example")
+  // Signing in for real records the handle; the stand-in does not.
+  let assert Ok(Nil) =
+    board.saw_handle(conn, did: "did:plc:team", handle: "t.example", time_us: 1)
+  let _ = sqlight.close(conn)
+  let as_member = fn(req) {
+    simulate.cookie(req, "vindor_session", "session-team", wisp.Signed)
+  }
+  let path = "/api/alternatives/example-co"
+  let team = fn(method) {
+    read(
+      ctx,
+      simulate.request(method, path <> "/team") |> as_member,
+      alternatives_api.shown_decoder(),
+    )
+  }
+
+  let teamed = team(http.Post)
+  assert #(teamed.teammates, teamed.mine, teamed.followers)
+    == #(["t.example"], ["team"], 0)
+  let visitor = read(ctx, get(path), alternatives_api.shown_decoder())
+  assert #(visitor.teammates, visitor.mine) == #(["t.example"], [])
+
+  let left = team(http.Delete)
+  assert #(left.teammates, left.mine) == #([], [])
 }
 
 /// A graph holding only the awards below, built from the real schema.
