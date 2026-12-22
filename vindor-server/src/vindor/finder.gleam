@@ -225,6 +225,16 @@ pub fn trades(conn: Connection, today: String, min min: Int) -> List(Trade) {
   })
 }
 
+/// Other industries in the same four-digit group as `code` with at least one
+/// listed notice, most first, at most five. Where to look when `code` has
+/// next to nothing open.
+pub fn nearby(conn: Connection, code: String, today: String) -> List(Trade) {
+  let group = string.slice(code, 0, 4)
+  trades(conn, today, min: 1)
+  |> list.filter(fn(t) { t.code != code && string.slice(t.code, 0, 4) == group })
+  |> list.take(5)
+}
+
 /// One industry's listed notices, best for a first-timer first. `Error`
 /// when the code isn't a known industry and nothing is listed under it.
 pub fn trade(

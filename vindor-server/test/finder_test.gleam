@@ -611,9 +611,42 @@ pub fn a_trade_page_lists_what_a_small_business_can_bid_on_test() {
   assert status == 200
   assert string.contains(
     nothing,
-    "Nothing in this industry is open to small businesses today",
+    "Nothing in this industry is open to small businesses on SAM.gov today",
   )
   assert get(ctx, "/trades/999999").0 == 404
+}
+
+pub fn an_empty_trade_page_says_why_and_links_open_industries_nearby_test() {
+  let #(path, conn, model) = database("page-trade-few")
+  assert list.map(finder.nearby(conn, "561710", today), fn(t) { t.code })
+    == ["561730", "561720"]
+  let _ = sqlight.close(conn)
+  let ctx = context(path, model)
+  let #(status, page) = get(ctx, "/trades/561710")
+  assert status == 200
+  assert string.contains(page, "Why so few")
+  assert string.contains(page, "GSA schedule")
+  assert string.contains(page, "Nearby industries with open contracts")
+  assert string.contains(
+    page,
+    "<a href=\"/trades/561730\">561730: Landscaping Services</a> (3 open)",
+  )
+  assert string.contains(
+    page,
+    "<a href=\"/trades/561720\">561720: Janitorial Services</a> (2 open)",
+  )
+  assert !string.contains(page, "<a href=\"/trades/561710\"")
+}
+
+pub fn a_trade_page_with_three_open_contracts_does_not_say_why_so_few_test() {
+  let #(path, conn, model) = database("page-trade-many")
+  let _ = sqlight.close(conn)
+  let ctx = context(path, model)
+  let #(status, page) = get(ctx, "/trades/561730")
+  assert status == 200
+  assert string.contains(page, "3 open contracts")
+  assert !string.contains(page, "Why so few")
+  assert !string.contains(page, "Nearby industries")
 }
 
 pub fn a_trade_page_sits_in_the_app_frame_under_the_finder_test() {

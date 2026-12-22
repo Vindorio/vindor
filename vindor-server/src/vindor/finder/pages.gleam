@@ -50,7 +50,14 @@ pub type NoticePage {
 }
 
 pub type TradePage {
-  TradePage(trade: Trade, found: List(Found), site: String)
+  TradePage(
+    trade: Trade,
+    found: List(Found),
+    /// Industries in the same four-digit group with something open, shown
+    /// when this one has next to nothing.
+    nearby: List(Trade),
+    site: String,
+  )
 }
 
 pub type FindPage {
@@ -425,14 +432,45 @@ pub fn trade(page: TradePage) -> String {
       ),
       panel("Open contracts", case page.found {
         [] ->
-          "<p>Nothing in this industry is open to small businesses today. New contracts are posted every weekday.</p>\n"
+          "<p>Nothing in this industry is open to small businesses on SAM.gov today. New notices are posted every weekday.</p>\n"
         found ->
           "<div class=\"results\">\n"
           <> string.concat(list.map(found, fn(f) { card(f, 0, []) }))
           <> "</div>\n"
       }),
+      case count < 3 {
+        True -> why_so_few(page.nearby)
+        False -> ""
+      },
       "<p><a class=\"button\" href=\"/find\">Search by what you do</a></p>\n",
     ]),
+  )
+}
+
+/// Why an industry page can be nearly empty, and where else to look.
+fn why_so_few(nearby: List(Trade)) -> String {
+  panel(
+    "Why so few",
+    "<p>Agencies buy much of this work without a public notice: they order from companies that already hold a contract vehicle, such as a GSA schedule or a governmentwide contract. Those orders don't appear on SAM.gov, so they can't appear here.</p>\n"
+      <> case nearby {
+      [] -> ""
+      _ ->
+        "<p>Nearby industries with open contracts</p>\n<ul class=\"trades\">\n"
+        <> string.concat(
+          list.map(nearby, fn(t) {
+            "<li><a href=\"/trades/"
+            <> esc(uri.percent_encode(t.code))
+            <> "\">"
+            <> esc(t.code)
+            <> ": "
+            <> esc(trade_name(t))
+            <> "</a> ("
+            <> int.to_string(t.open)
+            <> " open)</li>\n"
+          }),
+        )
+        <> "</ul>\n"
+    },
   )
 }
 

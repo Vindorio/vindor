@@ -123,7 +123,12 @@ pub fn trade_page(req: Request, conn: Connection, code: String) -> Response {
   case finder.trade(conn, code, clock.today()) {
     Error(Nil) -> wisp.html_response(pages.missing(), 404)
     Ok(#(trade, found)) ->
-      pages.trade(pages.TradePage(trade:, found:, site: site(req)))
+      pages.trade(pages.TradePage(
+        trade:,
+        found:,
+        nearby: finder.nearby(conn, code, clock.today()),
+        site: site(req),
+      ))
       |> wisp.html_response(200)
       |> cacheable
   }
