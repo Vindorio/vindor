@@ -114,6 +114,23 @@ create table if not exists events (
 -- (`vindor/alternatives`): one row, replaced whole.
 create table if not exists alternatives_feed (
   fetched_at text not null, body text not null);
+-- Live federal software awards the public could build in the open, built
+-- from the contract graph by the daily refresh (`vindor/candidates`) and
+-- replaced whole. One 0/1 column a signal, so filters and counts are SQL;
+-- `signals` is the JSON the page shows. No amounts.
+create table if not exists open_candidates (
+  piid text not null, office_code text not null, office_name text not null,
+  agency text not null, text text not null, uei text not null,
+  company text not null, naics text not null, psc text not null,
+  end_date text not null, signal_count integer not null,
+  custom integer not null, one_way_in integer not null,
+  long_hold integer not null, rebid_soon integer not null,
+  not_competed integer not null, one_offer integer not null,
+  signals text not null);
+create index if not exists open_candidates_rank
+  on open_candidates (signal_count desc, end_date);
+create index if not exists open_candidates_agency
+  on open_candidates (agency, signal_count desc, end_date);
 "
 
 pub fn open(path: String) -> Result(Connection, sqlight.Error) {

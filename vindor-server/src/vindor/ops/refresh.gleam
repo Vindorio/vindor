@@ -7,7 +7,9 @@
 ////    when the pull failed: yesterday's file has nothing new);
 //// 3. stats: the open data behind the Stats pages into stats.db;
 //// 4. alternatives: the open-alternatives feed at `VINDOR_ALTERNATIVES_URL`
-////    into the database (skipped, not failed, while that is unset).
+////    into the database (skipped, not failed, while that is unset);
+//// 5. candidates: the open candidates, built from the contract graph
+////    (`vindor/candidates`; skipped, not failed, while there is no graph).
 ////
 //// Each step runs in a process of its own, so a crash in one is a failed
 //// step, never a dead server. How the run went is stored in settings, which
@@ -27,11 +29,14 @@ import gleam/string
 import gleam/time/calendar.{type Date, Date}
 import gleam/time/duration.{type Duration}
 import gleam/time/timestamp.{type Timestamp}
+import simplifile
 import sqlight
 import vindor/alternatives
+import vindor/candidates
 import vindor/config
 import vindor/db
 import vindor/embed/model2vec.{type Model}
+import vindor/graph
 import vindor/ops/ingest
 import vindor/stats/http
 import vindor/stats/ingest as stats_ingest
@@ -109,7 +114,8 @@ pub fn run(deps: Deps) -> List(Step) {
   }
   let stats = step("stats", fn() { stats() })
   let alternatives = step("alternatives", fn() { fetch_alternatives(deps) })
-  let steps = [pull, ingest, stats, alternatives]
+  let candidates = step("candidates", fn() { build_candidates(deps) })
+  let steps = [pull, ingest, stats, alternatives, candidates]
   let ok = list.all(steps, fn(s) { s.ok })
   let summary = describe(steps)
   let ms = since_ms(started)
@@ -216,6 +222,24 @@ fn fetch_alternatives(deps: Deps) -> Result(String, String) {
       |> result.map_error(fn(e) { e.message })
       |> result.replace(int.to_string(list.length(feed.entries)) <> " entries")
     }
+  }
+}
+
+/// Build the open candidates from the contract graph. On any failure the
+/// rows built before stay.
+fn build_candidates(deps: Deps) -> Result(String, String) {
+  let graph_path = graph.path()
+  case simplifile.is_file(graph_path) {
+    Ok(True) -> {
+      use conn <- result.try(
+        db.open(deps.db_path) |> result.map_error(fn(e) { e.message }),
+      )
+      let built = candidates.build(conn, graph_path, clock.today())
+      let _ = sqlight.close(conn)
+      use count <- result.map(built)
+      int.to_string(count) <> " candidates"
+    }
+    _ -> Ok("skipped: no contract graph at " <> graph_path)
   }
 }
 

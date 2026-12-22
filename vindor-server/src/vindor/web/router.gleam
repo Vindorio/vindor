@@ -30,6 +30,8 @@
 //// GET  /api/alternatives/<id>           one entry of it: see `vindor/alternatives`
 //// POST, DELETE /api/alternatives/<id>/follow   follow it, or stop: see `vindor/atproto/follow`
 //// POST, DELETE /api/alternatives/<id>/team     offer to team up on it, or withdraw the offer
+//// GET  /api/open-candidates?agency=&signal=&limit=&offset=   live federal software contracts
+////                                       the public could build in the open: see `vindor/candidates`
 //// POST /api/stats/verdict/<id>/<answer> an answer about names that match
 //// GET or POST /unsubscribe/<token>      an email's unsubscribe link: see `vindor/web/unsubscribe`
 //// /oauth/…, GET /api/me, POST /api/me/profile, GET /api/records, GET /api/members
@@ -63,6 +65,7 @@ import vindor/alternatives
 import vindor/atproto/account as atproto
 import vindor/atproto/follow
 import vindor/atproto/going
+import vindor/candidates
 import vindor/db
 import vindor/embed/model2vec.{type Model}
 import vindor/embed/vectors
@@ -81,6 +84,8 @@ import vindor/stats/api as stats_api
 import vindor/web/portal_moved
 import vindor/web/unsubscribe
 import vindor_core/api/alternatives as alternatives_api
+import vindor_core/api/open_candidates as open_candidates_api
+import vindor_core/candidates as core_candidates
 import vindor_core/clock
 import wisp.{type Request, type Response}
 
@@ -180,6 +185,7 @@ pub fn handle(req: Request, ctx: Context) -> Response {
         }
         option.None -> wisp.not_found()
       }
+    ["api", "open-candidates"] -> open_candidates(req, ctx)
     ["api", ..rest] if ctx.readonly && req.method != http.Get ->
       public_write(req, rest, ctx)
     ["health"] -> health_now(ctx)
@@ -474,6 +480,62 @@ fn open_alternatives(
     }
     _, _ -> error(404, "no such endpoint")
   }
+}
+
+/// The open candidates, public: no sign-in, and a page on any site may read
+/// them. `signal` is one of `candidates.kind_code`'s codes; `limit` is 1 to
+/// 200, 50 unless asked.
+fn open_candidates(req: Request, ctx: Context) -> Response {
+  case req.method {
+    http.Get -> {
+      let query = wisp.get_query(req)
+      let given = fn(key) {
+        case list.key_find(query, key) |> result.map(string.trim) {
+          Ok("") | Error(Nil) -> option.None
+          Ok(value) -> option.Some(value)
+        }
+      }
+      let number = fn(key, default) {
+        given(key)
+        |> option.to_result(Nil)
+        |> result.try(int.parse)
+        |> result.unwrap(default)
+      }
+      let signal = case given("signal") {
+        option.None -> Ok(option.None)
+        option.Some(code) ->
+          core_candidates.from_code(code) |> result.map(option.Some)
+      }
+      case signal {
+        Error(Nil) ->
+          error(
+            400,
+            "signal is one of custom, one_way_in, long_hold, rebid_soon",
+          )
+        Ok(signal) -> {
+          use conn <- sqlight.with_connection(ctx.db_path)
+          candidates.listing(
+            conn,
+            agency: given("agency"),
+            signal:,
+            limit: number("limit", candidates.default_limit),
+            offset: number("offset", 0),
+          )
+          |> open_candidates_api.listing_to_json
+          |> ok
+        }
+      }
+    }
+    http.Options ->
+      wisp.response(204)
+      |> wisp.set_header("access-control-allow-methods", "GET, OPTIONS")
+      |> wisp.set_header("access-control-max-age", "86400")
+    _ -> {
+      drain(req)
+      wisp.method_not_allowed([http.Get])
+    }
+  }
+  |> wisp.set_header("access-control-allow-origin", "*")
 }
 
 fn index(ctx: Context) -> Response {

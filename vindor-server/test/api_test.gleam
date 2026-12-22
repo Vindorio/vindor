@@ -15,6 +15,7 @@ import stand_in
 import vindor/alternatives
 import vindor/atproto/account
 import vindor/atproto/board
+import vindor/candidates
 import vindor/db
 import vindor/embed/vectors
 import vindor/matching/jev
@@ -29,8 +30,10 @@ import vindor_core/api/alternatives as alternatives_api
 import vindor_core/api/going as going_api
 import vindor_core/api/matches
 import vindor_core/api/monitor
+import vindor_core/api/open_candidates as open_candidates_api
 import vindor_core/api/pursuit
 import vindor_core/api/stats
+import vindor_core/candidates as core_candidates
 import vindor_core/contract.{Contract}
 import vindor_core/stats/catalog
 import wisp
@@ -670,4 +673,158 @@ pub fn an_award_ending_in_a_year_is_in_its_rebid_window_and_one_in_three_is_not_
       "2026-12-22",
     )
     == []
+}
+
+// --- open candidates -------------------------------------------------------------
+
+/// A graph of a few awards at two offices, as of 2026-12-22: one with all
+/// four signals (its company's first award at the office, long ended,
+/// started in 2014), one with two, one with one, one with none, and a live
+/// award that is not software.
+fn candidates_graph() -> String {
+  let path = "build/graph-candidates.db"
+  let _ = simplifile.delete(path)
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
+  let assert Ok(schema) = simplifile.read(priv <> "/graph/schema.sql")
+  let assert Ok(conn) = sqlight.open(path)
+  let assert Ok(Nil) = sqlight.exec(schema, conn)
+  let assert Ok(Nil) =
+    sqlight.exec(
+      "insert into offices (code, name, agency) values
+         ('OFF1', 'Test Office One', 'Department of Testing'),
+         ('OFF2', 'Test Office Two', 'Department of Examples');
+       insert into companies (uei, name) values ('HOLDERUEI001', 'Holder Co');
+       insert into texts (id, text, kind) values
+         (1, 'Case management system
+second line', 1);
+       insert into awards
+         (id, key, piid, last_action_date, start_date, current_end_date,
+          potential_end_date, office_code, recipient_uei, naics, psc,
+          extent_competed, offers, text_id) values
+       (1, 'k1', 'OC-ALL4', '2026-10-01', '2022-01-01', '2027-09-30', '', 'OFF1', 'HOLDERUEI001', '541511', 'DA01', 'C', 1, 1),
+       (2, 'k2', 'OC-ENDED', '2021-10-01', '2014-05-01', '2020-01-31', '', 'OFF1', 'HOLDERUEI001', '541511', 'DA01', 'A', 3, null),
+       (3, 'k3', 'OC-TWO', '2025-01-01', '2024-01-01', '2028-01-31', '', 'OFF2', 'OTHERUEI0002', '541512', '7030', 'A', 1, null),
+       (4, 'k4', 'OC-ONE', '2025-01-01', '2025-01-01', '2031-01-01', '', 'OFF1', 'OTHERUEI0002', '541519', 'R408', 'B', null, null),
+       (5, 'k5', 'OC-NONE', '2025-01-01', '2025-01-01', '2030-12-31', '', 'OFF2', 'OTHERUEI0002', '518210', 'R499', 'A', 3, null),
+       (6, 'k6', 'OC-BUILD', '2025-01-01', '2025-01-01', '2027-06-30', '', 'OFF2', 'OTHERUEI0002', '236220', 'Z1AA', 'C', 1, null);",
+      conn,
+    )
+  let _ = sqlight.close(conn)
+  path
+}
+
+fn with_candidates(name: String) -> router.Context {
+  let ctx = context(name)
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(4) = candidates.build(conn, candidates_graph(), "2026-12-22")
+  let _ = sqlight.close(conn)
+  ctx
+}
+
+fn piids(listing: open_candidates_api.Listing) -> List(String) {
+  list.map(listing.candidates, fn(c) { c.piid })
+}
+
+pub fn open_candidates_are_ranked_by_how_many_reasons_they_have_test() {
+  let ctx = with_candidates("candidates-ranked")
+  let found =
+    read(
+      ctx,
+      get("/api/open-candidates?limit=5"),
+      open_candidates_api.listing_decoder(),
+    )
+  assert piids(found) == ["OC-ALL4", "OC-TWO", "OC-ONE", "OC-NONE"]
+  assert found.total == 4
+  assert found.counts
+    == open_candidates_api.Counts(
+      live_software: 4,
+      not_competed: 2,
+      one_offer: 2,
+      offices: 2,
+      rebid_soon: 2,
+      two_or_more: 2,
+    )
+  assert found.rules_version == core_candidates.rules_version
+  assert #(found.data_from, found.data_to) == #("2021-10-01", "2026-10-01")
+  assert found.built != ""
+  let assert [first, second, ..] = found.candidates
+  assert first
+    == open_candidates_api.Candidate(
+      piid: "OC-ALL4",
+      office_code: "OFF1",
+      office_name: "Test Office One",
+      agency: "Department of Testing",
+      text: "Case management system",
+      uei: "HOLDERUEI001",
+      company: "Holder Co",
+      naics: "541511",
+      psc: "DA01",
+      end_date: "2027-09-30",
+      signals: [
+        #("custom", "Custom software work (NAICS 541511)"),
+        #("one_way_in", "Not competed, one offer"),
+        #("long_hold", "Same company at this office since 2014"),
+        #("rebid_soon", "Ends 2027-09: rebid likely in 2027"),
+      ],
+    )
+  assert second.signals
+    == [
+      #("one_way_in", "One offer"),
+      #("rebid_soon", "Ends 2028-01: rebid likely in 2028"),
+    ]
+}
+
+pub fn open_candidates_filter_by_signal_and_agency_test() {
+  let ctx = with_candidates("candidates-filter")
+  let one_way =
+    read(
+      ctx,
+      get("/api/open-candidates?signal=one_way_in"),
+      open_candidates_api.listing_decoder(),
+    )
+  assert piids(one_way) == ["OC-ALL4", "OC-TWO", "OC-ONE"]
+  assert one_way.total == 3
+  // The headline counts are over every candidate, whatever the filter.
+  assert one_way.counts.live_software == 4
+  let at_testing =
+    read(
+      ctx,
+      get(
+        "/api/open-candidates?agency=Department%20of%20Testing&limit=1&offset=1",
+      ),
+      open_candidates_api.listing_decoder(),
+    )
+  assert piids(at_testing) == ["OC-ONE"]
+  assert at_testing.total == 2
+}
+
+pub fn an_unknown_signal_is_a_bad_request_test() {
+  let ctx = with_candidates("candidates-bad-signal")
+  let res = router.handle(get("/api/open-candidates?signal=cheap"), ctx)
+  assert res.status == 400
+  let res =
+    router.handle(simulate.request(http.Post, "/api/open-candidates"), ctx)
+  assert res.status == 405
+}
+
+pub fn without_a_graph_the_candidates_built_before_stay_test() {
+  let ctx = with_candidates("candidates-no-graph")
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Error(_) =
+    candidates.build(conn, "build/no-graph.db", "2026-12-22")
+  let _ = sqlight.close(conn)
+  let found =
+    read(
+      ctx,
+      get("/api/open-candidates"),
+      open_candidates_api.listing_decoder(),
+    )
+  assert found.total == 4
+  let empty =
+    read(
+      context("candidates-never-built"),
+      get("/api/open-candidates"),
+      open_candidates_api.listing_decoder(),
+    )
+  assert #(empty.total, empty.candidates, empty.built) == #(0, [], "")
 }

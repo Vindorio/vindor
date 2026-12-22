@@ -41,8 +41,8 @@ lives once, in `vindor_core`, with the NAICS and PSC manual links next to it.
 
 Counted on 2026-12-22 from `graph.db` (858,609 awards, actions 2021-10 to 2026-10): 47,216
 live software awards at 1,430 offices. Of those, 11,821 are custom work, 19,291 had one way in,
-10,259 are long holds, 19,466 end in 6 to 18 months. 17,600 have two or more of signals 1–4,
-5,050 have three or more, 517 have all four.
+10,259 are long holds, 19,466 end in 6 to 18 months. 18,825 have two or more of signals 1–4,
+5,236 have three or more, 517 have all four.
 
 ## Signals
 
@@ -82,7 +82,7 @@ The shape is defined once in `vindor_core/api/`.
 
 ## Jev
 
-Asked once per award, only for live software awards with at least two of signals 1–4 (17,600
+Asked once per award, only for live software awards with at least two of signals 1–4 (18,825
 today). State: the award text (short: 78 characters on average), its NAICS and PSC titles and
 the office name. One question:
 
@@ -95,8 +95,8 @@ Before it runs:
 1. A hand-checked sample of 50 awards with the right answer, kept in the repo.
 2. A dry run that prints the request count and token estimate (`jev.estimate_tokens`) and asks
    nothing.
-3. The owner's yes with the dollar figure. Estimate: about 300 tokens a request, so 17,600
-   requests is about 5.3 million tokens, **about $0.22** at $0.042 a million, from the $4.99
+3. The owner's yes with the dollar figure. Estimate: about 300 tokens a request, so 18,825
+   requests is about 5.7 million tokens, **about $0.24** at $0.042 a million, from the $4.99
    prepaid balance that cannot be topped up. The dry run gives the real figure. Answers are
    cached; asking again is free.
 4. After the run, the screen shows the sample agreement ("agreed with the hand check on 44 of
