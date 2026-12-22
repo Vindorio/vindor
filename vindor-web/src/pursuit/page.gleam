@@ -2,8 +2,9 @@
 ////
 //// - `/pursuits` lists them by stage.
 //// - `/pursuits/<id>` is the workspace for one: its stage and the moves on
-////   offer, the facts you fill in, the reading saved when tracking started,
-////   and the history.
+////   offer, what the notice asks for (a checklist and the next step), the
+////   facts you fill in, the reading saved when tracking started, and the
+////   history.
 ////
 //// The server decides which moves are allowed and says so in `moves`; this
 //// page only draws them.
@@ -45,8 +46,9 @@ import ui_system/role
 import ui_system/stepper
 import ui_system/textarea
 import vindor_core/api/pursuit.{
-  type Detail, type Event, type Move, type Pursuit, type Reading, Pursuit,
-  detail_decoder, facts_body, move_body, pursuit_decoder,
+  type Detail, type Event, type Guide, type Item, type Move, type Pursuit,
+  type Reading, Pursuit, checklist_body, detail_decoder, facts_body, move_body,
+  pursuit_decoder,
 }
 
 // --- model ------------------------------------------------------------------
@@ -124,6 +126,9 @@ pub type Msg {
   UserTypedNote(String)
   UserClickedAddNote
   UserClickedStopTracking
+  /// Ask Jev (or the rules, when Jev is off) what the notice asks for.
+  UserClickedReadNotice
+  UserTickedItem(String, Bool)
   ApiUntracked(String, Result(Nil, rsvp.Error(String)))
 }
 
@@ -207,6 +212,22 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           rsvp.expect_ok_response(fn(answer) {
             ApiUntracked(p.id, result.replace(answer, Nil))
           }),
+        )
+      })
+    UserClickedReadNotice ->
+      change(model, fn(p) {
+        rsvp.post(
+          "/api/pursuits/" <> p.id <> "/guide",
+          json.object([]),
+          rsvp.expect_json(detail_decoder(), ApiChanged),
+        )
+      })
+    UserTickedItem(item, done) ->
+      change(model, fn(p) {
+        rsvp.post(
+          "/api/pursuits/" <> p.id <> "/checklist",
+          checklist_body(item, done),
+          rsvp.expect_json(detail_decoder(), ApiChanged),
         )
       })
     ApiUntracked(_, Ok(Nil)) -> #(
@@ -526,6 +547,7 @@ fn workspace(model: Model) -> Element(Msg) {
         stack.stack([stack.relaxed()], [
           deadline(p),
           stage_panel(p, detail.events, model),
+          guide_panel(detail.guide, model),
           facts_panel(p, model),
           reading_panel(detail.readings),
           history_panel(detail.events, model),
@@ -704,6 +726,92 @@ fn moves(p: Pursuit) {
   case site.readonly() {
     True -> []
     False -> p.moves
+  }
+}
+
+/// What the notice asks for: the next step, worked out by code, and a
+/// checklist from Jev's answers (or the rules' when Jev is off).
+fn guide_panel(guide: Guide, model: Model) -> Element(Msg) {
+  let locked = model.busy || site.readonly()
+  panel(
+    "guide",
+    "What the notice asks for",
+    case guide.source {
+      "jev" -> kit.badge("info", "", "Model reading")
+      "rules" -> kit.badge("quiet", "", "Rules")
+      _ -> element.none()
+    },
+    [
+      html.p([class("pursuit-guide-next")], [
+        html.strong([], [html.text("Next: ")]),
+        html.text(guide.next),
+      ]),
+      case guide.items {
+        [] ->
+          html.p([class("pursuit-quiet")], [
+            html.text(
+              "Nothing on the list: the notice names none of the things it checks for.",
+            ),
+          ])
+        items ->
+          html.ul(
+            [class("pursuit-checklist")],
+            list.map(items, fn(item) {
+              html.li([class("pursuit-check pursuit-check-" <> item.status)], [
+                checkbox.with_label(
+                  [
+                    attribute.checked(item.done),
+                    attribute.disabled(locked),
+                    event.on_check(fn(done) { UserTickedItem(item.id, done) }),
+                  ],
+                  [html.text(item.text)],
+                ),
+                html.p([class("pursuit-check-why")], [
+                  html.text(item_note(item)),
+                ]),
+              ])
+            }),
+          )
+      },
+      case site.readonly() {
+        True -> element.none()
+        False ->
+          cluster.cluster([cluster.tight()], [
+            button.button(
+              [
+                button.outline(),
+                button.small(),
+                role.primary(),
+                attribute.disabled(model.busy),
+                event.on_click(UserClickedReadNotice),
+              ],
+              [
+                html.text(case guide.source {
+                  "jev" -> "Ask Jev again"
+                  _ -> "Ask Jev about the notice"
+                }),
+              ],
+            ),
+            html.span([class("pursuit-quiet")], [
+              html.text(
+                "Its answers go in the history. Without a key, the rules read it.",
+              ),
+            ]),
+          ])
+      },
+    ],
+  )
+}
+
+/// How sure the list is about one item, and why, in words.
+pub fn item_note(item: Item) -> String {
+  let how = case item.status {
+    "needed" -> "Likely asked for"
+    _ -> "Check the notice"
+  }
+  case item.source {
+    "jev" -> how <> " · Jev, " <> pct(item.probability)
+    _ -> how <> " · " <> item.why
   }
 }
 

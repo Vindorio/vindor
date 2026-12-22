@@ -1,6 +1,6 @@
 # Roadmap
 
-**Last updated:** 2026-12-21
+**Last updated:** 2026-12-22
 
 The one page that says where Vindor is going and what is being worked on. Each piece of work has
 a PRD in `docs/prd/`. Ids like `T370` are epics on the owner's task board.
@@ -57,7 +57,7 @@ anything the page reads go in `vindor-core`, the rest in `vindor-server`.
 | Stage B, then C1, then C2 | above | `T371`, `T372`, `T373` | In that order |
 | Vindor runs on its own network | `docs/prd/own-network.md` | `T378` | Steps 1 to 4 built on branch `t378-own-network` (2026-12-12), not merged: sign up and sign in on rookery, other servers refused, the reader follows rookery's stream and pings it, `make backfill` asks rookery, `make dev`, and `make browser-check` signs up a real account on a local rookery. Two rookery fixes found (`Origin: null` on its forms, `prompt=create`). Hosting rookery is a new Railway service, about $2.70 a month, on the owner's yes |
 | vindor.io moves to Vindor and rookery | `docs/prd/cutover.md` | `T380` | After `T378`. The owner decided 2026-12-12: portal accounts close without email, Vindor answers old unsubscribe links, all outreach stops, the portal runs 14 more days then goes. Every production step on the owner's yes. Since 2026-12-22 vindor.io runs on Fly and deploys from GitHub Actions on `main` (`.github/workflows/fly-deploy.yml`). Bill afterwards about $6 a month |
-| Jev guides each pursuit stage | `docs/prd/pursuit.md` | `T338` | |
+| Jev guides each pursuit stage | `docs/prd/pursuit.md` | `T338` | In review (2026-12-22): seven narrow questions about the notice, a checklist and next step per stage, each pursuit a waggle log, `make eval-guide`. Rules score 18 of 23 draft labels; Jev not asked yet (about 0.04 cents for the eval) |
 | Notices from Tango, and who holds the work now | `docs/prd/pursuit.md` | `T339` | Needs a Tango key |
 | Notifications follow your pursuits | `docs/prd/pursuit.md` | `T340` | |
 
@@ -110,7 +110,7 @@ the first epic that calls it, not before.
 | Package | What it is | Where Vindor uses it | State |
 |---|---|---|---|
 | ui_system | Lustre components | The whole client (`vindor-web/vendor/ui_system`) | In use |
-| waggle | Agent runs as BEAM processes: a pure `apply`, an event log, replay, `race`, `gather` | The model tiers (`T366`): tier 1, 2 and 3 are a `race` that keeps the first answer that is sure enough. A run per pursuit for Jev's guidance (`T338`). A run per member for the daily check-in over the event log. `gather` for the lead board's Jev calls | Planned |
+| waggle | Agent runs as BEAM processes: a pure `apply`, an event log, replay, `race`, `gather` | The model tiers (`T366`): tier 1, 2 and 3 are a `race` that keeps the first answer that is sure enough. A log per pursuit for Jev's guidance (`T338`, in review: `fold` and `state_at` over `pursuit_events`). A run per member for the daily check-in over the event log. `gather` for the lead board's Jev calls | In use (`T338`) |
 | scream | Polite fetching, HTML and XML parsing, CSS selectors, page to Markdown | State and local bids (`T342`, proven in the `sled-spike` branch). The company link's domain check (`T170`). Any page that is scraped rather than published | Planned |
 | uei_did | Checks that a business controls its record | The company link and entities (`T170`, `T306`) | Planned |
 

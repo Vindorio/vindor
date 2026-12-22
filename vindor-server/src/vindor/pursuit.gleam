@@ -969,7 +969,7 @@ pub fn apply(state: Guided, change: Change) -> Guided {
 // --- the guide -------------------------------------------------------------------
 
 /// The text the phrase rules read, and what Jev is shown.
-fn notice_text(c: Contract) -> String {
+pub fn notice_text(c: Contract) -> String {
   c.title <> "\n" <> c.description
 }
 
@@ -1093,7 +1093,9 @@ pub fn ask(
   Ok(Nil)
 }
 
-fn ask_jev(
+/// Jev's answers to the checklist questions about one notice, and the model
+/// that gave them. `make eval-guide` asks the same way.
+pub fn ask_jev(
   conn: Connection,
   key: String,
   c: Contract,

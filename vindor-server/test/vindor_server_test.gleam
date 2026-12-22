@@ -14,6 +14,7 @@ import vindor/alerts/mailer
 import vindor/db
 import vindor/embed/vectors
 import vindor/matching/eval
+import vindor/matching/eval/requirements
 import vindor/matching/jev
 import vindor/matching/leads
 import vindor/matching/matcher
@@ -2274,6 +2275,30 @@ pub fn a_notice_answer_is_right_wrong_or_unsettled_test() {
   assert eval.notice_verdict(True, 0.1) == eval.Wrong
   assert eval.notice_verdict(False, 0.9) == eval.Wrong
   assert eval.notice_verdict(True, 0.5) == eval.Undecided
+}
+
+pub fn the_checklist_labels_read_and_name_real_requirements_test() {
+  let assert Ok(labels) =
+    requirements.read_labels("priv/eval/requirements.jsonl")
+  assert list.length(labels) >= 20
+  // Every requirement has a label, and some say no.
+  let named = list.map(labels, fn(label) { label.requirement }) |> list.unique
+  assert list.length(named) == 7
+  assert list.any(labels, fn(label) { !label.expect })
+}
+
+pub fn the_checklist_score_counts_right_wrong_and_unsettled_test() {
+  assert requirements.tally([
+      Ok(eval.Right),
+      Ok(eval.Right),
+      Ok(eval.Wrong),
+      Ok(eval.Undecided),
+      Error("not in the database"),
+    ])
+    == "2 right, 1 wrong, 1 unsettled, of 5"
+  // About two cents for half a million tokens.
+  assert requirements.dollars(500_000) == 0.021
+  assert requirements.cents(requirements.dollars(8959)) == "0.04 cents"
 }
 
 pub fn a_profile_file_stands_in_for_the_saved_profile_test() {

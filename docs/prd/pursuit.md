@@ -1,6 +1,7 @@
 # Vindor rebuilt in Gleam: the pursuit workspace
 
-Status: epic 1 built 2026-12-07 (T337). Epics 2 to 5 are planned, not started.
+Status: epic 1 built 2026-12-07 (T337). Epic 2 built 2026-12-22 (T338), in review; Jev
+itself not yet asked (see "Checked against an eval"). Epics 3 to 5 are planned, not started.
 
 ## Why
 
@@ -96,6 +97,93 @@ pursuits (Tracking, Pursuing, Bid ready).
 
 `pursuits`, `pursuit_events`, `evaluations`. Each has an `owner` column holding the
 constant `local`, so epic 5 can add accounts without rebuilding them.
+
+## Epic 2: Jev guides each stage (built 2026-12-22)
+
+### Narrow questions about the notice text
+
+Seven statements, each true or false about the notice, asked as Jev `noul` questions
+(`vindor_core/pursuit_guide`, `requirements`):
+
+| Id | The notice… | On the checklist |
+|---|---|---|
+| `site_visit` | requires or offers a site visit, walkthrough or pre-bid conference | Go to the site visit or pre-bid conference |
+| `bonding` | requires a bid, performance or payment bond | Line up a surety for the bonds it asks for |
+| `past_performance` | asks for past-performance references or examples of similar work | Gather past-performance references |
+| `questions_due` | sets a date by which questions must be sent | Send your questions before the questions date |
+| `license` | requires a license, registration or certification beyond SAM | Check you hold the license or certification it names |
+| `clearance` | requires a facility or personnel security clearance | Confirm the security clearance it needs |
+| `key_personnel` | asks for resumes or qualifications of key personnel | Pick key personnel and gather their resumes |
+
+None of them is about price. Jev's probability decides the list: 0.7 or more is on it,
+0.3 to 0.7 is on it as "check the notice", below 0.3 is left off.
+
+### Rules when Jev is off
+
+A phrase list per question (`rules_answers`) reads the notice text. Until someone asks, the
+rules read the notice each time the guide is shown, and nothing is written: tracking a notice
+adds no answer to the log and spends nothing. Asking without a key, or when Jev's call
+fails, writes the rules' answers to the log. A rules answer says "rules" and why (the phrase
+it found, and that Jev was off or what failed), and never replaces Jev's.
+
+### Code turns answers into the next step
+
+`guide(stage, …)` gives the checklist and one next step. No model decides the step:
+
+- Tracking: read the notice and decide whether to pursue; past the deadline, pass on it.
+- Pursuing: say whether you bid as prime or sub, then the first item not ticked, then
+  "move it to Bid ready".
+- Bid ready: submit before the deadline, then move it to Submitted.
+- Submitted: wait for the award, then record Won or Lost.
+- Won, Lost, Passed: nothing left.
+
+### Each pursuit is a waggle run
+
+`pursuit_events` is the run's log (`waggle.new_log` over the table; two columns added,
+`event_id` and `body`). Its events: stage moves, facts, notes, readings, Jev's (or the
+rules') answers, and the owner's ticks on the checklist. The answers and ticks come from
+folding the log with `apply` (`waggle.fold`), and the guide as it was after event n is
+`waggle.state_at`. The history on the page lists the same rows in order; an event's `id` is
+now its place n in the log, the number `?at=` takes. The `pursuits` row stays as a
+projection of the stage and facts, for the list and the alert.
+
+The server reads and folds the log on each request rather than keeping a process per
+pursuit: each request opens its own SQLite connection, and nothing runs between requests
+yet. A long-lived run (a `waggle/hive`) comes when Jev's questions leave the request, with
+epic 4's daily timer.
+
+### Asking Jev
+
+"Ask Jev" on the pursuit page asks the seven questions in one request about the notice's
+title, agency and text. Only the owner's click asks; tracking a notice does not. A repeat of
+the same request is read from the cache and costs nothing.
+
+### Checked against an eval
+
+`priv/eval/requirements.jsonl`: 23 labels on 9 real notices, each saying whether the notice
+asks for one requirement and why. Claude labelled them as a draft for the owner to check;
+some are traps for the rules (a software license that is bought, a driver's license at the
+gate, a questions date worded without the usual phrase). `make eval-guide` scores the rules
+every time and prints what asking Jev would cost; it asks Jev only with `JEV=1` and a key.
+
+On 2026-12-22 the rules scored 18 right and 5 wrong of 23, each miss one of the traps:
+"license" matches any license, and phrases miss a questions date or key personnel worded
+some other way. Jev has not been asked yet: the 9 notices are about 9,000 tokens, under a
+tenth of a cent.
+
+### The page
+
+The pursuit page has a panel, "What the notice asks for": the next step, then the checklist.
+Each item says "Likely asked for" or "Check the notice", with Jev's probability or the
+phrase the rules found, and a box to tick. "Ask Jev about the notice" asks; once Jev has
+answered it reads "Ask Jev again". The answers and ticks show in the history.
+
+### Endpoints
+
+- `GET /api/pursuits/<id>` carries `guide`: the next step and the checklist.
+- `GET /api/pursuits/<id>/guide?at=<n>`: the guide as it was after event n.
+- `POST /api/pursuits/<id>/guide`: ask (Jev with a key, the rules without).
+- `POST /api/pursuits/<id>/checklist` with `{"item": "...", "done": true}`: tick or untick.
 
 ## Epics 2 to 5, in short
 

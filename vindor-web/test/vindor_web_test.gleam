@@ -74,6 +74,29 @@ pub fn a_pursuit_reads_in_words_test() {
     == #("Pick it up again", True)
 }
 
+/// A checklist item says how sure the list is, and why.
+pub fn a_checklist_item_says_how_sure_it_is_test() {
+  let item = fn(status, source, why) {
+    pursuit_api.Item(
+      id: "site_visit",
+      text: "Attend the site visit",
+      status:,
+      probability: 0.82,
+      source:,
+      why:,
+      done: False,
+    )
+  }
+  assert page.item_note(item("needed", "jev", ""))
+    == "Likely asked for · Jev, 82%"
+  assert page.item_note(item(
+      "check",
+      "rules",
+      "The notice says \"site visit\".",
+    ))
+    == "Check the notice · The notice says \"site visit\"."
+}
+
 fn award(rebid_window: Bool) -> alternatives_api.Award {
   alternatives_api.Award(
     piid: "P1",

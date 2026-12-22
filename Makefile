@@ -26,7 +26,7 @@ DB = vindor-server/vindor.db
 # Where a checkout of ui_system is, for `make ui-css` and `make vendor-ui`.
 UI_SYSTEM ?= $(HOME)/github/_gleam/ui_system
 
-.PHONY: import-unsubscribes run dev model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go stats-data stats-suggest replay backfill import-log picks numbers sources graph graph-vectors graph-check graph-pack browser-check
+.PHONY: import-unsubscribes run dev model client ui-css vendor-ui test eval eval-names eval-guide key data reset pull ingest alert daily leads leads-go stats-data stats-suggest replay backfill import-log picks numbers sources graph graph-vectors graph-check graph-pack browser-check
 
 run: $(MODEL) $(BUNDLE)
 	cd vindor-server && $(GLEAM) run
@@ -92,6 +92,11 @@ eval: $(MODEL)
 # model on this computer when VINDOR_LOCAL_ENDPOINT and VINDOR_LOCAL_MODELS are set.
 eval-names: $(MODEL)
 	cd vindor-server && $(GLEAM) run -m vindor/matching/eval/names
+
+# The checklist eval: the phrase rules against priv/eval/requirements.jsonl, and
+# what asking Jev would cost. Jev is asked only with JEV=1 and a key.
+eval-guide: $(MODEL)
+	cd vindor-server && $(GLEAM) run -m vindor/matching/eval/requirements
 
 # Save the Jev key that is on the clipboard to .env, then check it works.
 key:
