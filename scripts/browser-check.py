@@ -287,8 +287,6 @@ class Walk:
         )
         for tab, words in [
             ("Search", "Search by meaning"),
-            ("Pursuits", "The notices you follow"),
-            ("Monitor", "HEALTH"),
             ("Stats", "Six questions public data can answer"),
             ("Matches", "What to go after"),
         ]:
