@@ -39,6 +39,11 @@ create table if not exists net_interests (
   uri text primary key, did text not null, cid text not null,
   subject text not null, json text not null);
 create index if not exists net_interests_subject on net_interests (subject);
+-- Follows of open-alternatives entries; subject is the entry's web page.
+create table if not exists net_follows (
+  uri text primary key, did text not null, cid text not null,
+  subject text not null, intent text not null);
+create index if not exists net_follows_subject on net_follows (subject);
 create table if not exists net_teams (
   uri text primary key, did text not null, cid text not null,
   notice_id text, status text not null, json text not null);
@@ -58,11 +63,11 @@ create table if not exists signin_handles (
 
 /// Raise this when the tables or a check in `vindor_core/atproto/teaming`
 /// change: `db.migrate` replays the log once for each new value.
-pub const version = "1"
+pub const version = "2"
 
 const tables = [
   "net_accounts", "net_profiles", "net_looking_for", "net_interests",
-  "net_teams", "net_team_members", "net_memberships",
+  "net_teams", "net_team_members", "net_memberships", "net_follows",
 ]
 
 // --- writing: called by the log as it folds ------------------------------------
@@ -124,6 +129,7 @@ type Valid {
   ValidInterest(teaming.Interest)
   ValidTeam(teaming.Team)
   ValidMembership(teaming.Membership)
+  ValidFollow(teaming.Follow)
 }
 
 fn check(
@@ -145,6 +151,8 @@ fn check(
     c if c == teaming.nsid_team -> teaming.team(data) |> result.map(ValidTeam)
     c if c == teaming.nsid_membership ->
       teaming.membership(data) |> result.map(ValidMembership)
+    c if c == teaming.nsid_follow ->
+      teaming.follow(data) |> result.map(ValidFollow)
     _ -> Error(Nil)
   }
 }
@@ -230,6 +238,15 @@ fn upsert(
            team_uri = excluded.team_uri",
         list.append(key, [sqlight.text(m.team)]),
       )
+    ValidFollow(f) ->
+      exec(
+        conn,
+        "insert into net_follows (uri, did, cid, subject, intent)
+         values (?, ?, ?, ?, ?)
+         on conflict (uri) do update set cid = excluded.cid,
+           subject = excluded.subject, intent = excluded.intent",
+        list.append(key, [sqlight.text(f.subject), sqlight.text(f.intent)]),
+      )
   }
 }
 
@@ -258,6 +275,7 @@ fn remove(
       ])
     }
     c if c == teaming.nsid_membership -> by_uri("net_memberships")
+    c if c == teaming.nsid_follow -> by_uri("net_follows")
     _ -> Ok(Nil)
   }
 }
@@ -487,6 +505,42 @@ pub fn own_posts(
   |> result.unwrap([])
 }
 
+/// How many active accounts hold a record with this intent on this entry
+/// page.
+pub fn follow_count(conn: Connection, subject: String, intent: String) -> Int {
+  sqlight.query("select count(distinct f.did) from net_follows f
+     left join net_accounts a on a.did = f.did
+     where" <> active_only <> "and f.subject = ? and f.intent = ?", on: conn, with: [
+    sqlight.text(subject),
+    sqlight.text(intent),
+  ], expecting: decode.at([0], decode.int))
+  |> result.unwrap([])
+  |> list.first
+  |> result.unwrap(0)
+}
+
+/// One account's follow records on one entry page, as (at:// URI, intent).
+/// Looked up before a write, so it does not ask whether the account is
+/// active.
+pub fn own_follows(
+  conn: Connection,
+  did: String,
+  subject: String,
+) -> List(#(String, String)) {
+  sqlight.query(
+    "select uri, intent from net_follows where did = ? and subject = ?
+     order by uri",
+    on: conn,
+    with: [sqlight.text(did), sqlight.text(subject)],
+    expecting: {
+      use uri <- decode.field(0, decode.string)
+      use intent <- decode.field(1, decode.string)
+      decode.success(#(uri, intent))
+    },
+  )
+  |> result.unwrap([])
+}
+
 /// How many valid rows each table holds, for `make replay` and the tests.
 pub fn counts(conn: Connection) -> List(#(String, Int)) {
   list.map(tables, fn(table) {
@@ -527,6 +581,7 @@ fn columns(table: String) -> String {
     "net_interests" -> "uri, did, cid, subject, json"
     "net_teams" -> "uri, did, cid, notice_id, status, json"
     "net_team_members" -> "team_uri, did, role"
+    "net_follows" -> "uri, did, cid, subject, intent"
     _ -> "uri, did, cid, team_uri"
   }
 }

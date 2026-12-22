@@ -209,6 +209,21 @@ pub fn looking_for_record(
   )
 }
 
+/// An `io.vindor.alternatives.follow` record: the author follows (`intent`
+/// "follow") or offers to team up on ("team") the entry at `subject`.
+pub fn follow_record(
+  subject subject: String,
+  intent intent: String,
+  now now: String,
+) -> Json {
+  json.object([
+    #("$type", json.string(teaming.nsid_follow)),
+    #("subject", json.string(subject)),
+    #("intent", json.string(intent)),
+    #("createdAt", json.string(now)),
+  ])
+}
+
 fn sized(text: String, min: Int, max: Int) -> Bool {
   let length = string.length(text)
   length >= min && length <= max

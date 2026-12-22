@@ -17,7 +17,7 @@ import gleam/option.{type Option, None, Some}
 import gleam/string
 import gleam/uri
 
-pub const collections = ["io.vindor.teaming.*"]
+pub const collections = ["io.vindor.teaming.*", "io.vindor.alternatives.*"]
 
 pub type Operation {
   Create

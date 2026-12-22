@@ -8,12 +8,18 @@
 //// The entries come from We Could've Built That's public feed (CC BY 4.0);
 //// the server adds each company's live federal contracts. No amounts are
 //// shown, only how many contracts there are and how many come up for rebid.
+////
+//// A signed-in member can follow an entry: a public
+//// `io.vindor.alternatives.follow` record in their own atproto repository,
+//// which the server writes for them.
 
 import gleam/int
+import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
+import gleam/uri
 import lustre/attribute.{class}
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
@@ -24,6 +30,7 @@ import rsvp
 import ui/kit
 import ui_system/alert
 import ui_system/breadcrumb
+import ui_system/button
 import ui_system/icon
 import ui_system/layout/stack
 import ui_system/role
@@ -47,11 +54,23 @@ pub type Model {
     /// The tag the list is filtered by, if any.
     tag: Option(String),
     entry: Remote(Shown),
+    /// A follow or unfollow is on its way to the server.
+    busy: Bool,
+    /// Why the last follow or unfollow failed, in the server's words.
+    error: String,
   )
 }
 
 pub fn init() -> Model {
-  Model(list: NotAsked, tag: None, entry: NotAsked)
+  Model(list: NotAsked, tag: None, entry: NotAsked, busy: False, error: "")
+}
+
+/// Who is looking, for the Follow button.
+pub type Signin {
+  /// This copy has sign-in off: no button and no link.
+  SigninOff
+  SignedOut
+  SignedIn
 }
 
 /// Load the list (`None`) or one entry. The list is kept once loaded.
@@ -69,7 +88,7 @@ pub fn enter(model: Model, id: Option(String)) -> #(Model, Effect(Msg)) {
         )
       }
     Some(id) -> #(
-      Model(..model, entry: Loading),
+      Model(..model, entry: Loading, error: ""),
       rsvp.get(
         "/api/alternatives/" <> id,
         rsvp.expect_json(shown_decoder(), ApiReturnedEntry),
@@ -85,6 +104,9 @@ pub type Msg {
   ApiReturnedEntry(Result(Shown, rsvp.Error(String)))
   /// A tag chip was pressed: filter by it, or clear it if it was on.
   UserClickedTag(String)
+  /// Follow the entry with this id, or stop following it.
+  UserClickedFollow(id: String, follow: Bool)
+  ApiFollowed(Result(Shown, rsvp.Error(String)))
 }
 
 pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
@@ -110,6 +132,43 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         True -> None
         False -> Some(tag)
       }),
+      effect.none(),
+    )
+    UserClickedFollow(id:, follow:) -> {
+      let url = "/api/alternatives/" <> id <> "/follow"
+      let handler = rsvp.expect_json(shown_decoder(), ApiFollowed)
+      #(Model(..model, busy: True, error: ""), case follow {
+        True -> rsvp.post(url, json.object([]), handler)
+        False -> rsvp.delete(url, json.object([]), handler)
+      })
+    }
+    ApiFollowed(Ok(shown)) -> #(
+      Model(
+        ..model,
+        entry: Loaded(shown),
+        // The list shows the new count too.
+        list: case model.list {
+          Loaded(listing) ->
+            Loaded(
+              alternatives.Listing(
+                ..listing,
+                entries: list.map(listing.entries, fn(old) {
+                  case old.entry.id == shown.entry.id {
+                    True -> alternatives.Shown(..shown, mine: [])
+                    False -> old
+                  }
+                }),
+              ),
+            )
+          other -> other
+        },
+        busy: False,
+        error: "",
+      ),
+      effect.none(),
+    )
+    ApiFollowed(Error(e)) -> #(
+      Model(..model, busy: False, error: describe(e)),
       effect.none(),
     )
   }
@@ -174,10 +233,10 @@ pub fn suggest_url(site: String) -> String {
 
 // --- view -------------------------------------------------------------------
 
-pub fn view(model: Model, id: Option(String)) -> Element(Msg) {
+pub fn view(model: Model, id: Option(String), signin: Signin) -> Element(Msg) {
   case id {
     None -> list_view(model)
-    Some(_) -> entry_view(model)
+    Some(_) -> entry_view(model, signin)
   }
 }
 
@@ -268,7 +327,7 @@ fn entry_panel(shown: Shown) -> Element(Msg) {
   ])
 }
 
-fn entry_view(model: Model) -> Element(Msg) {
+fn entry_view(model: Model, signin: Signin) -> Element(Msg) {
   let #(title, lede) = case model.entry {
     Loaded(shown) -> #(shown.entry.title, case shown.entry.company {
       Some(company) -> company.name
@@ -289,14 +348,14 @@ fn entry_view(model: Model) -> Element(Msg) {
     case model.entry {
       NotAsked | Loading -> loading()
       Failed(why) -> problem(why)
-      Loaded(shown) -> entry_body(shown)
+      Loaded(shown) -> entry_body(model, shown, signin)
     },
   ])
 }
 
 /// One entry's panels: its record, the open alternatives, the company's live
 /// contracts when a source names the company, how to join, and the sources.
-pub fn entry_body(shown: Shown) -> Element(Msg) {
+pub fn entry_body(model: Model, shown: Shown, signin: Signin) -> Element(Msg) {
   let entry = shown.entry
   stack.of(html.div, [class("alternatives-entry"), stack.relaxed()], [
     record_panel(entry.record, entry.sources),
@@ -305,7 +364,7 @@ pub fn entry_body(shown: Shown) -> Element(Msg) {
       Some(_) -> awards_panel(shown.awards)
       None -> element.none()
     },
-    join_panel(shown),
+    join_panel(model, shown, signin),
     sources_panel(entry.sources, entry.last_checked),
   ])
 }
@@ -453,8 +512,8 @@ fn awards_panel(awards: List(Award)) -> Element(Msg) {
 }
 
 /// Where to help: the projects, the entry on We Could've Built That, and
-/// how many people follow it.
-fn join_panel(shown: Shown) -> Element(Msg) {
+/// how many people follow it, with the button to follow it yourself.
+fn join_panel(model: Model, shown: Shown, signin: Signin) -> Element(Msg) {
   let entry = shown.entry
   let projects =
     list.flat_map(entry.alternatives, fn(alternative) {
@@ -475,13 +534,69 @@ fn join_panel(shown: Shown) -> Element(Msg) {
       ])
         |> list.map(fn(item) { html.li([], [item]) }),
     ),
-    quiet(int.to_string(shown.followers) <> " following"),
+    follow_line(model, shown, signin),
     case entry.company {
       Some(_) ->
         quiet(
           "If you work for a company on this list: contributing to an open project on your own time, with public information, is your right. Check your own employment contract.",
         )
       None -> element.none()
+    },
+  ])
+}
+
+/// "N following", and Follow / Following when signed in, or a link to sign
+/// in when not.
+fn follow_line(model: Model, shown: Shown, signin: Signin) -> Element(Msg) {
+  let id = shown.entry.id
+  let following = list.contains(shown.mine, "follow")
+  let action = case signin, following {
+    SigninOff, _ -> element.none()
+    SignedOut, _ ->
+      html.a(
+        [
+          attribute.href(
+            "/oauth/login?return_to="
+            <> uri.percent_encode("/alternatives/" <> id),
+          ),
+        ],
+        [html.text("Sign in to follow")],
+      )
+    SignedIn, False ->
+      button.button(
+        [
+          button.outline(),
+          button.small(),
+          role.base(),
+          attribute.disabled(model.busy),
+          attribute.title(
+            "Follow in public: a record in your own atproto repository.",
+          ),
+          event.on_click(UserClickedFollow(id:, follow: True)),
+        ],
+        [html.text("Follow")],
+      )
+    SignedIn, True ->
+      button.button(
+        [
+          button.small(),
+          role.base(),
+          attribute.disabled(model.busy),
+          attribute.title("Stop following: deletes the record."),
+          attribute.aria_pressed("true"),
+          event.on_click(UserClickedFollow(id:, follow: False)),
+        ],
+        [html.text("Following")],
+      )
+  }
+  html.div([class("alternatives-follow")], [
+    html.p([class("pursuit-quiet")], [
+      html.text(int.to_string(shown.followers) <> " following "),
+      action,
+    ]),
+    case model.error {
+      "" -> element.none()
+      why -> problem(why)
     },
   ])
 }

@@ -680,12 +680,20 @@ fn view(model: Model) -> Element(Msg) {
         route.Monitor -> monitor_view(model)
         route.Alternatives ->
           element.map(
-            alternatives.view(model.alternatives, None),
+            alternatives.view(
+              model.alternatives,
+              None,
+              alternatives_signin(model),
+            ),
             AlternativesMsg,
           )
         route.Alternative(id:) ->
           element.map(
-            alternatives.view(model.alternatives, Some(id)),
+            alternatives.view(
+              model.alternatives,
+              Some(id),
+              alternatives_signin(model),
+            ),
             AlternativesMsg,
           )
         route.Stats(_) -> element.map(stats.view(model.stats), StatsMsg)
@@ -694,6 +702,16 @@ fn view(model: Model) -> Element(Msg) {
       status_line(model),
     ],
   )
+}
+
+/// Whether the Open alternatives entry offers Follow, a sign-in link, or
+/// neither.
+fn alternatives_signin(model: Model) -> alternatives.Signin {
+  case model.signin, model.me {
+    False, _ -> alternatives.SigninOff
+    True, Some(_) -> alternatives.SignedIn
+    True, None -> alternatives.SignedOut
+  }
 }
 
 /// What an account action said last ("Published at://…", or why it could

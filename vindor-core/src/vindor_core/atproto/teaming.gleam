@@ -1,5 +1,6 @@
 //// Validate-on-read decoders for the `io.vindor.teaming.*` lexicons
-//// (see `lexicons/io/vindor/teaming/`).
+//// (see `lexicons/io/vindor/teaming/`) and for
+//// `io.vindor.alternatives.follow` (`lexicons/io/vindor/alternatives/`).
 ////
 //// "There is no lexicon police": any app can write records into these
 //// collections, so every record is untrusted input. A record that fails
@@ -23,8 +24,12 @@ pub const nsid_team = "io.vindor.teaming.team"
 
 pub const nsid_membership = "io.vindor.teaming.membership"
 
+/// Following an open-alternatives entry, or offering to team up on it.
+pub const nsid_follow = "io.vindor.alternatives.follow"
+
 pub const collections = [
   nsid_profile, nsid_looking_for, nsid_interest, nsid_team, nsid_membership,
+  nsid_follow,
 ]
 
 /// Roles the UI understands. Lexicons use `knownValues`, so other strings
@@ -91,6 +96,12 @@ pub type Membership {
   Membership(team: String, created_at: String)
 }
 
+/// A member follows an open-alternatives entry (`intent` "follow") or
+/// offers to team up on it ("team"). `subject` is the entry's web page.
+pub type Follow {
+  Follow(subject: String, intent: String, created_at: String)
+}
+
 pub fn profile(data: Dynamic) -> Result(Profile, Nil) {
   run(data, profile_decoder())
 }
@@ -109,6 +120,10 @@ pub fn team(data: Dynamic) -> Result(Team, Nil) {
 
 pub fn membership(data: Dynamic) -> Result(Membership, Nil) {
   run(data, membership_decoder())
+}
+
+pub fn follow(data: Dynamic) -> Result(Follow, Nil) {
+  run(data, follow_decoder())
 }
 
 fn profile_decoder() -> decode.Decoder(Profile) {
@@ -207,6 +222,13 @@ fn membership_decoder() -> decode.Decoder(Membership) {
   decode.success(Membership(team:, created_at:))
 }
 
+fn follow_decoder() -> decode.Decoder(Follow) {
+  use subject <- decode.field("subject", https_url())
+  use intent <- decode.field("intent", short_string(32))
+  use created_at <- decode.field("createdAt", datetime())
+  decode.success(Follow(subject:, intent:, created_at:))
+}
+
 fn notice_ref_decoder() -> decode.Decoder(NoticeRef) {
   use notice_id <- decode.field("noticeId", short_string(64))
   use solicitation_number <- optional("solicitationNumber", short_string(128))
@@ -284,6 +306,15 @@ fn at_uri() -> decode.Decoder(String) {
   case string.starts_with(s, "at://did:") && utf8_bytes(s) <= 8192 {
     True -> decode.success(s)
     False -> decode.failure(s, "at-uri")
+  }
+}
+
+/// A web page: an `https://` URL.
+fn https_url() -> decode.Decoder(String) {
+  use s <- decode.then(decode.string)
+  case string.starts_with(s, "https://") && utf8_bytes(s) <= 2048 {
+    True -> decode.success(s)
+    False -> decode.failure(s, "https URL")
   }
 }
 

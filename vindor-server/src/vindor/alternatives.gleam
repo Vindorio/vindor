@@ -1,7 +1,8 @@
 //// Open alternatives: the public `alternatives.json` feed, kept in the
 //// database as the daily refresh last fetched it, and what /api/alternatives
 //// sends the page: each entry with the live federal contracts its company
-//// holds, read from the contract graph. No amount of any award is read.
+//// holds, read from the contract graph, and how many members follow it
+//// (`vindor/atproto/follow`). No amount of any award is read.
 
 import gleam/dynamic/decode
 import gleam/io
@@ -10,6 +11,7 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
 import sqlight.{type Connection}
+import vindor/atproto/board
 import vindor/graph
 import vindor/graph/search
 import vindor_core/api/alternatives.{
@@ -112,13 +114,33 @@ pub fn awards(
 }
 
 /// One entry as the page shows it. An entry about an agency's own system
-/// (no company) has no awards.
-pub fn shown(graph_path: String, entry: Entry, today: String) -> Shown {
+/// (no company) has no awards. `viewer` is the signed-in member's did, for
+/// `mine`: the intents they hold on this entry.
+pub fn shown(
+  conn: Connection,
+  graph_path: String,
+  entry: Entry,
+  today: String,
+  viewer: Option(String),
+) -> Shown {
   let held = case entry.company {
     Some(company) -> awards(graph_path, company.ueis, today)
     None -> []
   }
-  Shown(entry:, awards: held, followers: 0, teammates: [])
+  let mine = case viewer {
+    Some(did) ->
+      board.own_follows(conn, did, entry.url)
+      |> list.map(fn(follow) { follow.1 })
+      |> list.unique
+    None -> []
+  }
+  Shown(
+    entry:,
+    awards: held,
+    followers: board.follow_count(conn, entry.url, "follow"),
+    teammates: [],
+    mine:,
+  )
 }
 
 /// Every entry of the stored feed; empty when none is stored.
@@ -129,20 +151,26 @@ pub fn listing(conn: Connection, graph_path: String, today: String) -> Listing {
         site: feed.site,
         license: feed.license,
         generated: feed.generated,
-        entries: list.map(feed.entries, shown(graph_path, _, today)),
+        entries: list.map(feed.entries, shown(conn, graph_path, _, today, None)),
       )
     None -> Listing(site: "", license: "", generated: "", entries: [])
   }
 }
 
-/// The entry with this id, shown; Error when there is none.
+/// The entry with this id in the stored feed; Error when there is none.
+pub fn entry(conn: Connection, id: String) -> Result(Entry, Nil) {
+  use feed <- result.try(latest(conn) |> option.to_result(Nil))
+  list.find(feed.entries, fn(e) { e.id == id })
+}
+
+/// The entry with this id, shown to `viewer`; Error when there is none.
 pub fn one(
   conn: Connection,
   graph_path: String,
   id: String,
   today: String,
+  viewer: Option(String),
 ) -> Result(Shown, Nil) {
-  use feed <- result.try(latest(conn) |> option.to_result(Nil))
-  use entry <- result.map(list.find(feed.entries, fn(e) { e.id == id }))
-  shown(graph_path, entry, today)
+  use entry <- result.map(entry(conn, id))
+  shown(conn, graph_path, entry, today, viewer)
 }

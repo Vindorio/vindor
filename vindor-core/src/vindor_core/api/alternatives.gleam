@@ -306,8 +306,12 @@ pub type Shown {
   Shown(
     entry: Entry,
     awards: List(Award),
+    /// How many members follow the entry.
     followers: Int,
     teammates: List(String),
+    /// The intents ("follow", "team") the signed-in viewer holds on this
+    /// entry; empty when signed out.
+    mine: List(String),
   )
 }
 
@@ -338,6 +342,7 @@ pub fn shown_to_json(shown: Shown) -> Json {
     #("awards", json.array(shown.awards, award_to_json)),
     #("followers", json.int(shown.followers)),
     #("teammates", strings(shown.teammates)),
+    #("mine", strings(shown.mine)),
   ])
 }
 
@@ -372,7 +377,8 @@ pub fn shown_decoder() -> decode.Decoder(Shown) {
   use awards <- decode.field("awards", decode.list(award_decoder()))
   use followers <- decode.field("followers", decode.int)
   use teammates <- decode.field("teammates", decode.list(decode.string))
-  decode.success(Shown(entry:, awards:, followers:, teammates:))
+  use mine <- decode.field("mine", decode.list(decode.string))
+  decode.success(Shown(entry:, awards:, followers:, teammates:, mine:))
 }
 
 pub fn listing_decoder() -> decode.Decoder(Listing) {

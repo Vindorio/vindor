@@ -108,6 +108,7 @@ fn shown(id: String, tags: List(String)) -> alternatives_api.Shown {
     awards: [],
     followers: 0,
     teammates: [],
+    mine: [],
   )
 }
 
@@ -174,6 +175,7 @@ fn full_entry(
     awards: [award(True), award(False)],
     followers: 3,
     teammates: [],
+    mine: [],
   )
 }
 
@@ -188,7 +190,33 @@ fn example_co() -> option.Option(alternatives_api.Company) {
 }
 
 fn rendered(shown: alternatives_api.Shown) -> String {
-  element.to_string(alternatives.entry_body(shown))
+  rendered_for(shown, alternatives.SignedOut)
+}
+
+fn rendered_for(
+  shown: alternatives_api.Shown,
+  signin: alternatives.Signin,
+) -> String {
+  element.to_string(alternatives.entry_body(alternatives.init(), shown, signin))
+}
+
+pub fn an_entry_offers_follow_by_who_is_looking_test() {
+  let entry = full_entry(example_co(), True)
+  let signed_out = rendered_for(entry, alternatives.SignedOut)
+  assert string.contains(signed_out, "3 following")
+  assert string.contains(signed_out, "Sign in to follow")
+  assert !string.contains(
+    rendered_for(entry, alternatives.SigninOff),
+    "Sign in",
+  )
+  let signed_in = rendered_for(entry, alternatives.SignedIn)
+  assert string.contains(signed_in, ">Follow<")
+  let following =
+    rendered_for(
+      alternatives_api.Shown(..entry, mine: ["follow"]),
+      alternatives.SignedIn,
+    )
+  assert string.contains(following, ">Following<")
 }
 
 pub fn an_event_without_a_named_vendor_says_so_test() {

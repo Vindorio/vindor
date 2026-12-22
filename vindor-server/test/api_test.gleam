@@ -531,6 +531,59 @@ pub fn a_write_to_alternatives_is_not_allowed_test() {
   assert res.status == 405
 }
 
+/// Follow an entry, follow it again, read it back signed in and signed out,
+/// then stop following.
+pub fn following_an_alternative_reads_back_test() {
+  let ctx = with_alternatives("alternatives-follow")
+  let assert Some(auth) = ctx.atproto
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(Nil) =
+    stand_in.sign_in(
+      conn,
+      auth,
+      "session-follow",
+      "did:plc:follow",
+      "f.example",
+    )
+  let _ = sqlight.close(conn)
+  let as_member = fn(req) {
+    simulate.cookie(req, "vindor_session", "session-follow", wisp.Signed)
+  }
+  let path = "/api/alternatives/example-co"
+  let follow = fn(method) {
+    read(
+      ctx,
+      simulate.request(method, path <> "/follow") |> as_member,
+      alternatives_api.shown_decoder(),
+    )
+  }
+  let shown = fn(req) { read(ctx, req, alternatives_api.shown_decoder()) }
+
+  let followed = follow(http.Post)
+  assert #(followed.followers, followed.mine) == #(1, ["follow"])
+  let seen = shown(get(path) |> as_member)
+  assert #(seen.followers, seen.mine) == #(1, ["follow"])
+  // Following again changes nothing.
+  let again = follow(http.Post)
+  assert #(again.followers, again.mine) == #(1, ["follow"])
+  // Signed out: the count, but nothing is yours.
+  let visitor = shown(get(path))
+  assert #(visitor.followers, visitor.mine) == #(1, [])
+
+  let left = follow(http.Delete)
+  assert #(left.followers, left.mine) == #(0, [])
+  let seen = shown(get(path) |> as_member)
+  assert #(seen.followers, seen.mine) == #(0, [])
+
+  let res =
+    router.handle(
+      simulate.request(http.Post, "/api/alternatives/no-such-entry/follow")
+        |> as_member,
+      ctx,
+    )
+  assert res.status == 404
+}
+
 /// A graph holding only the awards below, built from the real schema.
 fn alternatives_graph() -> String {
   let path = "build/graph-alternatives.db"

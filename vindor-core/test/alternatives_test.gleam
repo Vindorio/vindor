@@ -102,6 +102,7 @@ fn sample_shown() -> alternatives.Shown {
     ],
     followers: 3,
     teammates: ["alice.example"],
+    mine: ["follow"],
   )
 }
 

@@ -224,6 +224,42 @@ pub fn a_deleted_record_is_gone_from_the_board_test() {
   assert board.members(conn) == []
 }
 
+pub fn a_follow_of_an_entry_is_counted_until_it_is_deleted_test() {
+  let conn = fresh_db()
+  let page = "https://alternatives.example.org/example-co/"
+  let follow = fn(subject) {
+    json.object([
+      #("$type", json.string(teaming.nsid_follow)),
+      #("subject", json.string(subject)),
+      #("intent", json.string("follow")),
+      #("createdAt", json.string(when)),
+    ])
+  }
+  append(
+    conn,
+    commit(alice, 100, "create", teaming.nsid_follow, "3kf", Some(follow(page))),
+  )
+  // Not a web page: kept in the log, but no row.
+  append(
+    conn,
+    commit(
+      bob,
+      110,
+      "create",
+      teaming.nsid_follow,
+      "3kg",
+      Some(follow("at://did:plc:alice/io.vindor.teaming.lookingFor/3k")),
+    ),
+  )
+  assert board.follow_count(conn, page, "follow") == 1
+  assert board.own_follows(conn, alice, page)
+    == [#("at://" <> alice <> "/" <> teaming.nsid_follow <> "/3kf", "follow")]
+  assert board.own_follows(conn, bob, page) == []
+  append(conn, commit(alice, 120, "delete", teaming.nsid_follow, "3kf", None))
+  assert board.follow_count(conn, page, "follow") == 0
+  assert board.own_follows(conn, alice, page) == []
+}
+
 // --- posts ---------------------------------------------------------------------------
 
 pub fn posts_are_found_by_notice_with_who_posted_them_test() {

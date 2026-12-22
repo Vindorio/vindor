@@ -28,6 +28,7 @@
 //// GET  /api/stats/…                     the Stats screens: see `vindor/stats/api`
 //// GET  /api/alternatives                the open-alternatives feed, with each company's live awards
 //// GET  /api/alternatives/<id>           one entry of it: see `vindor/alternatives`
+//// POST, DELETE /api/alternatives/<id>/follow   follow it, or stop: see `vindor/atproto/follow`
 //// POST /api/stats/verdict/<id>/<answer> an answer about names that match
 //// GET or POST /unsubscribe/<token>      an email's unsubscribe link: see `vindor/web/unsubscribe`
 //// /oauth/…, GET /api/me, POST /api/me/profile, GET /api/records, GET /api/members
@@ -59,6 +60,7 @@ import vindor/alerts/alert
 import vindor/alerts/mailer
 import vindor/alternatives
 import vindor/atproto/account as atproto
+import vindor/atproto/follow
 import vindor/atproto/going
 import vindor/db
 import vindor/embed/model2vec.{type Model}
@@ -285,6 +287,9 @@ fn public_write(req: Request, path: List(String), ctx: Context) -> Response {
     http.Put, ["profile"] | http.Post, ["me", "profile"] -> True
     http.Post, ["notices", _, "going"] | http.Delete, ["notices", _, "going"] ->
       True
+    http.Post, ["alternatives", _, "follow"]
+    | http.Delete, ["alternatives", _, "follow"]
+    -> True
     _, _ -> False
   }
   case members && option.is_some(ctx.atproto), same_origin(req) {
@@ -389,6 +394,26 @@ fn api(req: Request, path: List(String), ctx: Context) -> Response {
         option.Some(auth) -> going.withdraw(req, conn, auth, ctx.pds(auth), id)
         option.None -> error(404, "sign-in is off on this copy")
       }
+    http.Post, ["alternatives", id, "follow"] ->
+      case ctx.atproto {
+        option.Some(auth) ->
+          follow.add(req, conn, auth, ctx.pds(auth), ctx.graph, id, "follow")
+        option.None -> error(404, "sign-in is off on this copy")
+      }
+    http.Delete, ["alternatives", id, "follow"] ->
+      case ctx.atproto {
+        option.Some(auth) ->
+          follow.withdraw(
+            req,
+            conn,
+            auth,
+            ctx.pds(auth),
+            ctx.graph,
+            id,
+            "follow",
+          )
+        option.None -> error(404, "sign-in is off on this copy")
+      }
     http.Get, ["records"] -> atproto.records(req, conn)
     http.Get, ["members"] -> atproto.members(conn)
     http.Get, ["pursuits"] -> pursuits(conn)
@@ -414,7 +439,8 @@ fn api(req: Request, path: List(String), ctx: Context) -> Response {
   }
 }
 
-/// The open-alternatives feed, public: no sign-in.
+/// The open-alternatives feed, public: no sign-in to read it. Following an
+/// entry is a member's write, so it goes the way of every other `api` write.
 fn open_alternatives(
   req: Request,
   path: List(String),
@@ -429,11 +455,16 @@ fn open_alternatives(
     }
     http.Get, [id] -> {
       use conn <- sqlight.with_connection(ctx.db_path)
-      case alternatives.one(conn, ctx.graph, id, clock.today()) {
+      let viewer =
+        option.then(ctx.atproto, atproto.current(req, conn, _))
+        |> option.map(fn(session) { session.did })
+      case alternatives.one(conn, ctx.graph, id, clock.today(), viewer) {
         Ok(shown) -> ok(alternatives_api.shown_to_json(shown))
         Error(Nil) -> error(404, "no such alternative")
       }
     }
+    http.Post, [_, "follow"] | http.Delete, [_, "follow"] ->
+      api(req, ["alternatives", ..path], ctx)
     _, [] | _, [_] -> {
       drain(req)
       wisp.method_not_allowed([http.Get])
