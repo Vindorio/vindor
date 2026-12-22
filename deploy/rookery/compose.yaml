@@ -1,0 +1,41 @@
+# Rookery on one small VM (GCP e2-micro): Caddy in front, rookery behind.
+#
+# Caddy holds the certificate for pds.vindor.io and issues one on demand for
+# each member handle (<name>.vindor.io) the first time a browser asks for it;
+# the `ask` endpoint in the Caddyfile lets it do that only for handles rookery
+# knows. Everything rookery writes lives in the `rookery-data` volume.
+#
+# The rookery image is built on the laptop from ~/github/_gleam/rookery and
+# carried to the VM with `docker save` (docs/hosting/rookery-gcp.md, step 4).
+# The e2-micro has 1 GB of memory: never build the image on the VM.
+
+services:
+  rookery:
+    image: rookery:latest
+    restart: unless-stopped
+    env_file: rookery.env
+    volumes:
+      - rookery-data:/data
+    expose:
+      - "2583"
+    # The slim image has no curl, so the health check is from outside:
+    # https://pds.vindor.io/xrpc/_health (step 6 of the runbook).
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - rookery
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  rookery-data:
+  caddy-data:
+  caddy-config:
