@@ -2,7 +2,7 @@
 
 Status: approved 2026-12-21. Thread `open-alternatives`; epics `T466` (W0), `T464` (W1), `T467` (W2),
 `T468` (W3), `T465` (V1), `T469` (V2), `T470` (V3). Built on branches, not pushed (2026-12-22):
-T466, T464, T467 and T465 done; T469 half done; T468 waits for the owner's three picks; T470 not started.
+T466, T464, T467 and T465 done; T469 done; T470 in progress; T468 waits for the owner's three picks.
 Related: the open data platform (`T379`) and We Could've Built That (WCBT,
 https://wecouldhavebuiltthat.github.io/, repo `~/github/we-couldve-built-that`).
 
