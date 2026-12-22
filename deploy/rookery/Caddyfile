@@ -1,0 +1,42 @@
+# Caddy in front of rookery (see compose.yaml).
+#
+# Two kinds of hostname reach this server:
+#
+# - pds.vindor.io: the account server itself. One ordinary certificate.
+# - <name>.vindor.io: a member's handle. The AT Protocol checks a handle by
+#   fetching https://<handle>/.well-known/atproto-did, so every handle needs
+#   HTTPS. There is no wildcard certificate (that would need Namecheap's DNS
+#   API); instead Caddy issues a certificate per handle the first time it is
+#   asked for, after checking with rookery that the handle exists. The
+#   wildcard A record (*.vindor.io) brings the traffic here.
+
+{
+	# Optional: `email <address>` here gives Let's Encrypt a contact for expiry notices.
+	on_demand_tls {
+		ask http://localhost:9123/allowed
+	}
+}
+
+pds.vindor.io {
+	encode zstd gzip
+	reverse_proxy rookery:2583
+}
+
+# Every other hostname that resolves here: a handle. Caddy only completes the
+# TLS handshake if the ask endpoint below says yes.
+https:// {
+	tls {
+		on_demand
+	}
+	reverse_proxy rookery:2583
+}
+
+# The ask endpoint. Caddy calls it as GET /allowed?domain=<hostname>. It is
+# allowed when rookery resolves the hostname as a handle (HTTP 200), and
+# refused when rookery says the handle is unknown (HTTP 400). Keep it
+# listening on localhost only.
+:9123 {
+	bind 127.0.0.1
+	rewrite * /xrpc/com.atproto.identity.resolveHandle?handle={query.domain}
+	reverse_proxy rookery:2583
+}
