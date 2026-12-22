@@ -34,7 +34,6 @@ import ui_system/breadcrumb
 import ui_system/button
 import ui_system/card
 import ui_system/checkbox
-import ui_system/eyebrow
 import ui_system/field
 import ui_system/fieldset
 import ui_system/icon
@@ -349,32 +348,25 @@ pub fn view(model: Model, id: Option(String)) -> Element(Msg) {
 
 fn list_view(model: Model) -> Element(Msg) {
   stack.of(html.main, [class("pursuits"), stack.relaxed()], [
-    html.header([class("pursuits-head")], [
-      html.h1([class("pursuits-title")], [html.text("Pursuits")]),
-      html.p([class("pursuits-lede")], [
-        html.text(
-          "The notices you follow, from the day you start tracking to the award result.",
-        ),
-      ]),
-    ]),
+    kit.page_head(
+      "Work",
+      "Pursuits",
+      "The notices you follow, from the day you start tracking to the award result.",
+      [],
+    ),
     case model.list {
       NotAsked | Loading -> loading()
       Failed(why) -> problem(why)
       Loaded([]) ->
-        card.card([card.soft()], [
-          card.header([], [
-            card.title([], [html.text("Nothing tracked yet.")]),
-          ]),
-          card.content([], [
-            html.p([], [
-              html.text("Press Track on a notice in "),
-              html.a([attribute.href("/")], [html.text("Matches")]),
-              html.text(" or "),
-              html.a([attribute.href("/search")], [html.text("Search")]),
-              html.text(
-                ". It shows up here, and the alert email reminds you 7 days and 2 days before it closes.",
-              ),
-            ]),
+        kit.panel("Nothing tracked yet.", [
+          html.p([], [
+            html.text("Press Track on a notice in "),
+            html.a([attribute.href("/")], [html.text("Matches")]),
+            html.text(" or "),
+            html.a([attribute.href("/search")], [html.text("Search")]),
+            html.text(
+              ". It shows up here, and the alert email reminds you 7 days and 2 days before it closes.",
+            ),
           ]),
         ])
       Loaded(found) -> {
@@ -419,16 +411,17 @@ fn stage_group(
   slug: String,
   rows: List(Pursuit),
 ) -> Element(Msg) {
-  let heading = "pursuits-" <> slug
-  stack.of(html.section, [stack.tight(), attribute.aria_labelledby(heading)], [
-    cluster.cluster([cluster.tight()], [
-      eyebrow.of(html.h2, [attribute.id(heading)], [html.text(title)]),
+  html.div([class("pursuit-group pursuit-group-" <> slug)], [
+    kit.panel_with(
+      title,
       badge.count([badge.soft(), role.base()], list.length(rows)),
-    ]),
-    stack.of(
-      html.ul,
-      [stack.tight(), class("pursuit-list")],
-      list.map(rows, fn(p) { html.li([], [pursuit_card(p)]) }),
+      [
+        stack.of(
+          html.ul,
+          [stack.tight(), class("pursuit-list")],
+          list.map(rows, fn(p) { html.li([], [pursuit_card(p)]) }),
+        ),
+      ],
     ),
   ])
 }
@@ -500,7 +493,7 @@ fn facts_line(p: Pursuit) -> String {
 }
 
 fn workspace(model: Model) -> Element(Msg) {
-  stack.of(html.main, [class("pursuits"), stack.relaxed()], [
+  let trail = [
     breadcrumb.breadcrumb([breadcrumb.separators(breadcrumb.Slash)], [
       breadcrumb.link([attribute.href("/pursuits")], [html.text("Pursuits")]),
       breadcrumb.current([], [
@@ -510,6 +503,12 @@ fn workspace(model: Model) -> Element(Msg) {
         }),
       ]),
     ]),
+  ]
+  stack.of(html.main, [class("pursuits"), stack.relaxed()], [
+    case model.detail {
+      Loaded(detail) -> notice_head(detail.pursuit, trail)
+      _ -> kit.page_head("Work", "Pursuit", "", trail)
+    },
     case model.detail {
       NotAsked | Loading -> loading()
       Failed(why) ->
@@ -525,7 +524,7 @@ fn workspace(model: Model) -> Element(Msg) {
       Loaded(detail) -> {
         let p = detail.pursuit
         stack.stack([stack.relaxed()], [
-          notice_head(p),
+          deadline(p),
           stage_panel(p, detail.events, model),
           facts_panel(p, model),
           reading_panel(detail.readings),
@@ -536,67 +535,66 @@ fn workspace(model: Model) -> Element(Msg) {
   ])
 }
 
-/// The notice: its title, who put it out, and when bids are due.
-fn notice_head(p: Pursuit) -> Element(Msg) {
+/// The notice: its title and who put it out, under the way back to the list.
+fn notice_head(p: Pursuit, trail: List(Element(Msg))) -> Element(Msg) {
   let c = p.contract
-  stack.of(html.header, [stack.tight(), class("pursuit-head")], [
-    html.h1([class("pursuits-title")], [html.text(c.title)]),
-    html.p([class("pursuit-meta")], [
-      html.text(
-        [
-          c.agency,
-          c.office,
-          c.kind,
-          "NAICS " <> c.naics,
-          c.set_aside_label,
-          c.state,
-        ]
-        |> list.filter(fn(s) { s != "" && s != "None" && s != "NAICS " })
-        |> string.join(" · "),
-      ),
+  kit.page_head(
+    "Work",
+    c.title,
+    [
+      c.agency,
+      c.office,
+      c.kind,
+      "NAICS " <> c.naics,
+      c.set_aside_label,
+      c.state,
+    ]
+      |> list.filter(fn(s) { s != "" && s != "None" && s != "NAICS " })
+      |> string.join(" · "),
+    trail,
+  )
+}
+
+/// When bids are due, and the way to the notice itself.
+fn deadline(p: Pursuit) -> Element(Msg) {
+  let c = p.contract
+  cluster.cluster([cluster.tight(), class("pursuit-deadline")], [
+    // Once the bid is in or the pursuit is over, the countdown says
+    // nothing useful.
+    html.strong([], [
+      html.text(case p.closed || p.stage == "submitted" {
+        True -> "Due " <> c.deadline
+        False -> days_text(p.days_left) <> " · due " <> c.deadline
+      }),
     ]),
-    cluster.cluster([cluster.tight(), class("pursuit-deadline")], [
-      // Once the bid is in or the pursuit is over, the countdown says
-      // nothing useful.
-      html.strong([], [
-        html.text(case p.closed || p.stage == "submitted" {
-          True -> "Due " <> c.deadline
-          False -> days_text(p.days_left) <> " · due " <> c.deadline
-        }),
-      ]),
-      button.link(
-        [
-          button.outline(),
-          button.small(),
-          role.base(),
-          attribute.href(c.link),
-          attribute.target("_blank"),
-        ],
-        [
-          html.text("Open the notice on SAM.gov"),
-          icon.external_link([attribute.aria_hidden(True)]),
-        ],
-      ),
-    ]),
+    button.link(
+      [
+        button.outline(),
+        button.small(),
+        role.base(),
+        attribute.href(c.link),
+        attribute.target("_blank"),
+      ],
+      [
+        html.text("Open the notice on SAM.gov"),
+        icon.external_link([attribute.aria_hidden(True)]),
+      ],
+    ),
   ])
 }
 
-/// A section of the workspace: a card with an eyebrow, and something at
-/// the end of the header line when there is one.
+/// A section of the workspace: a playground panel with an eyebrow, and
+/// something at the end of its head row when there is one.
 fn panel(
   name: String,
   title: String,
   aside: Element(Msg),
   children: List(Element(Msg)),
 ) -> Element(Msg) {
-  card.of(html.section, [class("pursuit-panel pursuit-panel-" <> name)], [
-    card.header([], [
-      html.div([class("pursuit-panel-top")], [
-        card.eyebrow([], [html.text(title)]),
-        aside,
-      ]),
+  html.div([class("pursuit-panel pursuit-panel-" <> name)], [
+    kit.panel_with(title, aside, [
+      stack.stack([class("pursuit-panel-stack")], children),
     ]),
-    card.content([], [stack.stack([], children)]),
   ])
 }
 

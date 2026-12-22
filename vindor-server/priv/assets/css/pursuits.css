@@ -1,12 +1,13 @@
-/* Pursuits (pursuit/page.gleam): the list by stage and one pursuit's page.
-   Built from ui_system (cards, stat, stepper, radios, alert, breadcrumb,
-   stack and cluster for spacing); these rules only lay its pieces out. */
+/* Pursuits (pursuit/page.gleam): the list by stage and one pursuit's page,
+   in the playground look: kit.page_head on top, each section a kit.panel
+   (shell.css), the rows inside them flat and bordered. Built from ui_system
+   (cards, stat, stepper, radios, alert, breadcrumb, stack and cluster for
+   spacing); these rules only lay its pieces out. */
 
-.pursuits-title {
-  font-size: var(--ui-text-4xl); font-weight: var(--ui-weight-bold);
-  letter-spacing: -0.02em; line-height: var(--ui-leading-tight); color: var(--ui-ink);
-}
-.pursuits-lede { margin-top: var(--ui-space-xs); color: var(--ui-muted); font-size: var(--ui-text-md); }
+/* Panels sit in a relaxed stack: the stack spaces them, not their margin. */
+.pursuit-group > .kit-panel, .pursuit-panel > .kit-panel { margin-bottom: 0; }
+.pursuit-panel .kit-panel-body { font-size: var(--ui-text-md); }
+
 .pursuit-quiet { color: var(--ui-muted); font-size: var(--ui-text-sm); }
 
 /* --- The list ---------------------------------------------------------------- */
@@ -14,26 +15,30 @@
 .pursuit-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; }
 .pursuit-tiles > .ui-stat { align-content: start; }
 .pursuit-list { margin: 0; padding: 0; list-style: none; }
+/* One pursuit in a stage's panel: a flat bordered row on the plain surface. */
+.pursuit-card.ui-card {
+  --_pad: var(--ui-space-md); --_gap: var(--ui-space-xs); --_radius: 0;
+  box-shadow: none; color: var(--ui-ink-2);
+}
+.pursuit-card .ui-card-header { gap: var(--ui-space-2xs); }
+.pursuit-card .ui-card-title-link { color: var(--ui-ink); }
 .pursuit-card-top {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: var(--ui-space-xs) var(--ui-space-md); margin-bottom: var(--ui-space-xs);
 }
 .pursuit-when { font-size: var(--ui-text-sm); color: var(--ui-muted); font-variant-numeric: tabular-nums; }
 .pursuit-meta { color: var(--ui-muted); font-size: var(--ui-text-sm); }
-.pursuit-facts-line { color: var(--ui-ink); }
+.pursuit-facts-line { color: var(--ui-ink-2); }
 
 /* --- One pursuit -------------------------------------------------------------- */
 
-.pursuit-head .pursuits-title { font-size: var(--ui-text-3xl); }
 .pursuit-deadline { font-size: var(--ui-text-md); color: var(--ui-ink); }
 .pursuit-deadline .ui-icon { width: 14px; height: 14px; }
-
-.pursuit-panel-top { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-space-sm); }
 
 .pursuit-stop .ui-button { vertical-align: baseline; }
 
 /* Your part: one group of controls per line, ruled apart. */
-.pursuit-panel-facts .ui-card-content > .ui-stack > * + * {
+.pursuit-panel-facts .pursuit-panel-stack > * + * {
   padding-top: var(--ui-space-lg); border-top: 1px solid var(--ui-border);
 }
 .pursuit-partner .ui-input { flex: 1 1 14rem; max-width: 24rem; }
@@ -49,7 +54,7 @@
   padding: var(--ui-space-sm) 0; border-bottom: 1px solid var(--ui-border);
 }
 .pursuit-reading dt { color: var(--ui-muted); }
-.pursuit-reading dd { margin: 0; color: var(--ui-ink); }
+.pursuit-reading dd { margin: 0; color: var(--ui-ink-2); }
 
 /* History: a timeline, newest first. A dot per entry on a line down the
    left; stage moves take the primary colour, notes read in full ink. */
@@ -85,7 +90,5 @@
 
 @media (max-width: 640px) {
   .pursuit-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pursuits-title { font-size: var(--ui-text-3xl); }
-  .pursuit-head .pursuits-title { font-size: var(--ui-text-2xl); }
   .pursuit-reading-row, .pursuit-event { grid-template-columns: 1fr; gap: var(--ui-space-2xs); }
 }
