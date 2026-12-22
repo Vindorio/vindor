@@ -25,3 +25,22 @@ export function local_moment(iso) {
 export function readonly() {
   return document.documentElement.hasAttribute("data-readonly");
 }
+
+// The browser's localStorage. Private mode or blocked storage throws; the page
+// carries on as if nothing were stored.
+export function storage_get(key) {
+  try {
+    return window.localStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function storage_set(key, value) {
+  try {
+    window.localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
