@@ -172,6 +172,24 @@ pub type Document {
     deferred: List(catalog.Review),
     /// Groups of names that may be one company, each for a person to answer.
     matches: List(Match),
+    /// Figures that rest on a model's labels, each shown with the question
+    /// the model was asked and how far its answers can be trusted.
+    readings: List(Reading),
+  )
+}
+
+/// A model reading: figures built on labels a model gave, never a number
+/// the model gave. `question` and `options` are printed as asked; `checks`
+/// says, in sentences, the confidence cutoff, what share of the dollars the
+/// labels cover, what was dropped, and how often a person agreed.
+pub type Reading {
+  Reading(
+    title: String,
+    model: String,
+    question: String,
+    options: List(#(String, String)),
+    checks: List(String),
+    figures: List(Figure),
   )
 }
 
@@ -281,6 +299,27 @@ pub fn to_json(doc: Document) -> Json {
               ])
             Error(Nil) -> json.null()
           }),
+        ])
+      }),
+    ),
+    #(
+      "readings",
+      json.array(doc.readings, fn(r) {
+        json.object([
+          #("title", json.string(r.title)),
+          #("model", json.string(r.model)),
+          #("question", json.string(r.question)),
+          #(
+            "options",
+            json.array(r.options, fn(o) {
+              json.object([
+                #("name", json.string(o.0)),
+                #("meaning", json.string(o.1)),
+              ])
+            }),
+          ),
+          #("checks", json.array(r.checks, json.string)),
+          #("figures", json.array(r.figures, figure_to_json)),
         ])
       }),
     ),

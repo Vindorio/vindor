@@ -171,7 +171,7 @@ pub fn sources() -> List(Source) {
       format: "JSON API",
       access: Open("No key and no account."),
       verdict: Corrected(
-        "The starting list named reason_for_modification and ultimate_parent_uei. Neither is a USAspending field: terminations are action_type E, F and X, and the parent is recipient parent UEI.",
+        "The starting list named reason_for_modification and ultimate_parent_uei. Neither is a USAspending field: the reason for modification is action_type (terminations are E, F and X), and the parent is recipient parent UEI.",
       ),
       live: True,
       problems: ["cost-overrun", "contract-risk", "supply-chain"],
@@ -189,6 +189,13 @@ pub fn sources() -> List(Source) {
           Verified(
             "modification_number \"0\"",
             "https://api.usaspending.gov/api/v2/transactions/",
+          ),
+        ),
+        Fact(
+          "Reason for each modification",
+          Verified(
+            "action_type is the contract record's Reason for Modification (action_type_code in the transaction file): A additional work, B supplemental agreement within scope, C funding only, D change order, G exercise an option, K close out, and so on to Y",
+            usaspending_dictionary,
           ),
         ),
         Fact(
@@ -761,15 +768,18 @@ pub fn method_reviews() -> List(Review) {
       problem: "cost-overrun",
       kind: "method",
       title: "True cost overrun",
-      reason: "The page shows ceiling growth: each award's ceiling now against the ceiling its base action set, beside growth in obligations.",
+      reason: "The page shows ceiling growth: each award's ceiling now against the ceiling its base action set, beside growth in obligations. It splits that growth by the reason for modification the contracting officer recorded: options exercised, work added, change orders, funding and the rest.",
       count: 0,
       outcome: InApp,
-      links: [#("Ceiling growth", "/stats/cost-overrun")],
+      links: [
+        #("Ceiling growth", "/stats/cost-overrun"),
+        #("Growth by type of modification", "/stats/cost-overrun"),
+      ],
       reasons: [
         "A ceiling rises when work is added as well as when the same work costs more, and the record does not say which.",
-        "An option exercised as planned raises obligations without being an overrun, so neither measure is called overrun.",
+        "The recorded reason names the kind of change, such as an option exercised or a change order. It does not say whether the change was planned or fairly priced, so no type is called overrun.",
       ],
-      needs: "The reason for each modification, read from the contract file.",
+      needs: "The contract file for each change: what was added, and why.",
       detail: False,
     ),
     Review(
@@ -777,7 +787,7 @@ pub fn method_reviews() -> List(Review) {
       problem: "contract-risk",
       kind: "method",
       title: "A termination rate over all contracts",
-      reason: "The page counts terminations in its own cohort. It gives no rate for federal contracts as a whole.",
+      reason: "The page counts terminations in its own cohort, by kind, and lists each terminated award. It gives no rate for federal contracts as a whole.",
       count: 0,
       outcome: LeftOut,
       links: [#("Terminations in the cohort", "/stats/contract-risk")],
@@ -809,15 +819,17 @@ pub fn method_reviews() -> List(Review) {
       problem: "unbalanced-bidding",
       kind: "method",
       title: "Front-loading and quantity errors",
-      reason: "The page compares mobilization, the lump-sum item every bidder prices, as a share of the low bid and of the engineer's estimate.",
+      reason: "The page compares mobilization, the lump-sum item every bidder prices, as a share of the low bid and of the engineer's estimate. A model reads each item's description as early, late or throughout work, and code computes every dollar share from those labels.",
       count: 0,
       outcome: InApp,
       links: [
         #("Mobilization as a share of the total", "/stats/unbalanced-bidding"),
+        #("Early work, a model reading", "/stats/unbalanced-bidding"),
       ],
       reasons: [
         "The bid tabs hold the quantities bid on, not the quantities finally built, so a quantity that was wrong cannot be seen.",
-        "They have no payment schedule, so early work cannot be told from late work.",
+        "They have no payment schedule, so when an item's work is done is a model's reading of its description. It is shown as a model reading, with the question as asked, a 0.7 confidence cutoff, the share of the dollars the labels cover, and how often a person agreed on a sample checked by hand.",
+        "The labels are asked by make stats-timing-go, a billed run, once the owner approves it; until then the page shows no reading.",
       ],
       needs: "TxDOT's final quantities and payment estimates for the same contracts.",
       detail: False,

@@ -33,7 +33,7 @@ That reverses the cost-plan answer of 2026-12-11 ("keep the Rails portal exactly
 | Address | Serves |
 |---|---|
 | `vindor.io`, `www.vindor.io` | `vindor-site` (this repo) |
-| `pds.vindor.io` | rookery, a new Railway service (about $2.70 a month plus $0.15 a GB-month of volume) |
+| `pds.vindor.io` | rookery on a GCP free-tier e2-micro in us-east1 (the VM and 30 GB disk cost $0; its public IPv4 address is about $3.65 a month) |
 | `<name>.vindor.io` | member handles, a wildcard record to rookery; named records (`www`, `pds`, `status`, mail) still win |
 
 ## Phases (each production step is asked for right before it is done)
@@ -46,9 +46,14 @@ That reverses the cost-plan answer of 2026-12-11 ("keep the Rails portal exactly
    pages to `/find`, webhooks and checkout answer 410. Unsubscribe looks in Vindor's own tables
    (SHA-256 hashes of addresses only) and then the portal's Postgres while it exists. Still
    needed: `/terms` and `/privacy` pages, whose text the owner writes or approves.
-2. **Rookery hosted:** the Railway service and volume, `ROOKERY_SECRET_KEY`, the address
-   `pds.vindor.io` and the wildcard, Resend for its emails, and the first real `did:plc` identity
-   (a test account the owner signs up with).
+2. **Rookery hosted:** a GCP e2-micro running rookery and Caddy from `deploy/rookery/`,
+   `ROOKERY_SECRET_KEY`, the address `pds.vindor.io` and the wildcard (Caddy's on-demand TLS, one
+   certificate per handle, so no DNS API is needed), Resend for its emails, and the first real
+   `did:plc` identity (a test account the owner signs up with).
+   *Written 2026-12-22: the runbook `docs/hosting/rookery-gcp.md` and the deploy files. Not done:
+   the VM, DNS and Fly variables are the owner's steps; the Resend mailer is a change in the
+   rookery repo (today rookery writes emails to `/data/outbox`). The "free" e2-micro is not quite
+   free: GCP charges about $3.65 a month for a VM's public IPv4 address.*
 3. **Vindor hosted:** push `main` (23 local commits), set its variables (`VINDOR_PDS_URL`,
    `VINDOR_PLC_URL`, `VINDOR_STREAM_URL`, `VINDOR_OAUTH_URL`, `VINDOR_SECRET_KEY`,
    `VINDOR_PUBLIC_URL`), the contract graph file (it needs a free place to download from; not

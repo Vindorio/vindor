@@ -422,6 +422,7 @@ pub fn without_data(
     definitions:,
     references: [],
     matches: [],
+    readings: [],
     sources: catalog.for_problem(slug),
     deferred: deferrals(slug),
   )
@@ -690,6 +691,7 @@ pub fn winners_curse(conn: Connection) -> Document {
         definitions: winners_definitions(),
         references: papers.winners_curse(),
         matches: [],
+        readings: [],
         sources: catalog.for_problem(slug),
         deferred: deferrals(slug),
       )

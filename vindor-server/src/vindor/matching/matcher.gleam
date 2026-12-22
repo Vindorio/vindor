@@ -87,7 +87,7 @@ pub const route_options = [
   #("pass", "Pass: the work is outside what the business does."),
 ]
 
-const eligible_question = "The business may bid as prime under the notice's set-aside. An empty `set_aside` means anyone may bid. Otherwise it needs the matching entry in `certifications`: SBA or SBP = any small business (small); WOSB or WOSBSS = wosb or edwosb; EDWOSB or EDWOSBSS = edwosb; SDVOSBC or SDVOSBS = sdvosb; VSA or VSS = vosb or sdvosb; 8A or 8AN = 8a; HZC or HZS = hubzone."
+pub const eligible_question = "The business may bid as prime under the notice's set-aside. An empty `set_aside` means anyone may bid. Otherwise it needs the matching entry in `certifications`: SBA or SBP = any small business (small); WOSB or WOSBSS = wosb or edwosb; EDWOSB or EDWOSBSS = edwosb; SDVOSBC or SDVOSBS = sdvosb; VSA or VSS = vosb or sdvosb; 8A or 8AN = 8a; HZC or HZS = hubzone."
 
 const fit_question = "How well does the work the notice buys match what the business says it does (`business.capabilities` and `business.naics`)?"
 
@@ -349,6 +349,32 @@ pub fn judge(
   model: Model,
   options: Options,
 ) -> Match {
+  let #(similarity, near) = neighbours(conn, profile, contract, model)
+  Match(
+    ..decide(options, profile, contract, similarity, near),
+    boost: naics_boost(profile, contract.naics),
+  )
+}
+
+/// What `judge` sends Jev for one pair: the state and the questions. The
+/// eval prices a run with it before asking.
+pub fn jev_request(
+  conn: Connection,
+  profile: Profile,
+  contract: Contract,
+  model: Model,
+) -> #(Json, List(#(String, jev.Question))) {
+  let ids = partner_ids(neighbours(conn, profile, contract, model).1)
+  #(state(profile, contract, ids), questions(ids))
+}
+
+/// How close the business is to the contract, and the partners closest to it.
+fn neighbours(
+  conn: Connection,
+  profile: Profile,
+  contract: Contract,
+  model: Model,
+) -> #(Float, List(Partner)) {
   let partners =
     db.partners(conn)
     |> list.filter(fn(p) { p.did != profile.did && p.name != profile.name })
@@ -358,10 +384,9 @@ pub fn judge(
       vectors.encode_or_zero(model, db.partner_text(profile)),
       vector,
     )
-  let near = nearest_partners(vector, db.vectors_of(conn, "partner"), partners)
-  Match(
-    ..decide(options, profile, contract, similarity, near),
-    boost: naics_boost(profile, contract.naics),
+  #(
+    similarity,
+    nearest_partners(vector, db.vectors_of(conn, "partner"), partners),
   )
 }
 
