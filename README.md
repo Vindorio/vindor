@@ -615,6 +615,7 @@ when it is done.
 
 ```
 make browser-check ARGS="--only 390"                    # one width
+VINDOR_READONLY=0 make browser-check                    # your own copy: also tracks a pursuit
 scripts/browser-check.py --url http://127.0.0.1:3111    # a dev server you started yourself
 scripts/browser.py shot http://127.0.0.1:3000/find find.png   # one picture of any page
 ```

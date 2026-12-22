@@ -351,6 +351,37 @@ class Walk:
         self.b.click(text="Post")
         self.shows("You're going for this as a sub", "Take down")
 
+    def pursuit(self):
+        """Track a seed notice that asks for past performance, then read its
+        checklist: the rules answer (the dev server has no Jev key), and a
+        tick lands in the history. Only on your own copy
+        (VINDOR_READONLY=0): the public one takes no pursuits."""
+        if self.status().get("readonly", True):
+            raise Skip("the public copy takes no pursuits: run with VINDOR_READONLY=0")
+        back = self.b.url()
+        # Fence Repair BPA Fort Drum, from priv/seed: due 2028, names past performance.
+        id = "88a9a46fc76641c08c454102b628f5ce"
+        try:
+            self.go("/pursuits")
+            # Tracking twice (the second width) is refused; either way it is tracked.
+            self.b.js(
+                "return fetch('/api/pursuits/' + arguments[0], {method: 'POST'}).then(r => r.status)",
+                id,
+            )
+            self.go("/pursuits/" + id)
+            self.shows("WHAT THE NOTICE ASKS FOR", "Next:")
+            self.b.click(text="Ask Jev about the notice")
+            self.shows("The rules read the notice for the checklist")
+            box = self.b.one(".pursuit-checklist input[type=checkbox]")
+            was = self.b.js("return arguments[0].checked", {"element-6066-11e4-a52e-4f735466cecf": box})
+            self.b.click(".pursuit-checklist input[type=checkbox]")
+            self.shows("Not done after all" if was else "Done: ")
+            # The step's own picture is taken after going back, so keep one of the panel.
+            self.b.js("arguments[0].scrollIntoView({block: 'center'})", {"element-6066-11e4-a52e-4f735466cecf": box})
+            self.b.shot(os.path.join(self.out, "%d-9b-pursuit-panel.png" % self.width), full=False)
+        finally:
+            self.b.go(back)
+
     def take_down(self):
         self.signed_in()
         if "Take down" not in self.b.text():
@@ -515,6 +546,7 @@ class Walk:
         self.step("7 sign in: as a made-up member", self.sign_in)
         self.step("8 going: post on a notice", self.going)
         self.step("9 take down: remove the post", self.take_down)
+        self.step("9b pursuit: track a notice, read its checklist, tick an item", self.pursuit)
         self.step("10 profile: save your own, publish it", self.profile)
         self.step("11 sign out", self.sign_out)
         # The first width makes the account; the second signs in to it.
