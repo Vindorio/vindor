@@ -2,7 +2,8 @@
 //// source names them, and open-source projects that could replace it.
 ////
 //// - `/alternatives` lists every entry, filtered by one tag at a time.
-//// - `/alternatives/<id>` is one entry; for now it shows only its title.
+//// - `/alternatives/<id>` is one entry: its record, the open alternatives,
+////   the company's live contracts, how to join, and the sources.
 ////
 //// The entries come from We Could've Built That's public feed (CC BY 4.0);
 //// the server adds each company's live federal contracts. No amounts are
@@ -11,6 +12,7 @@
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/result
 import gleam/string
 import lustre/attribute.{class}
 import lustre/effect.{type Effect}
@@ -26,12 +28,16 @@ import ui_system/icon
 import ui_system/layout/stack
 import ui_system/role
 import vindor_core/api/alternatives.{
-  type Award, type Event, type Listing, type Shown, listing_decoder,
-  shown_decoder,
+  type Alternative, type Award, type Event, type Listing, type Shown,
+  type Source, listing_decoder, shown_decoder,
 }
 
 /// Where to suggest an entry when the feed does not name its own site.
 const default_site = "https://wecouldhavebuiltthat.github.io"
+
+/// We Could've Built That's issue templates: one to suggest an entry, one to
+/// correct one. Both open a GitHub issue that a person reviews.
+const issues = "https://github.com/wecouldhavebuiltthat/wecouldhavebuiltthat.github.io/issues/new?template="
 
 // --- model ------------------------------------------------------------------
 
@@ -189,8 +195,9 @@ fn list_view(model: Model) -> Element(Msg) {
       Loaded(listing) ->
         case listing.entries {
           [] ->
-            kit.panel("No entries yet.", [
+            kit.panel("Entries", [
               html.p([], [
+                html.text("No entries yet. "),
                 html.a([attribute.href(suggest_url(listing.site))], [
                   html.text("Suggest an entry"),
                 ]),
@@ -262,9 +269,12 @@ fn entry_panel(shown: Shown) -> Element(Msg) {
 }
 
 fn entry_view(model: Model) -> Element(Msg) {
-  let title = case model.entry {
-    Loaded(shown) -> shown.entry.title
-    _ -> "Loading…"
+  let #(title, lede) = case model.entry {
+    Loaded(shown) -> #(shown.entry.title, case shown.entry.company {
+      Some(company) -> company.name
+      None -> "Agency system"
+    })
+    _ -> #("Loading…", "")
   }
   let trail = [
     breadcrumb.breadcrumb([breadcrumb.separators(breadcrumb.Slash)], [
@@ -275,13 +285,270 @@ fn entry_view(model: Model) -> Element(Msg) {
     ]),
   ]
   stack.of(html.main, [class("alternatives"), stack.relaxed()], [
-    kit.page_head("Find", title, "", trail),
+    kit.page_head("Open alternatives", title, lede, trail),
     case model.entry {
       NotAsked | Loading -> loading()
       Failed(why) -> problem(why)
-      Loaded(_) -> element.none()
+      Loaded(shown) -> entry_body(shown)
     },
   ])
+}
+
+/// One entry's panels: its record, the open alternatives, the company's live
+/// contracts when a source names the company, how to join, and the sources.
+pub fn entry_body(shown: Shown) -> Element(Msg) {
+  let entry = shown.entry
+  stack.of(html.div, [class("alternatives-entry"), stack.relaxed()], [
+    record_panel(entry.record, entry.sources),
+    alternatives_panel(entry.alternatives, entry.sources),
+    case entry.company {
+      Some(_) -> awards_panel(shown.awards)
+      None -> element.none()
+    },
+    join_panel(shown),
+    sources_panel(entry.sources, entry.last_checked),
+  ])
+}
+
+/// What the record says happened, newest first, in the source's words.
+fn record_panel(record: List(Event), sources: List(Source)) -> Element(Msg) {
+  kit.panel("Record", case record {
+    [] -> [quiet("Nothing on record yet.")]
+    _ -> [
+      html.ol(
+        [class("alternatives-record")],
+        list.map(record, fn(event) {
+          html.li([class("alternatives-event")], [
+            html.p([class("alternatives-event-head")], [
+              html.span([class("alternatives-event-date")], [
+                html.text(event.date),
+              ]),
+              html.span([class("alternatives-event-kind")], [
+                html.text(kind_words(event.kind)),
+              ]),
+            ]),
+            html.p([class("alternatives-event-text")], [html.text(event.text)]),
+            case event.vendor_named {
+              True -> element.none()
+              False ->
+                html.p([class("alternatives-unnamed")], [
+                  html.text("No vendor named in this source."),
+                ])
+            },
+            cites(sources, event.sources, event.page),
+          ])
+        }),
+      ),
+    ]
+  })
+}
+
+/// The open projects that do the same job, or an invitation to start one.
+fn alternatives_panel(
+  alternatives: List(Alternative),
+  sources: List(Source),
+) -> Element(Msg) {
+  kit.panel("Open alternatives", case alternatives {
+    [] -> [
+      html.p([], [
+        html.text("None yet. "),
+        html.a([attribute.href(issues <> "alternative.yml")], [
+          html.text("Suggest one"),
+        ]),
+      ]),
+    ]
+    _ -> [
+      html.ul(
+        [class("alternatives-projects")],
+        list.map(alternatives, fn(alternative) {
+          html.li([class("alternatives-project")], [
+            html.p([class("alternatives-project-name")], [
+              html.a([attribute.href(alternative.repo)], [
+                html.text(alternative.name),
+              ]),
+            ]),
+            html.p([class("alternatives-meta")], [
+              html.text(
+                "License "
+                <> alternative.license
+                <> " · Maturity "
+                <> alternative.maturity,
+              ),
+            ]),
+            case alternative.good_first_issues {
+              Some(issues) ->
+                html.p([], [
+                  html.a([attribute.href(issues)], [
+                    html.text("Good first issues"),
+                  ]),
+                ])
+              None -> element.none()
+            },
+            case alternative.used_by {
+              [] -> element.none()
+              claims ->
+                html.ul(
+                  [class("alternatives-used-by")],
+                  list.map(claims, fn(claim) {
+                    html.li([], [
+                      html.text(claim.text),
+                      cites(sources, claim.sources, None),
+                    ])
+                  }),
+                )
+            },
+          ])
+        }),
+      ),
+    ]
+  })
+}
+
+/// The company's live federal contracts, found by its UEI. Never an amount.
+fn awards_panel(awards: List(Award)) -> Element(Msg) {
+  kit.panel("Live contracts", [
+    quiet(
+      "These contracts are listed by the company's UEI. They are not claimed to be part of the record above.",
+    ),
+    case awards {
+      [] ->
+        html.p([], [
+          html.text("No live federal contracts found for this company's UEI."),
+        ])
+      _ ->
+        html.ul(
+          [class("alternatives-contracts")],
+          list.map(awards, fn(award) {
+            let ends = case award.current_end, award.potential_end {
+              Some(date), _ | None, Some(date) -> Some("Ends " <> date)
+              None, None -> None
+            }
+            let facts =
+              [
+                award.office,
+                option.map(award.naics, fn(code) { "NAICS " <> code }),
+                ends,
+              ]
+              |> option.values
+            html.li([class("alternatives-contract")], [
+              html.p([class("alternatives-contract-head")], [
+                html.span([class("alternatives-piid")], [html.text(award.piid)]),
+                case award.rebid_window {
+                  True -> kit.chip("Ends in 6 to 18 months")
+                  False -> element.none()
+                },
+              ]),
+              case facts {
+                [] -> element.none()
+                _ ->
+                  html.p([class("alternatives-meta")], [
+                    html.text(string.join(facts, " · ")),
+                  ])
+              },
+            ])
+          }),
+        )
+    },
+  ])
+}
+
+/// Where to help: the projects, the entry on We Could've Built That, and
+/// how many people follow it.
+fn join_panel(shown: Shown) -> Element(Msg) {
+  let entry = shown.entry
+  let projects =
+    list.flat_map(entry.alternatives, fn(alternative) {
+      [
+        Some(link(alternative.repo, alternative.name)),
+        option.map(alternative.good_first_issues, fn(issues) {
+          link(issues, alternative.name <> ": good first issues")
+        }),
+      ]
+      |> option.values
+    })
+  kit.panel("Join", [
+    html.ul(
+      [class("alternatives-join")],
+      list.append(projects, [
+        link(entry.url, "This entry on We Could've Built That"),
+        link(issues <> "correction.yml", "Suggest a correction"),
+      ])
+        |> list.map(fn(item) { html.li([], [item]) }),
+    ),
+    quiet(int.to_string(shown.followers) <> " following"),
+    case entry.company {
+      Some(_) ->
+        quiet(
+          "If you work for a company on this list: contributing to an open project on your own time, with public information, is your right. Check your own employment contract.",
+        )
+      None -> element.none()
+    },
+  ])
+}
+
+/// Every document the entry cites, and when it was last checked.
+fn sources_panel(sources: List(Source), last_checked: String) -> Element(Msg) {
+  kit.panel("Sources", [
+    html.ul(
+      [class("alternatives-sources")],
+      list.map(sources, fn(source) {
+        let published = case source.published {
+          Some(date) -> ", " <> date
+          None -> ""
+        }
+        html.li([], [
+          link(source.url, source.title),
+          html.span([class("alternatives-meta")], [
+            html.text(
+              " "
+              <> source.publisher
+              <> published
+              <> ", accessed "
+              <> source.accessed,
+            ),
+          ]),
+        ])
+      }),
+    ),
+    quiet("Last checked " <> last_checked),
+  ])
+}
+
+/// "p. 12" and a link to each cited source, found by id.
+fn cites(
+  sources: List(Source),
+  ids: List(String),
+  page: Option(String),
+) -> Element(Msg) {
+  let links =
+    list.filter_map(ids, fn(id) {
+      list.find(sources, fn(source) { source.id == id })
+      |> result.map(fn(source) { link(source.url, source.title) })
+    })
+  let page = case page {
+    Some(page) -> [html.span([], [html.text("p. " <> page)])]
+    None -> []
+  }
+  case list.append(page, links) {
+    [] -> element.none()
+    parts -> html.p([class("alternatives-cites")], parts)
+  }
+}
+
+/// The feed's event kinds, in words.
+pub fn kind_words(kind: String) -> String {
+  case kind {
+    "overbudget" -> "Over budget"
+    _ -> string.capitalise(kind)
+  }
+}
+
+fn link(href: String, text: String) -> Element(Msg) {
+  html.a([attribute.href(href)], [html.text(text)])
+}
+
+fn quiet(text: String) -> Element(Msg) {
+  html.p([class("pursuit-quiet")], [html.text(text)])
 }
 
 fn loading() -> Element(Msg) {

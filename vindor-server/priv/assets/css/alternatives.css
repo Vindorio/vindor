@@ -1,0 +1,69 @@
+/* Open alternatives (alternatives/page.gleam): the list of entries and one
+   entry's page, in the playground look: kit.page_head on top, each section a
+   kit.panel (shell.css), the rows inside them flat and ruled apart. No
+   amounts anywhere: contracts show their id, office, NAICS and end date. */
+
+/* Panels sit in a relaxed stack: the stack spaces them, not their margin. */
+.alternatives-list > .kit-panel, .alternatives-entry > .kit-panel { margin-bottom: 0; }
+.alternatives .kit-panel-body { font-size: var(--ui-text-md); overflow-wrap: anywhere; }
+.alternatives .kit-panel-body p { margin: 0; }
+
+.alternatives-meta { color: var(--ui-muted); font-size: var(--ui-text-sm); }
+
+/* --- The list ---------------------------------------------------------------- */
+
+.alternatives-tags { flex-wrap: wrap; margin-bottom: var(--ui-space-lg); }
+.alternatives-list { display: grid; gap: var(--ui-space-lg); }
+.alternatives-list .kit-panel-body { display: grid; gap: var(--ui-space-xs); }
+.alternatives-title {
+  margin: 0; font-size: var(--ui-text-lg); font-weight: var(--ui-weight-medium);
+  line-height: 1.3;
+}
+.alternatives-title a { color: var(--ui-ink); }
+.alternatives-date {
+  font-family: var(--ui-font-mono); font-size: var(--ui-text-xs); color: var(--ui-muted);
+  font-variant-numeric: tabular-nums;
+}
+.alternatives-awards { color: var(--ui-ink-2); font-size: var(--ui-text-sm); }
+
+/* --- One entry --------------------------------------------------------------- */
+
+.alternatives-record, .alternatives-projects, .alternatives-contracts,
+.alternatives-sources, .alternatives-join {
+  margin: 0; padding: 0; list-style: none;
+}
+/* Rows in a panel: ruled apart, the first without a rule. */
+.alternatives-event, .alternatives-project, .alternatives-contract, .alternatives-sources > li {
+  display: grid; gap: var(--ui-space-2xs); padding: var(--ui-space-sm) 0;
+  border-top: 1px solid var(--ui-border);
+}
+.alternatives-event:first-child, .alternatives-project:first-child,
+.alternatives-contract:first-child, .alternatives-sources > li:first-child {
+  border-top: 0; padding-top: 0;
+}
+
+.alternatives-event-head { display: flex; flex-wrap: wrap; gap: var(--ui-space-xs) var(--ui-space-md); }
+.alternatives-event-date {
+  font-family: var(--ui-font-mono); font-size: var(--ui-text-xs); color: var(--ui-muted);
+  font-variant-numeric: tabular-nums;
+}
+.alternatives-event-kind {
+  font-family: var(--ui-font-mono); font-size: var(--ui-text-xs); color: var(--ui-muted);
+  text-transform: uppercase; letter-spacing: 0.06em;
+}
+.alternatives-event-text { color: var(--ui-ink); }
+.alternatives-unnamed { color: var(--ui-muted); font-size: var(--ui-text-sm); font-style: italic; }
+.alternatives-cites {
+  display: flex; flex-wrap: wrap; gap: var(--ui-space-2xs) var(--ui-space-md);
+  font-size: var(--ui-text-sm); color: var(--ui-muted);
+}
+
+.alternatives-project-name { font-weight: var(--ui-weight-medium); }
+.alternatives-used-by { margin: 0; padding-left: var(--ui-space-lg); color: var(--ui-ink-2); }
+
+.alternatives-contract-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-xs) var(--ui-space-md); }
+.alternatives-piid { font-family: var(--ui-font-mono); font-size: var(--ui-text-sm); color: var(--ui-ink); }
+
+.alternatives-join { display: grid; gap: var(--ui-space-2xs); margin-bottom: var(--ui-space-sm); }
+.alternatives-entry .pursuit-quiet + .pursuit-quiet { margin-top: var(--ui-space-xs); }
+.alternatives-entry .kit-panel-body > .pursuit-quiet:first-child { margin-bottom: var(--ui-space-sm); }

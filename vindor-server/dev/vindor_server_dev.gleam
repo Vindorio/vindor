@@ -33,6 +33,7 @@ import mist
 import simplifile
 import sqlight
 import stand_in
+import vindor/alternatives
 import vindor/atproto/account
 import vindor/atproto/going
 import vindor/atproto/jetstream_live
@@ -72,6 +73,16 @@ pub fn main() -> Nil {
   let assert Ok(Nil) = naics.ensure(conn, priv)
   let _ = finder_store.sync(conn, None)
   let _ = db.embed_missing(conn, model)
+  // A made-up open alternatives feed, so the pages have an entry to show.
+  let _ = case alternatives.latest(conn) {
+    Some(_) -> Ok(Nil)
+    None ->
+      simplifile.read(priv <> "/seed/alternatives.json")
+      |> result.replace_error(Nil)
+      |> result.try(fn(body) {
+        alternatives.store(conn, body) |> result.replace_error(Nil)
+      })
+  }
   let reader = config.jetstream(envoy.get)
   db.set_setting(conn, "jetstream_on", case reader {
     True -> "1"

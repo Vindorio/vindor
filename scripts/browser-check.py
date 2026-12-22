@@ -277,6 +277,22 @@ class Walk:
             self.shows(words)
             self.page_is_sound()
 
+    def alternatives(self):
+        self.go("/alternatives")
+        self.shows("Open alternatives")
+        # The list loads after the page draws: wait for entries or the empty note.
+        deadline = time.time() + 10
+        while "No entries yet." not in self.b.text() and not self.b.find(".alternatives-title a"):
+            if time.time() > deadline:
+                raise BrowserError("the open alternatives list never loaded")
+            time.sleep(0.1)
+        self.page_is_sound()
+        if "No entries yet." in self.b.text():
+            raise Skip("no alternatives feed loaded")
+        self.b.click(".alternatives-title a")
+        self.arrives("/alternatives/")
+        self.shows("This entry on We Could've Built That", "Suggest a correction")
+
     # --- signed in -------------------------------------------------------------
 
     def sign_in(self):
@@ -459,19 +475,20 @@ class Walk:
         self.step("3 company: a company from the contract graph", self.company_page)
         self.step("4 trade: one industry's notices", self.trade_page)
         self.step("5 app: every tab draws", self.app_screens)
-        self.step("6 sign in: as a made-up member", self.sign_in)
-        self.step("7 going: post on a notice", self.going)
-        self.step("8 take down: remove the post", self.take_down)
-        self.step("9 profile: save your own, publish it", self.profile)
-        self.step("10 sign out", self.sign_out)
+        self.step("6 alternatives: the list and an entry", self.alternatives)
+        self.step("7 sign in: as a made-up member", self.sign_in)
+        self.step("8 going: post on a notice", self.going)
+        self.step("9 take down: remove the post", self.take_down)
+        self.step("10 profile: save your own, publish it", self.profile)
+        self.step("11 sign out", self.sign_out)
         # The first width makes the account; the second signs in to it.
         if not self.made:
             self.made = True
-            self.step("11 sign up: a new Vindor account on rookery's page", self.sign_up)
+            self.step("12 sign up: a new Vindor account on rookery's page", self.sign_up)
         else:
-            self.step("11 sign in: email and password on rookery's page", self.sign_in_rookery)
-        self.step("12 publish: the profile goes to rookery", self.publish_real)
-        self.step("13 read back: it comes back through the stream", self.read_back)
+            self.step("12 sign in: email and password on rookery's page", self.sign_in_rookery)
+        self.step("13 publish: the profile goes to rookery", self.publish_real)
+        self.step("14 read back: it comes back through the stream", self.read_back)
 
 
 def start_rookery(out):

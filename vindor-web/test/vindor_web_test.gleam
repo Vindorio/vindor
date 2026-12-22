@@ -1,8 +1,10 @@
 import alternatives/page as alternatives
 import gleam/list
 import gleam/option.{None, Some}
+import gleam/string
 import gleam/uri
 import gleeunit
+import lustre/element
 import pursuit/page
 import route
 import vindor_core/api/alternatives as alternatives_api
@@ -129,4 +131,89 @@ pub fn open_alternatives_read_in_words_test() {
     == "https://wecouldhavebuiltthat.github.io/alternatives/"
   assert alternatives.suggest_url("https://example.org")
     == "https://example.org/alternatives/"
+}
+
+/// An entry with one record event, one live contract and its sources, for a
+/// made-up company.
+fn full_entry(
+  company: option.Option(alternatives_api.Company),
+  vendor_named: Bool,
+) -> alternatives_api.Shown {
+  let source =
+    alternatives_api.Source(
+      id: "s1",
+      url: "https://example.org/report",
+      title: "Audit report",
+      publisher: "Example Auditor",
+      published: Some("2024-06-30"),
+      accessed: "2026-12-01",
+    )
+  alternatives_api.Shown(
+    entry: alternatives_api.Entry(
+      id: "example-payroll",
+      url: "https://example.org/alternatives/example-payroll/",
+      title: "Example payroll system",
+      company:,
+      systems: [],
+      record: [
+        alternatives_api.Event(
+          date: "2024-06-30",
+          kind: "audit",
+          text: "The auditor reported the program was 3 years late.",
+          vendor_named:,
+          page: Some("12"),
+          sources: ["s1"],
+          wcbt_project: None,
+        ),
+      ],
+      alternatives: [],
+      tags: ["payroll"],
+      sources: [source],
+      last_checked: "2026-12-01",
+    ),
+    awards: [award(True), award(False)],
+    followers: 3,
+    teammates: [],
+  )
+}
+
+fn example_co() -> option.Option(alternatives_api.Company) {
+  Some(
+    alternatives_api.Company(
+      name: "Example Co",
+      ueis: ["EXAMPLEUEI01"],
+      sources: ["s1"],
+    ),
+  )
+}
+
+fn rendered(shown: alternatives_api.Shown) -> String {
+  element.to_string(alternatives.entry_body(shown))
+}
+
+pub fn an_event_without_a_named_vendor_says_so_test() {
+  let html = rendered(full_entry(None, False))
+  assert string.contains(html, "No vendor named in this source.")
+  assert string.contains(html, "p. 12")
+  assert string.contains(html, "Audit report")
+  let named = rendered(full_entry(example_co(), True))
+  assert !string.contains(named, "No vendor named in this source.")
+}
+
+pub fn a_contract_ending_in_six_to_eighteen_months_is_tagged_test() {
+  let html = rendered(full_entry(example_co(), True))
+  assert string.contains(html, "Live contracts")
+  assert string.contains(html, "Ends in 6 to 18 months")
+  assert string.contains(html, "not claimed to be part of the record above")
+}
+
+pub fn an_entry_never_shows_an_amount_test() {
+  assert !string.contains(rendered(full_entry(example_co(), True)), "$")
+  assert !string.contains(rendered(full_entry(None, False)), "$")
+}
+
+pub fn an_agency_system_has_no_live_contracts_panel_test() {
+  let html = rendered(full_entry(None, False))
+  assert !string.contains(html, "Live contracts")
+  assert string.contains(html, "None yet.")
 }

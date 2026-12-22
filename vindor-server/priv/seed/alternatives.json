@@ -1,0 +1,18 @@
+{ "license": "CC-BY-4.0", "generated": "2026-12-22",
+  "site": "https://alternatives.example.org",
+  "entries": [ {
+    "id": "example-co", "url": "https://alternatives.example.org/alternatives/example-co/",
+    "title": "Example Co (made-up sample)",
+    "company": { "name": "Example Co", "ueis": ["EXAMPLEUEI01"], "sources": ["sample-a"] },
+    "systems": [ { "product": "Example Payroll", "kind": "payroll", "buyers": ["Example County"], "sources": ["sample-a"] } ],
+    "record": [
+      { "date": "2024-03", "kind": "late", "text": "A made-up sample event, for the dev server only.",
+        "vendor_named": false, "page": "12", "sources": ["sample-a"] },
+      { "date": "2022-01", "kind": "dropped", "text": "Another made-up sample event.",
+        "vendor_named": true, "sources": ["sample-a"] } ],
+    "alternatives": [ { "name": "Example Open Payroll", "repo": "https://example.org/open-payroll",
+                        "license": "AGPL-3.0", "maturity": "partial" } ],
+    "tags": ["payroll", "opendata"],
+    "sources": [ { "id": "sample-a", "url": "https://example.org/sample-a", "title": "Sample source",
+                   "publisher": "Example", "accessed": "2026-12-22" } ],
+    "last_checked": "2026-12-22" } ] }
