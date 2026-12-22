@@ -1263,7 +1263,7 @@ fn match_card(
     ]),
     card.header([], [
       card.title([class("match-title")], [
-        html.a([attribute.href(c.link), attribute.target("_blank")], [
+        html.a([attribute.href("/notices/" <> c.id)], [
           html.text(c.title),
         ]),
       ]),
