@@ -83,6 +83,7 @@ pub fn notice(page: NoticePage) -> String {
     // A closed notice stays up for anyone who has the link, but isn't a
     // search result anyone should land on.
     index: option.is_some(page.found),
+    here: "",
     body: string.concat([
       "<p class=\"meta\"><a href=\"/find",
       query_string(page.context),
@@ -114,6 +115,7 @@ pub fn missing() -> String {
     description: "Vindor has no notice at this address.",
     canonical: None,
     index: False,
+    here: "",
     body: "<h1>No such notice</h1>\n<p class=\"muted\">Vindor has no notice at "
       <> "this address. It may have closed, or the link may be wrong.</p>\n"
       <> "<p><a class=\"button\" href=\"/find\">Find contracts</a></p>\n",
@@ -389,6 +391,7 @@ pub fn trade(page: TradePage) -> String {
       <> "), reserved for small businesses and ranked for first-time bidders.",
     canonical: Some(trade_url(page.site, t.code)),
     index: count >= trade_min,
+    here: "",
     body: string.concat([
       "<p class=\"meta\"><a href=\"/find\">← Find contracts</a></p>\n<h1>",
       esc(name),
@@ -445,10 +448,14 @@ pub fn find(page: FindPage) -> String {
     // The form is worth a search result; a page of results for one search
     // is not.
     index: option.is_none(page.results),
+    here: "/find",
     body: string.concat([
-      "<h1>Find government contracts you can actually win</h1>\n",
-      "<p class=\"lede\">Say what your business does, in your own words. You get the open federal contracts a company with no government track record has a real shot at, each with the reasons.</p>\n",
-      form(p),
+      page_head(
+        "First-timer finder",
+        "Find government contracts you can actually win",
+        "Say what your business does, in your own words. You get the open federal contracts a company with no government track record has a real shot at, each with the reasons.",
+      ),
+      panel("Search", form(p)),
       case page.results {
         None -> browse(page.trades)
         Some(r) -> results(r, context)
@@ -488,19 +495,22 @@ fn browse(trades: List(Trade)) -> String {
   case trades {
     [] -> ""
     _ ->
-      "<h2>Or browse by industry</h2>\n<ul class=\"trades\">\n"
-      <> string.concat(
-        list.map(trades, fn(t) {
-          "<li><a href=\"/trades/"
-          <> esc(uri.percent_encode(t.code))
-          <> "\">"
-          <> esc(trade_name(t))
-          <> "</a> <span class=\"muted\">"
-          <> int.to_string(t.open)
-          <> " open</span></li>\n"
-        }),
+      panel(
+        "Browse by trade",
+        "<ul class=\"trades\">\n"
+          <> string.concat(
+          list.map(trades, fn(t) {
+            "<li><a href=\"/trades/"
+            <> esc(uri.percent_encode(t.code))
+            <> "\">"
+            <> esc(trade_name(t))
+            <> "</a> <span class=\"muted\">"
+            <> int.to_string(t.open)
+            <> " open</span></li>\n"
+          }),
+        )
+          <> "</ul>\n",
       )
-      <> "</ul>\n"
   }
 }
 
@@ -521,7 +531,7 @@ fn results(r: Results, context: List(#(String, String))) -> String {
       )
       <> "</p>\n"
   }
-  case r.found {
+  panel("Results", case r.found {
     [] ->
       meant
       <> "<p>No open contract matches that today. Try other words for the same work, or fewer of them. New contracts are posted every weekday.</p>\n"
@@ -544,7 +554,7 @@ fn results(r: Results, context: List(#(String, String))) -> String {
         }),
       )
       <> "</div>\n"
-  }
+  })
 }
 
 /// The searcher's state and certifications, to carry from a result to the
@@ -635,18 +645,22 @@ pub fn esc(value: String) -> String {
   wisp.escape_html(value)
 }
 
-/// Title, summary and link-preview tags, then the page.
+/// Title, summary and link-preview tags, then the page in the same frame as
+/// the app: the bar with the brand, the sections down the left, the page in
+/// the main column. Always light, square corners, as the app is. `here` is
+/// the path of the section link to mark as the current one, "" for none.
 pub fn layout(
   title title: String,
   description description: String,
   canonical canonical: Option(String),
   index index: Bool,
+  here here: String,
   body body: String,
 ) -> String {
   string.concat([
-    "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n",
+    "<!DOCTYPE html>\n<html lang=\"en\" data-ui-theme=\"light\">\n<head>\n<meta charset=\"utf-8\">\n",
     "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n",
-    "<meta name=\"color-scheme\" content=\"light dark\">\n",
+    "<meta name=\"color-scheme\" content=\"light\">\n",
     case index {
       True -> ""
       False -> "<meta name=\"robots\" content=\"noindex\">\n"
@@ -673,10 +687,72 @@ pub fn layout(
     "<link href=\"/assets/ui_system.css\" rel=\"stylesheet\">\n",
     "<link href=\"/assets/app.css\" rel=\"stylesheet\">\n",
     "<link href=\"/assets/css/pages.css\" rel=\"stylesheet\">\n",
-    "</head>\n<body>\n<main class=\"page\">\n",
-    "<p class=\"page-head\"><a class=\"wordmark\" href=\"/\">Vindor</a> <a href=\"/find\">Find contracts</a></p>\n",
+    "</head>\n<body>\n<div class=\"shell\" data-ui-theme=\"light\" data-ui-radius=\"square\">\n",
+    "<header class=\"shell-header\"><a class=\"brand\" href=\"/\"><span class=\"brand-mark\" aria-hidden=\"true\">V</span><span class=\"brand-name\">Vindor</span></a>",
+    "<div class=\"shell-account\"><a href=\"/\">Sign in</a></div></header>\n",
+    sidebar(here),
+    "<main class=\"shell-main page\">\n",
     body,
     "<p class=\"page-foot\">Contract data: SAM.gov's public files. Reasons describe what each notice says; they aren't a prediction of who will win. Always read the full notice before you bid.</p>\n",
-    "</main>\n</body>\n</html>\n",
+    "</main>\n</div>\n</body>\n</html>\n",
   ])
+}
+
+/// The app's sections, as plain links. Stats lists only its Overview: the
+/// problem pages are named in the page's own code, not here.
+fn sidebar(here: String) -> String {
+  let link = fn(href, text) {
+    "<li><a class=\"shell-link\" href=\""
+    <> href
+    <> "\""
+    <> case href == here {
+      True -> " aria-current=\"page\""
+      False -> ""
+    }
+    <> ">"
+    <> text
+    <> "</a></li>"
+  }
+  let group = fn(extra_class, label, links) {
+    "<section class=\"shell-group"
+    <> extra_class
+    <> "\"><h2 class=\"shell-group-label\">"
+    <> label
+    <> "</h2><ul>"
+    <> string.concat(links)
+    <> "</ul></section>\n"
+  }
+  string.concat([
+    "<nav class=\"shell-sidebar\" aria-label=\"Sections\">\n",
+    group("", "Find", [
+      link("/", "Matches"),
+      link("/search", "Search"),
+      link("/alternatives", "Open alternatives"),
+    ]),
+    group(" shell-group-stats", "Stats", [
+      link("/stats", "Overview"),
+    ]),
+    group("", "Tools", [link("/find", "First-timer finder")]),
+    "</nav>\n",
+  ])
+}
+
+/// The top of a page: a small uppercase eyebrow, the title, the lede.
+fn page_head(eyebrow: String, title: String, lede: String) -> String {
+  "<header class=\"page-head\"><p class=\"page-eyebrow\">"
+  <> esc(eyebrow)
+  <> "</p><h1 class=\"page-title\">"
+  <> esc(title)
+  <> "</h1><p class=\"page-lede\">"
+  <> esc(lede)
+  <> "</p></header>\n"
+}
+
+/// A bordered panel with a small uppercase label in its head row.
+fn panel(eyebrow: String, body: String) -> String {
+  "<section class=\"kit-panel\"><div class=\"kit-panel-head\"><p class=\"kit-panel-eyebrow\">"
+  <> esc(eyebrow)
+  <> "</p></div><div class=\"kit-panel-body\">\n"
+  <> body
+  <> "</div></section>\n"
 }

@@ -97,6 +97,7 @@ pub fn company(p: Profile) -> String {
     description: "What public contract records say " <> p.name <> " does.",
     canonical: None,
     index: False,
+    here: "",
     body: string.concat([
       "<p class=\"meta\"><a href=\"/find\">← Find contracts</a></p>\n<h1>",
       esc(p.name),

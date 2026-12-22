@@ -105,8 +105,8 @@ a:not([class*="ui-"]) { color: var(--link); text-underline-offset: 2px; }
 
 /* --- Page head ---------------------------------------------------------------- */
 
-/* kit.page_head, and the Stats pages' own: eyebrow, big title, lede. Scoped
-   to the shell: the server's plain pages (pages.css) have a .page-head too. */
+/* kit.page_head, the Stats pages' own and the server's plain pages' (in the
+   same frame): eyebrow, big title, lede. */
 .shell .page-head { display: flex; flex-direction: column; gap: 0; margin-bottom: var(--ui-space-2xl); }
 .shell .page-title {
   font-size: var(--ui-text-5xl);

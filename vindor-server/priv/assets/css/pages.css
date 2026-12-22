@@ -1,8 +1,10 @@
 /* The plain public pages: /find, /notices/<id>, /trades/<code>, /company/<uei>. No script. */
 
-.page { max-width: 46rem; margin: 0 auto; padding: var(--ui-space-lg) var(--ui-space-md) calc(var(--ui-space-xl) * 2); }
-.page-head { display: flex; gap: var(--ui-space-md); align-items: baseline; }
-.page-head .wordmark { font-weight: var(--ui-weight-bold); text-decoration: none; color: var(--ui-ink); }
+/* The page sits in the app's frame (css/shell.css): .page is the main
+   column, kept to a comfortable reading width. */
+.page { max-width: 56rem; }
+.page .kit-panel-body > :first-child { margin-top: 0; }
+.page .kit-panel-body > :last-child { margin-bottom: 0; }
 .page h1 { font-size: 1.6rem; line-height: var(--ui-leading-tight); margin: var(--ui-space-lg) 0 var(--ui-space-xs); }
 .page h2 { font-size: var(--ui-text-lg); margin: var(--ui-space-xl) 0 var(--ui-space-xs); }
 .page h3 { font-size: var(--ui-text-md); margin: 0 0 var(--ui-space-xs); }
