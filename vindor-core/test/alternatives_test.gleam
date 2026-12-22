@@ -6,8 +6,8 @@ import gleam/json
 import gleam/option.{None, Some}
 import gleam/string
 import vindor_core/api/alternatives.{
-  type Entry, Alternative, Award, Claim, Company, Entry, Event, Listing, Shown,
-  Source, System,
+  type Entry, Alternative, Award, Claim, Company, Entry, Event, Listing,
+  NewEvent, News, NewsList, RebidWindow, Shown, Source, System,
 }
 
 const fixture = "{ \"license\": \"CC-BY-4.0\", \"generated\": \"2026-12-21\",
@@ -192,4 +192,59 @@ pub fn a_shown_entry_with_a_rebid_window_award_survives_the_trip_test() {
 pub fn an_event_missing_vendor_named_fails_to_decode_test() {
   let body = string.replace(agency_entry, "\"vendor_named\": false,", "")
   let assert Error(_) = json.parse(body, alternatives.entry_decoder())
+}
+
+fn award(piid: String, rebid_window: Bool) -> alternatives.Award {
+  Award(
+    piid:,
+    office: Some("OFF1"),
+    naics: None,
+    current_end: Some("2027-12-31"),
+    potential_end: None,
+    rebid_window:,
+  )
+}
+
+pub fn happenings_are_every_record_event_and_only_awards_in_their_rebid_window_test() {
+  let assert [event] = sample_entry().record
+  let near = award("EX-NEAR", True)
+  assert alternatives.happenings(sample_entry(), [near, award("EX-FAR", False)])
+    == [
+      #("event:2022-01:dropped:words", NewEvent(event)),
+      #("rebid:EX-NEAR:2027-12-31", RebidWindow(near)),
+    ]
+  assert alternatives.happenings(Entry(..sample_entry(), record: []), []) == []
+}
+
+pub fn news_of_both_kinds_survives_the_trip_unchanged_test() {
+  let assert [event] = sample_entry().record
+  let list =
+    NewsList(items: [
+      News(
+        entry: "example-co",
+        url: "https://example.org/example-co/",
+        title: "Example Co",
+        key: "event:2022-01:dropped:words",
+        found: "2026-12-22",
+        what: NewEvent(event),
+      ),
+      News(
+        entry: "example-co",
+        url: "https://example.org/example-co/",
+        title: "Example Co",
+        key: "rebid:EX-NEAR:2027-12-31",
+        found: "2026-12-21",
+        what: RebidWindow(award("EX-NEAR", True)),
+      ),
+    ])
+  let body = alternatives.news_list_to_json(list) |> json.to_string
+  assert json.parse(body, alternatives.news_list_decoder()) == Ok(list)
+  assert string.contains(body, "\"kind\":\"event\"")
+  assert string.contains(body, "\"kind\":\"rebid\"")
+}
+
+pub fn news_of_an_unknown_kind_fails_to_decode_test() {
+  let body =
+    "{\"entry\":\"e\",\"url\":\"u\",\"title\":\"t\",\"key\":\"k\",\"found\":\"2026-12-22\",\"kind\":\"other\"}"
+  let assert Error(_) = json.parse(body, alternatives.news_decoder())
 }

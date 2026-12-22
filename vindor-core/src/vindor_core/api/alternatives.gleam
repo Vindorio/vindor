@@ -1,11 +1,13 @@
 //// Open alternatives: the public `alternatives.json` feed another site
 //// publishes (which vendor holds which public system, what the record says,
 //// and which open projects could replace it), and what Vindor's own
-//// /api/alternatives sends the page on top of it. Kinds, maturities and tags
+//// /api/alternatives sends the page on top of it, including the news a
+//// member gets about the entries they follow. Kinds, maturities and tags
 //// stay plain strings so a value added to the feed later still decodes.
 
 import gleam/dynamic/decode
 import gleam/json.{type Json}
+import gleam/list
 import gleam/option.{type Option, None}
 
 // --- the feed ------------------------------------------------------------------
@@ -387,4 +389,116 @@ pub fn listing_decoder() -> decode.Decoder(Listing) {
   use generated <- decode.field("generated", decode.string)
   use entries <- decode.field("entries", decode.list(shown_decoder()))
   decode.success(Listing(site:, license:, generated:, entries:))
+}
+
+// --- news for followers --------------------------------------------------------
+
+/// Something that happened on an entry a member follows.
+pub type Happening {
+  /// A new cited event in the entry's record.
+  NewEvent(Event)
+  /// One of the entry company's federal awards ends 180 to 540 days out.
+  RebidWindow(Award)
+}
+
+/// One piece of news for a member who follows an entry.
+pub type News {
+  News(
+    /// The entry's id in the feed.
+    entry: String,
+    url: String,
+    title: String,
+    /// What makes this happening the same one from day to day.
+    key: String,
+    /// The day it was first seen, "YYYY-MM-DD".
+    found: String,
+    what: Happening,
+  )
+}
+
+/// The body of GET /api/alternatives/news.
+pub type NewsList {
+  NewsList(items: List(News))
+}
+
+/// Everything an entry has to tell its followers today, each with a key that
+/// stays the same while the happening does: every event in its record, and
+/// every award of `awards` in its rebid window.
+pub fn happenings(
+  entry: Entry,
+  awards: List(Award),
+) -> List(#(String, Happening)) {
+  let events =
+    list.map(entry.record, fn(event) {
+      #(
+        "event:" <> event.date <> ":" <> event.kind <> ":" <> event.text,
+        NewEvent(event),
+      )
+    })
+  let rebids =
+    awards
+    |> list.filter(fn(award) { award.rebid_window })
+    |> list.map(fn(award) {
+      #(
+        "rebid:" <> award.piid <> ":" <> option.unwrap(award.current_end, ""),
+        RebidWindow(award),
+      )
+    })
+  list.append(events, rebids)
+}
+
+pub fn news_to_json(news: News) -> Json {
+  let what = case news.what {
+    NewEvent(event) -> [
+      #("kind", json.string("event")),
+      #("event", event_to_json(event)),
+    ]
+    RebidWindow(award) -> [
+      #("kind", json.string("rebid")),
+      #("award", award_to_json(award)),
+    ]
+  }
+  json.object([
+    #("entry", json.string(news.entry)),
+    #("url", json.string(news.url)),
+    #("title", json.string(news.title)),
+    #("key", json.string(news.key)),
+    #("found", json.string(news.found)),
+    ..what
+  ])
+}
+
+pub fn news_decoder() -> decode.Decoder(News) {
+  use entry <- decode.field("entry", decode.string)
+  use url <- decode.field("url", decode.string)
+  use title <- decode.field("title", decode.string)
+  use key <- decode.field("key", decode.string)
+  use found <- decode.field("found", decode.string)
+  use kind <- decode.field("kind", decode.string)
+  use what <- decode.then(case kind {
+    "event" -> decode.at(["event"], event_decoder()) |> decode.map(NewEvent)
+    "rebid" -> decode.at(["award"], award_decoder()) |> decode.map(RebidWindow)
+    _ -> decode.failure(NewEvent(no_event), "a news kind")
+  })
+  decode.success(News(entry:, url:, title:, key:, found:, what:))
+}
+
+/// Only a placeholder for `decode.failure`; never sent.
+const no_event = Event(
+  date: "",
+  kind: "",
+  text: "",
+  vendor_named: False,
+  page: None,
+  sources: [],
+  wcbt_project: None,
+)
+
+pub fn news_list_to_json(news: NewsList) -> Json {
+  json.object([#("items", json.array(news.items, news_to_json))])
+}
+
+pub fn news_list_decoder() -> decode.Decoder(NewsList) {
+  use items <- decode.field("items", decode.list(news_decoder()))
+  decode.success(NewsList(items:))
 }

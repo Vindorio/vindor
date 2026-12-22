@@ -11,10 +11,12 @@ import gleam/int
 import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
+import gleam/string
 import simplifile
 import sqlight
 import stand_in
 import vindor/alternatives
+import vindor/alternatives/news
 import vindor/atproto/account
 import vindor/atproto/board
 import vindor/candidates
@@ -759,6 +761,148 @@ pub fn an_award_ending_in_a_year_is_in_its_rebid_window_and_one_in_three_is_not_
       "2026-12-22",
     )
     == []
+}
+
+// --- news for followers ---------------------------------------------------------
+
+/// Sign in a stand-in member and follow example-co as them. Returns how to
+/// send a request as that member.
+fn follow_example_co(
+  ctx: router.Context,
+  name: String,
+) -> fn(wisp.Request) -> wisp.Request {
+  let assert Some(auth) = ctx.atproto
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(Nil) =
+    stand_in.sign_in(
+      conn,
+      auth,
+      "session-" <> name,
+      "did:plc:" <> name,
+      name <> ".example",
+    )
+  let _ = sqlight.close(conn)
+  let as_member = fn(req) {
+    simulate.cookie(req, "vindor_session", "session-" <> name, wisp.Signed)
+  }
+  let _ =
+    read(
+      ctx,
+      simulate.request(http.Post, "/api/alternatives/example-co/follow")
+        |> as_member,
+      alternatives_api.shown_decoder(),
+    )
+  as_member
+}
+
+fn news_of(
+  ctx: router.Context,
+  as_member: fn(wisp.Request) -> wisp.Request,
+) -> List(alternatives_api.News) {
+  read(
+    ctx,
+    get("/api/alternatives/news") |> as_member,
+    alternatives_api.news_list_decoder(),
+  ).items
+}
+
+fn refresh_news(ctx: router.Context, graph: String, today: String) -> Int {
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(added) = news.refresh(conn, graph, today)
+  let _ = sqlight.close(conn)
+  added
+}
+
+/// What was on the record when the member followed is not news; an event
+/// added after is, once; and stopping following drops it all.
+pub fn a_new_record_event_is_news_for_a_follower_once_test() {
+  let ctx = with_alternatives("news-event")
+  let as_member = follow_example_co(ctx, "news-event")
+  assert news_of(ctx, as_member) == []
+  assert refresh_news(ctx, ctx.graph, "2026-12-22") == 0
+
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(Nil) =
+    alternatives.store(
+      conn,
+      string.replace(
+        alternatives_feed,
+        "\"record\": [ { \"date\": \"2022-01\"",
+        "\"record\": [ { \"date\": \"2026-12\", \"kind\": \"outage\", \"text\": \"down a week\",
+                  \"vendor_named\": true, \"sources\": [\"a\"] },
+                { \"date\": \"2022-01\"",
+      ),
+    )
+  let _ = sqlight.close(conn)
+  assert refresh_news(ctx, ctx.graph, "2026-12-23") == 1
+  let assert [item] = news_of(ctx, as_member)
+  assert #(item.entry, item.title, item.found)
+    == #("example-co", "Example Co", "2026-12-23")
+  let assert alternatives_api.NewEvent(event) = item.what
+  assert #(event.date, event.kind, event.text)
+    == #("2026-12", "outage", "down a week")
+  // The next refresh finds nothing new.
+  assert refresh_news(ctx, ctx.graph, "2026-12-24") == 0
+  assert list.length(news_of(ctx, as_member)) == 1
+
+  let _ =
+    read(
+      ctx,
+      simulate.request(http.Delete, "/api/alternatives/example-co/follow")
+        |> as_member,
+      alternatives_api.shown_decoder(),
+    )
+  assert refresh_news(ctx, ctx.graph, "2026-12-25") == 0
+  assert news_of(ctx, as_member) == []
+  let assert Ok(conn) = db.open(ctx.db_path)
+  assert db.scalar(
+      conn,
+      "select (select count(*) from follow_watch)
+         + (select count(*) from follow_news)",
+      [],
+    )
+    == 0
+  let _ = sqlight.close(conn)
+}
+
+/// An award already in its rebid window when the member started following
+/// is not news; one that enters the window later is.
+pub fn an_award_entering_its_rebid_window_is_news_for_a_follower_test() {
+  let ctx =
+    router.Context(
+      ..with_alternatives("news-rebid"),
+      graph: alternatives_graph(),
+    )
+  let as_member = follow_example_co(ctx, "news-rebid")
+  // Take the baseline again as of mid-2026, when EX-NEAR (ending
+  // 2027-12-31) is more than 540 days out.
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(Nil) =
+    sqlight.exec("delete from follow_watch; delete from follow_news;", conn)
+  let _ = sqlight.close(conn)
+  assert refresh_news(ctx, ctx.graph, "2026-06-01") == 0
+  assert news_of(ctx, as_member) == []
+
+  assert refresh_news(ctx, ctx.graph, "2026-12-22") == 1
+  let assert [item] = news_of(ctx, as_member)
+  assert item.key == "rebid:EX-NEAR:2027-12-31"
+  let assert alternatives_api.RebidWindow(award) = item.what
+  assert #(award.piid, award.current_end, award.rebid_window)
+    == #("EX-NEAR", Some("2027-12-31"), True)
+}
+
+pub fn a_visitor_has_no_news_and_a_copy_without_sign_in_has_none_to_ask_test() {
+  let ctx = with_alternatives("news-visitor")
+  let found =
+    read(
+      ctx,
+      get("/api/alternatives/news"),
+      alternatives_api.news_list_decoder(),
+    )
+  assert found.items == []
+  let off = router.Context(..ctx, atproto: None)
+  let res = router.handle(get("/api/alternatives/news"), off)
+  assert res.status == 404
 }
 
 // --- open candidates -------------------------------------------------------------

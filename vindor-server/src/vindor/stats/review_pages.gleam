@@ -111,6 +111,7 @@ fn document(
     // The one source the rows came from, so the page can name it.
     references: [],
     matches: [],
+    readings: [],
     sources: list.filter(catalog.sources(), fn(s) { s.id == basis.source }),
     deferred: [],
   )
