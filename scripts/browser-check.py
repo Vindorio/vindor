@@ -10,6 +10,11 @@ password) pointed at that rookery, with the stream reader on. It opens each
 page at a desktop width and a phone width, clicks through the signed-in
 parts as a made-up member, and saves a picture of every step.
 
+A second dev server runs as the public copy (VINDOR_READONLY=1, no
+rookery) on its own address, so its browser storage starts empty: there a
+new visitor is asked for their business, saves one, and finds it again
+after a reload.
+
 Then it does what a new member does: at the desktop width it creates a new
 account on rookery's own page (an email, handle and password made up here,
 never printed), allows Vindor, publishes a profile to rookery, and waits
@@ -106,6 +111,11 @@ return true;
 """
 
 
+# The heading of the form the public copy asks a new visitor to fill in, as
+# innerText reads a panel label: in capitals.
+ASKS = "TELL VINDOR ABOUT YOUR BUSINESS"
+
+
 class Skip(Exception):
     pass
 
@@ -122,8 +132,10 @@ def new_account():
 
 
 class Walk:
-    def __init__(self, browser, site, out, query, rookery=None):
+    def __init__(self, browser, site, out, query, rookery=None, public=None):
         self.b, self.site, self.out, self.query = browser, site, out, query
+        # The second server: the public copy, with nothing kept in the browser.
+        self.public = public
         self.width = 1280
         self.passed, self.failed, self.skipped = 0, [], 0
         self.graph = bool(self.status().get("graph"))
@@ -279,16 +291,34 @@ class Walk:
         self.b.click("a[href^='/trades/']")
         self.shows("reserved for small businesses and not promised to one company")
 
+    def matched(self):
+        """The words that say the matches came back."""
+        return "No open notices" if self.status().get("contracts") == 0 else "closest contracts"
+
+    def asked_or_matched(self):
+        """Wait for Matches to settle: it asks for your business, or shows
+        the matches. True when it asks."""
+        deadline = time.time() + 30
+        while True:
+            text = self.b.text()
+            # Panel labels are drawn in capitals, and innerText reads them so.
+            if ASKS in text:
+                return True
+            if self.matched() in text:
+                return False
+            if time.time() > deadline:
+                raise BrowserError("Matches neither asked for a business nor matched")
+            time.sleep(0.2)
+
     def app_screens(self):
         self.go("/")
         self.shows("What to go after")
-        self.b.wait_for(
-            "No open notices" if self.status().get("contracts") == 0 else "closest contracts"
-        )
+        # A browser with no business kept asks for one; the sample will do.
+        if self.asked_or_matched():
+            self.b.click(".try-sample")
+        self.b.wait_for(self.matched())
         for tab, words in [
             ("Search", "Search by meaning"),
-            ("Pursuits", "The notices you follow"),
-            ("Monitor", "HEALTH"),
             ("Stats", "Six questions public data can answer"),
             ("Matches", "What to go after"),
         ]:
@@ -327,6 +357,49 @@ class Walk:
                 raise BrowserError("the How it was counted panel never drew")
             time.sleep(0.1)
 
+    def public_copy(self):
+        """The public copy asks a new visitor for their business, matches
+        for the one they save, and keeps it in the browser."""
+        if not self.public:
+            raise Skip("no public copy: the check did not start one")
+        # The first width leaves a business kept: start this one empty too.
+        self.b.go(self.public + "/")
+        self.b.js("localStorage.clear()")
+        self.b.go(self.public + "/")
+        self.shows(ASKS, "Try it with a sample business")
+        self.lacks("CLOSEST NOTICES", "Closest notices")
+        self.b.type("#profile-name", "Harbor Data Works")
+        self.b.type(
+            "#profile-capabilities",
+            "Data engineering and cloud hosting for state agencies, 9 people.",
+        )
+        self.b.type("#profile-naics", "541512")
+        self.b.click(text="Save and ask Jev")
+        self.b.wait_for(self.public_matched())
+        self.in_bar("Harbor Data Works")
+        # Reload: the business comes back from the browser.
+        self.b.go(self.public + "/")
+        self.b.wait_for(self.public_matched())
+        self.in_bar("Harbor Data Works")
+        self.lacks(ASKS)
+        self.b.click(text="Change")
+        self.shows("What you do", "NAICS codes", "Cancel")
+
+    def public_matched(self):
+        with urllib.request.urlopen(self.public + "/api/status", timeout=10) as r:
+            contracts = json.load(r).get("contracts")
+        return "No open notices" if contracts == 0 else "closest contracts"
+
+    def in_bar(self, name):
+        deadline = time.time() + 10
+        while True:
+            found = self.b.find(".profile-bar")
+            if found and name in self.b.text_of(found[0]):
+                return
+            if time.time() > deadline:
+                raise BrowserError("the bar above the matches never named %r" % name)
+            time.sleep(0.1)
+
     # --- signed in -------------------------------------------------------------
 
     def sign_in(self):
@@ -344,12 +417,46 @@ class Walk:
         # The sample's deadlines are real dates, and they pass.
         if self.status().get("contracts") == 0:
             raise Skip("the sample has no open notices: run make data")
+        # Asked for a business first: the sample's matches will do.
+        if self.asked_or_matched():
+            self.b.click(".try-sample")
         self.b.wait_for("I'm going for this")
         self.b.click(text="I'm going for this")
         self.shows("What you bring", "Public. Saved in your own atproto repository")
         self.b.type("textarea", "Two crews and a bonded project manager.")
         self.b.click(text="Post")
         self.shows("You're going for this as a sub", "Take down")
+
+    def pursuit(self):
+        """Track a seed notice that asks for past performance, then read its
+        checklist: the rules answer (the dev server has no Jev key), and a
+        tick lands in the history. Only on your own copy
+        (VINDOR_READONLY=0): the public one takes no pursuits."""
+        if self.status().get("readonly", True):
+            raise Skip("the public copy takes no pursuits: run with VINDOR_READONLY=0")
+        back = self.b.url()
+        # Fence Repair BPA Fort Drum, from priv/seed: due 2028, names past performance.
+        id = "88a9a46fc76641c08c454102b628f5ce"
+        try:
+            self.go("/pursuits")
+            # Tracking twice (the second width) is refused; either way it is tracked.
+            self.b.js(
+                "return fetch('/api/pursuits/' + arguments[0], {method: 'POST'}).then(r => r.status)",
+                id,
+            )
+            self.go("/pursuits/" + id)
+            self.shows("WHAT THE NOTICE ASKS FOR", "Next:")
+            self.b.click(text="Ask Jev about the notice")
+            self.shows("The rules read the notice for the checklist")
+            box = self.b.one(".pursuit-checklist input[type=checkbox]")
+            was = self.b.js("return arguments[0].checked", {"element-6066-11e4-a52e-4f735466cecf": box})
+            self.b.click(".pursuit-checklist input[type=checkbox]")
+            self.shows("Not done after all" if was else "Done: ")
+            # The step's own picture is taken after going back, so keep one of the panel.
+            self.b.js("arguments[0].scrollIntoView({block: 'center'})", {"element-6066-11e4-a52e-4f735466cecf": box})
+            self.b.shot(os.path.join(self.out, "%d-9b-pursuit-panel.png" % self.width), full=False)
+        finally:
+            self.b.go(back)
 
     def take_down(self):
         self.signed_in()
@@ -358,16 +465,22 @@ class Walk:
         self.b.click(text="Take down")
         self.b.wait_for("Take down", gone=True)
 
+    def change_profile(self):
+        """Open the profile form: it may be open already, asking for a
+        business; otherwise press Change in the bar."""
+        self.b.js("scrollTo(0, 0)")
+        if not self.asked_or_matched():
+            self.b.click(text="Change")
+        self.shows("What you do", "NAICS codes")
+
     def profile(self):
         self.signed_in()
-        self.b.js("scrollTo(0, 0)")
-        self.b.click(text="Edit")
-        self.shows("What you do", "NAICS codes")
+        self.change_profile()
         self.b.type(".shell-main input", "Browser Check Builders")
         self.b.type(".shell-main textarea", "General contractor, 12 people, tenant fit-outs and small renovations.")
         self.b.click(text="Save and ask Jev")
         self.shows("Browser Check Builders")
-        self.b.wait_for("SAMPLE BUSINESS", gone=True)
+        self.b.wait_for("Sample business", gone=True)
         self.b.click(text="Publish profile")
         self.shows("Published at://")
 
@@ -440,9 +553,7 @@ class Walk:
             "Welding" if self.width >= 600 else "Fabrication",
             self.account["name"][5:],
         )
-        self.b.js("scrollTo(0, 0)")
-        self.b.click(text="Edit")
-        self.shows("What you do", "NAICS codes")
+        self.change_profile()
         self.b.type(".shell-main input", name)
         self.b.type(".shell-main textarea", "Structural steel welding and field repairs, 8 people.")
         self.b.click(text="Save and ask Jev")
@@ -512,9 +623,11 @@ class Walk:
         self.step("5 app: every tab draws", self.app_screens)
         self.step("6 alternatives: the list and an entry", self.alternatives)
         self.step("6b open source: the list and how it was counted", self.open_source)
+        self.step("6c public_copy: asks for your business, keeps it", self.public_copy)
         self.step("7 sign in: as a made-up member", self.sign_in)
         self.step("8 going: post on a notice", self.going)
         self.step("9 take down: remove the post", self.take_down)
+        self.step("9b pursuit: track a notice, read its checklist, tick an item", self.pursuit)
         self.step("10 profile: save your own, publish it", self.profile)
         self.step("11 sign out", self.sign_out)
         # The first width makes the account; the second signs in to it.
@@ -571,14 +684,24 @@ def start_rookery(out):
         time.sleep(0.5)
 
 
-def start_server(out, rookery=None):
+def start_server(out, rookery=None, public=False):
     """`gleam dev` on a free port, signing in at `rookery` and reading its
-    stream. Returns (process, address)."""
+    stream. Returns (process, address). With `public`: the public copy, on
+    its own database, with no rookery and no stream."""
     port = free_port()
     command = shlex.split(os.environ.get("VINDOR_DEV_CMD", "gleam dev"))
-    log = open(os.path.join(out, "server.log"), "w")
+    log = open(os.path.join(out, "public.log" if public else "server.log"), "w")
     env = dict(os.environ, VINDOR_PORT=str(port))
     env.pop("VINDOR_DB", None)
+    if public:
+        # Not the first server's database: gleam dev makes that one afresh.
+        db = os.path.join(ROOT, "vindor-server", "build", "browser", "public.db")
+        for suffix in ("", "-wal", "-shm"):
+            if os.path.exists(db + suffix):
+                os.remove(db + suffix)
+        env.update(VINDOR_READONLY="1", VINDOR_DB=db)
+        for name in ("VINDOR_PDS_URL", "VINDOR_PLC_URL", "VINDOR_STREAM_URL", "VINDOR_JETSTREAM"):
+            env.pop(name, None)
     if rookery:
         env.update(
             VINDOR_PDS_URL=rookery,
@@ -635,15 +758,16 @@ def main(argv):
     query = option(argv, "--query", "construction")
     only = option(argv, "--only", None)
     site = option(argv, "--url", None)
-    server = rookery = folder = base = None
+    server = rookery = folder = base = public = public_site = None
     walk = None
     try:
         if site is None:
             rookery, base, folder = start_rookery(out)
             server, site = start_server(out, base)
+            public, public_site = start_server(out, public=True)
         site = site.rstrip("/")
         with Browser() as browser:
-            walk = Walk(browser, site, out, query, base)
+            walk = Walk(browser, site, out, query, base, public_site)
             for width in (1280, 390):
                 if only in (None, str(width)):
                     walk.run(width)
@@ -653,6 +777,8 @@ def main(argv):
     finally:
         if server is not None:
             stop_server(server)
+        if public is not None:
+            stop_server(public)
         if rookery is not None:
             stop_server(rookery)
         if folder is not None:

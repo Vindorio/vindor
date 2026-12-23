@@ -79,8 +79,40 @@ pub type Reading {
   )
 }
 
+/// What the pursuit needs next (`vindor_core/pursuit_guide`).
+pub type Guide {
+  Guide(
+    /// One next step, worked out by code from the stage and the checklist.
+    next: String,
+    items: List(Item),
+    /// Who answered the questions: "jev", "rules", or "" before anyone did.
+    source: String,
+  )
+}
+
+/// One thing the notice asks for.
+pub type Item {
+  Item(
+    id: String,
+    text: String,
+    /// "needed" (likely asked for) or "check" (read the notice to be sure).
+    status: String,
+    probability: Float,
+    /// "jev" or "rules".
+    source: String,
+    why: String,
+    /// The owner ticked it.
+    done: Bool,
+  )
+}
+
 pub type Detail {
-  Detail(pursuit: Pursuit, events: List(Event), readings: List(Reading))
+  Detail(
+    pursuit: Pursuit,
+    events: List(Event),
+    readings: List(Reading),
+    guide: Guide,
+  )
 }
 
 pub fn contract_decoder() -> decode.Decoder(Contract) {
@@ -197,7 +229,56 @@ pub fn detail_decoder() -> decode.Decoder(Detail) {
       ))
     }),
   )
-  decode.success(Detail(pursuit:, events:, readings:))
+  use guide <- decode.field("guide", guide_decoder())
+  decode.success(Detail(pursuit:, events:, readings:, guide:))
+}
+
+pub fn guide_decoder() -> decode.Decoder(Guide) {
+  use next <- decode.field("next", decode.string)
+  use items <- decode.field(
+    "items",
+    decode.list({
+      use id <- decode.field("id", decode.string)
+      use text <- decode.field("text", decode.string)
+      use status <- decode.field("status", decode.string)
+      use probability <- decode.field("probability", number())
+      use source <- decode.field("source", decode.string)
+      use why <- decode.field("why", decode.string)
+      use done <- decode.field("done", decode.bool)
+      decode.success(Item(
+        id:,
+        text:,
+        status:,
+        probability:,
+        source:,
+        why:,
+        done:,
+      ))
+    }),
+  )
+  use source <- decode.field("source", decode.string)
+  decode.success(Guide(next:, items:, source:))
+}
+
+pub fn guide_to_json(guide: Guide) -> Json {
+  json.object([
+    #("next", json.string(guide.next)),
+    #(
+      "items",
+      json.array(guide.items, fn(item) {
+        json.object([
+          #("id", json.string(item.id)),
+          #("text", json.string(item.text)),
+          #("status", json.string(item.status)),
+          #("probability", json.float(item.probability)),
+          #("source", json.string(item.source)),
+          #("why", json.string(item.why)),
+          #("done", json.bool(item.done)),
+        ])
+      }),
+    ),
+    #("source", json.string(guide.source)),
+  ])
 }
 
 // --- what the page sends -------------------------------------------------------
@@ -215,4 +296,9 @@ pub fn facts_body(p: Pursuit) -> Json {
     #("partner_secured", json.bool(p.partner_secured)),
     #("held_before", json.string(p.held_before)),
   ])
+}
+
+/// The body of POST /api/pursuits/:id/checklist that ticks or unticks an item.
+pub fn checklist_body(item: String, done: Bool) -> Json {
+  json.object([#("item", json.string(item)), #("done", json.bool(done))])
 }

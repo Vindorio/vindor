@@ -11,17 +11,20 @@
 //// The shared-need signal (5) reads the graph's `text_neighbours` table
 //// (`vindor/graph/neighbours`, `make graph-neighbours`): the other offices
 //// with a live software award whose text is close to this one's. A graph
-//// without that table gives no signal 5, and the build says so once.
+//// without that table gives no signal 5, and the build says so once. For
+//// each candidate with signal 5, up to `max_buyers` of those offices,
+//// closest first, go into `candidate_buyers` with it, for the page to name.
 
 import gleam/dict
 import gleam/dynamic/decode
+import gleam/float
 import gleam/int
 import gleam/io
 import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/order
 import gleam/result
-import gleam/set
 import gleam/string
 import sqlight.{type Connection}
 import vindor/alternatives
@@ -40,6 +43,9 @@ pub const max_limit = 200
 
 /// How many agencies the listing names for the page's agency filter.
 const max_agencies = 40
+
+/// How many of the other offices that buy similar work a candidate names.
+pub const max_buyers = 10
 
 /// How many rows go into one insert.
 const chunk = 1000
@@ -69,10 +75,16 @@ type Row {
   )
 }
 
+/// An office with a live software award whose text is close to some text:
+/// its code, name and agency, and the closest of those texts' cosine.
+pub type Buyer {
+  Buyer(code: String, name: String, agency: String, cos: Float)
+}
+
 /// For each text, the offices with a live software award whose text is a
-/// close neighbour of it (the text itself included).
+/// close neighbour of it (the text itself included), each once.
 type Buyers =
-  dict.Dict(Int, set.Set(String))
+  dict.Dict(Int, List(Buyer))
 
 /// Build the table from the graph at `graph_path`, as of `today`
 /// (YYYY-MM-DD). Returns how many candidates it holds. On any failure the
@@ -184,9 +196,12 @@ fn read_graph(
 /// live software award for the neighbour. Empty, with one line said, when
 /// the graph has no `text_neighbours` table yet.
 fn buyers(graph: Connection, today: String) -> Buyers {
-  let pairs = sqlight.query("select n.text_id, a.office_code
+  let pairs = sqlight.query("select n.text_id, a.office_code,
+         coalesce(nullif(o.name, ''), a.office_code), coalesce(o.agency, ''),
+         max(n.cos)
        from text_neighbours n
        join awards a on a.text_id = n.neighbour_id
+       left join offices o on o.code = a.office_code
        where n.cos >= ?2 and a.office_code != ''
          and " <> live_software_sql <> "
        group by n.text_id, a.office_code", on: graph, with: [
@@ -194,14 +209,17 @@ fn buyers(graph: Connection, today: String) -> Buyers {
       sqlight.float(candidates.shared_need_cosine),
     ], expecting: {
       use text_id <- decode.field(0, decode.int)
-      use office <- decode.field(1, decode.string)
-      decode.success(#(text_id, office))
+      use code <- decode.field(1, decode.string)
+      use name <- decode.field(2, decode.string)
+      use agency <- decode.field(3, decode.string)
+      use cos <- decode.field(4, decode.float)
+      decode.success(#(text_id, Buyer(code:, name:, agency:, cos:)))
     })
   case pairs {
     Ok(pairs) ->
       list.fold(pairs, dict.new(), fn(acc, pair) {
         dict.upsert(acc, pair.0, fn(offices) {
-          set.insert(option.unwrap(offices, set.new()), pair.1)
+          [pair.1, ..option.unwrap(offices, [])]
         })
       })
     Error(e) -> {
@@ -215,12 +233,25 @@ fn buyers(graph: Connection, today: String) -> Buyers {
   }
 }
 
-/// How many offices other than the award's own buy work close to its text.
-fn other_offices(row: Row, buyers: Buyers) -> Int {
-  case dict.get(buyers, row.text_id) {
-    Ok(offices) -> set.size(set.delete(offices, row.office_code))
-    Error(Nil) -> 0
-  }
+/// The offices other than the award's own that buy work close to its text.
+fn other_offices(row: Row, buyers: Buyers) -> List(Buyer) {
+  dict.get(buyers, row.text_id)
+  |> result.unwrap([])
+  |> list.filter(fn(buyer) { buyer.code != row.office_code })
+}
+
+/// The offices a candidate names: never its own office, closest first, then
+/// by name, at most `max_buyers`.
+pub fn closest_buyers(buyers: List(Buyer), own: String) -> List(Buyer) {
+  buyers
+  |> list.filter(fn(buyer) { buyer.code != own })
+  |> list.sort(fn(a, b) {
+    case float.compare(b.cos, a.cos) {
+      order.Eq -> string.compare(a.name, b.name)
+      other -> other
+    }
+  })
+  |> list.take(max_buyers)
 }
 
 fn row_decoder() -> decode.Decoder(Row) {
@@ -269,19 +300,46 @@ fn first_line(text: String) -> String {
   |> string.trim
 }
 
-/// One row of the table, as the JSON the insert reads.
-fn row_json(
+/// A row's signals, in the order the page shows them.
+fn row_signals(
   row: Row,
   today: String,
   cited: List(CitedEntry),
   buyers: Buyers,
-) -> json.Json {
-  let signals =
-    list.flatten([
-      candidates.signals(row.award, row.first_start, today),
-      candidates.shared_signal(other_offices(row, buyers)),
-      candidates.cited_signal(row.uei, cited),
-    ])
+) -> List(candidates.Signal) {
+  list.flatten([
+    candidates.signals(row.award, row.first_start, today),
+    candidates.shared_signal(list.length(other_offices(row, buyers))),
+    candidates.cited_signal(row.uei, cited),
+  ])
+}
+
+/// The `candidate_buyers` rows of one candidate, as the JSON the insert
+/// reads: none without the shared-need signal.
+fn buyer_rows(
+  row: Row,
+  signals: List(candidates.Signal),
+  buyers: Buyers,
+) -> List(json.Json) {
+  case list.any(signals, fn(s) { candidates.kind(s) == candidates.Shared }) {
+    False -> []
+    True ->
+      closest_buyers(other_offices(row, buyers), row.office_code)
+      |> list.index_map(fn(buyer, rank) {
+        json.preprocessed_array([
+          json.string(row.piid),
+          json.string(row.office_code),
+          json.string(buyer.code),
+          json.string(buyer.name),
+          json.string(buyer.agency),
+          json.int(rank),
+        ])
+      })
+  }
+}
+
+/// One row of the table, as the JSON the insert reads.
+fn row_json(row: Row, signals: List(candidates.Signal)) -> json.Json {
   let has = fn(kind: Kind) {
     case list.any(signals, fn(s) { candidates.kind(s) == kind }) {
       True -> 1
@@ -345,6 +403,9 @@ const columns = "piid, office_code, office_name, agency, text, uei, company,
   naics, psc, end_date, signal_count, custom, one_way_in, long_hold,
   rebid_soon, shared_need, cited, cited_entry, not_competed, one_offer, signals"
 
+const buyer_columns = "piid, office_code, buyer_code, buyer_name, buyer_agency,
+  rank"
+
 /// Replace every row, and the build's dates, in one transaction.
 fn store(
   conn: Connection,
@@ -358,15 +419,42 @@ fn store(
   use _ <- result.try(sqlight.exec("begin immediate", conn))
   let written = {
     use _ <- result.try(sqlight.exec("delete from open_candidates", conn))
+    use _ <- result.try(sqlight.exec("delete from candidate_buyers", conn))
     use _ <- result.try(
       list.sized_chunk(rows, chunk)
       |> list.try_each(fn(rows) {
+        let signed =
+          list.map(rows, fn(row) {
+            #(row, row_signals(row, today, cited, buyers))
+          })
         let body =
-          json.to_string(json.array(rows, row_json(_, today, cited, buyers)))
-        sqlight.query("insert into open_candidates (" <> columns <> ")
-           select " <> extracts() <> " from json_each(?1)", on: conn, with: [
-          sqlight.text(body),
-        ], expecting: decode.success(Nil))
+          json.to_string(
+            json.array(signed, fn(pair) { row_json(pair.0, pair.1) }),
+          )
+        use _ <- result.try(sqlight.query(
+          "insert into open_candidates (" <> columns <> ")
+           select " <> extracts(columns) <> " from json_each(?1)",
+          on: conn,
+          with: [
+            sqlight.text(body),
+          ],
+          expecting: decode.success(Nil),
+        ))
+        let named =
+          list.flat_map(signed, fn(pair) { buyer_rows(pair.0, pair.1, buyers) })
+        case named {
+          [] -> Ok([])
+          named ->
+            sqlight.query(
+              "insert or ignore into candidate_buyers (" <> buyer_columns <> ")
+               select " <> extracts(buyer_columns) <> " from json_each(?1)",
+              on: conn,
+              with: [
+                sqlight.text(json.to_string(json.preprocessed_array(named))),
+              ],
+              expecting: decode.success(Nil),
+            )
+        }
       }),
     )
     [
@@ -395,7 +483,7 @@ fn store(
 }
 
 /// `json_extract(value, '$[0]'), …` for every column.
-fn extracts() -> String {
+fn extracts(columns: String) -> String {
   string.split(columns, ",")
   |> list.index_map(fn(_, i) {
     "json_extract(value, '$[" <> int.to_string(i) <> "]')"
@@ -446,6 +534,7 @@ pub fn listing(
       expecting: candidate_decoder(),
     )
     |> result.unwrap([])
+    |> with_buyers(conn, _)
   let total =
     db.scalar(conn, "select count(*) from open_candidates " <> where, [
       sqlight.text(agency),
@@ -513,6 +602,49 @@ pub fn listing(
   )
 }
 
+/// The page's candidates, each with the other offices it names, read in one
+/// query for the whole page.
+fn with_buyers(conn: Connection, found: List(Candidate)) -> List(Candidate) {
+  let keys =
+    json.to_string(
+      json.array(found, fn(c) {
+        json.preprocessed_array([
+          json.string(c.piid),
+          json.string(c.office_code),
+        ])
+      }),
+    )
+  let named =
+    sqlight.query(
+      "select b.piid, b.office_code, b.buyer_name, b.buyer_agency
+       from json_each(?1) k
+       join candidate_buyers b
+         on b.piid = json_extract(k.value, '$[0]')
+        and b.office_code = json_extract(k.value, '$[1]')
+       order by b.piid, b.office_code, b.rank",
+      on: conn,
+      with: [sqlight.text(keys)],
+      expecting: {
+        use piid <- decode.field(0, decode.string)
+        use office_code <- decode.field(1, decode.string)
+        use name <- decode.field(2, decode.string)
+        use agency <- decode.field(3, decode.string)
+        decode.success(#(#(piid, office_code), #(name, agency)))
+      },
+    )
+    |> result.unwrap([])
+  let by_key =
+    list.fold(list.reverse(named), dict.new(), fn(acc, pair) {
+      dict.upsert(acc, pair.0, fn(have) { [pair.1, ..option.unwrap(have, [])] })
+    })
+  list.map(found, fn(c) {
+    Candidate(
+      ..c,
+      buyers: dict.get(by_key, #(c.piid, c.office_code)) |> result.unwrap([]),
+    )
+  })
+}
+
 fn candidate_decoder() -> decode.Decoder(Candidate) {
   use piid <- decode.field(0, decode.string)
   use office_code <- decode.field(1, decode.string)
@@ -526,19 +658,25 @@ fn candidate_decoder() -> decode.Decoder(Candidate) {
   use end_date <- decode.field(9, decode.string)
   use signals <- decode.field(10, decode.string)
   use cited_entry <- decode.field(11, decode.string)
-  decode.success(Candidate(
-    piid:,
-    office_code:,
-    office_name:,
-    agency:,
-    text:,
-    uei:,
-    company:,
-    naics:,
-    psc:,
-    end_date:,
-    signals: json.parse(signals, decode.list(open_candidates.signal_decoder()))
-      |> result.unwrap([]),
-    cited_entry:,
-  ))
+  decode.success(
+    Candidate(
+      piid:,
+      office_code:,
+      office_name:,
+      agency:,
+      text:,
+      uei:,
+      company:,
+      naics:,
+      psc:,
+      end_date:,
+      signals: json.parse(
+        signals,
+        decode.list(open_candidates.signal_decoder()),
+      )
+        |> result.unwrap([]),
+      cited_entry:,
+      buyers: [],
+    ),
+  )
 }

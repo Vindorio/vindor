@@ -1,0 +1,23 @@
+{"contract": "7cea9a6c360a", "requirement": "site_visit", "expect": true, "why": "Points to the attachments for site visit information."}
+{"contract": "7cea9a6c360a", "requirement": "clearance", "expect": false, "why": "A seismic retrofit at a VA chapel; no clearance named."}
+{"contract": "7cea9a6c360a", "requirement": "bonding", "expect": false, "why": "The text names no bond (the attachments may)."}
+{"contract": "8a2ca3b23351", "requirement": "site_visit", "expect": true, "why": "Site visit on November 19 at the school."}
+{"contract": "8a2ca3b23351", "requirement": "bonding", "expect": true, "why": "Bid bonding applies to quotes over $35,000."}
+{"contract": "8a2ca3b23351", "requirement": "questions_due", "expect": true, "why": "Questions must be sent by December 2; worded so no rules phrase matches."}
+{"contract": "8a2ca3b23351", "requirement": "license", "expect": false, "why": "Insurance is named, no license."}
+{"contract": "88a9a46fc766", "requirement": "past_performance", "expect": false, "why": "It weighs past performance on record but asks only for a UEI, CAGE code and capability statement."}
+{"contract": "88a9a46fc766", "requirement": "site_visit", "expect": false, "why": "A sources sought for a fencing BPA; no visit."}
+{"contract": "88a9a46fc766", "requirement": "license", "expect": false, "why": "Only SAM registration, which the statement leaves out."}
+{"contract": "18b60fa6d4ee", "requirement": "clearance", "expect": true, "why": "TS/SCI access and a Top Secret facility clearance for the prime."}
+{"contract": "18b60fa6d4ee", "requirement": "bonding", "expect": false, "why": "Program support services; no bond."}
+{"contract": "18b60fa6d4ee", "requirement": "key_personnel", "expect": false, "why": "No resumes or named roles asked for."}
+{"contract": "cf7f1ebcc82c", "requirement": "license", "expect": false, "why": "A software subscription license is what is bought, not one the seller must hold."}
+{"contract": "cf7f1ebcc82c", "requirement": "clearance", "expect": false, "why": "A sole-source software buy; no clearance."}
+{"contract": "76c4f27af848", "requirement": "site_visit", "expect": true, "why": "Optional site visits on November 19 and 30."}
+{"contract": "76c4f27af848", "requirement": "license", "expect": false, "why": "The only license named is a driver's license to get through the gate."}
+{"contract": "e0ed6731e0ff", "requirement": "license", "expect": true, "why": "The fire protection engineer must have passed the PE exam; Georgia licensure is waived at proposal."}
+{"contract": "e0ed6731e0ff", "requirement": "key_personnel", "expect": true, "why": "Sets the qualifications of the proposed fire protection engineer; no rules phrase matches."}
+{"contract": "63c49a928ca5", "requirement": "questions_due", "expect": true, "why": "Clarification questions are due by December 14."}
+{"contract": "63c49a928ca5", "requirement": "site_visit", "expect": false, "why": "Drydock work at the contractor's facility; no visit."}
+{"contract": "46652c14f13d", "requirement": "questions_due", "expect": false, "why": "Says there is no deadline for proposer questions."}
+{"contract": "46652c14f13d", "requirement": "key_personnel", "expect": true, "why": "Resumes count toward the 20-page limit, so they are part of the proposal."}

@@ -14,6 +14,7 @@ import vindor_core/api/matches.{
   type Profile, Profile, profile_body, profile_decoder,
 }
 import vindor_core/api/pursuit as pursuit_api
+import vindor_web
 
 pub fn main() -> Nil {
   gleeunit.main()
@@ -31,9 +32,6 @@ pub fn route_round_trip_test() {
   [
     route.Matches,
     route.Search,
-    route.Pursuits,
-    route.Pursuit(id: "cb29214cd4324f6fa4ec1f569c543131"),
-    route.Monitor,
     route.Alternatives,
     route.Alternative(id: "acme-case-management"),
     route.Stats(route.Overview),
@@ -45,6 +43,13 @@ pub fn route_round_trip_test() {
   |> list.each(fn(r) {
     assert parse(route.to_path(r)) == r
   })
+}
+
+/// Pursuits and Monitor are hidden for now: their old paths land on Matches.
+pub fn hidden_screens_go_home_test() {
+  assert parse("/pursuits") == route.Matches
+  assert parse("/pursuits/cb29214cd4324f6fa4ec1f569c543131") == route.Matches
+  assert parse("/monitor") == route.Matches
 }
 
 pub fn unknown_paths_are_not_found_test() {
@@ -72,6 +77,29 @@ pub fn a_pursuit_reads_in_words_test() {
     == #("Take the result back", False)
   assert page.move_label("passed", to("tracking", "Tracking"))
     == #("Pick it up again", True)
+}
+
+/// A checklist item says how sure the list is, and why.
+pub fn a_checklist_item_says_how_sure_it_is_test() {
+  let item = fn(status, source, why) {
+    pursuit_api.Item(
+      id: "site_visit",
+      text: "Attend the site visit",
+      status:,
+      probability: 0.82,
+      source:,
+      why:,
+      done: False,
+    )
+  }
+  assert page.item_note(item("needed", "jev", ""))
+    == "Likely asked for · Jev, 82%"
+  assert page.item_note(item(
+      "check",
+      "rules",
+      "The notice says \"site visit\".",
+    ))
+    == "Check the notice · The notice says \"site visit\"."
 }
 
 fn award(rebid_window: Bool) -> alternatives_api.Award {
@@ -342,4 +370,41 @@ pub fn news_for_a_follower_reads_in_words_test() {
   assert string.contains(panel, "New on what you follow")
   assert string.contains(panel, "href=\"/alternatives/example-co\"")
   assert element.to_string(alternatives.news_panel([])) == ""
+}
+
+/// The public copy asks a visitor with no business of their own for one,
+/// before it shows any matches.
+pub fn a_visitor_without_a_business_is_asked_for_one_test() {
+  assert vindor_web.asks_for_business(
+    readonly: True,
+    own: False,
+    trying_sample: False,
+  )
+  // Once they have saved one, it is not asked again.
+  assert !vindor_web.asks_for_business(
+    readonly: True,
+    own: True,
+    trying_sample: False,
+  )
+}
+
+pub fn a_visitor_trying_the_sample_sees_matches_test() {
+  assert !vindor_web.asks_for_business(
+    readonly: True,
+    own: False,
+    trying_sample: True,
+  )
+}
+
+pub fn the_owners_own_copy_never_asks_for_a_business_test() {
+  assert !vindor_web.asks_for_business(
+    readonly: False,
+    own: False,
+    trying_sample: False,
+  )
+  assert !vindor_web.asks_for_business(
+    readonly: False,
+    own: True,
+    trying_sample: False,
+  )
 }

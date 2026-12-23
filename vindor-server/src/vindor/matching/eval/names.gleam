@@ -14,10 +14,13 @@
 ////   first tier would hand on and how accurate the result is.
 ////
 //// Contenders: two baselines that need nothing, Jev when `TYPESAFE_API_KEY`
-//// is set, and a model on this computer when `VINDOR_LOCAL_ENDPOINT` (an
+//// is set, a model on this computer when `VINDOR_LOCAL_ENDPOINT` (an
 //// OpenAI-style chat completions URL) and `VINDOR_LOCAL_MODELS` (names,
-//// comma-separated) are set. Model answers are cached by request, so a rerun
-//// costs nothing.
+//// comma-separated) are set, and a hosted model (tier 3, Claude Haiku 5.5)
+//// when `ANTHROPIC_API_KEY` is set. The hosted model prints what new
+//// questions would cost before asking any; `VINDOR_EVAL_SPEND=1` allows a
+//// run over the $0.05 ceiling. Model answers are cached by request, so a
+//// rerun costs nothing.
 
 import gleam/bit_array
 import gleam/crypto
@@ -257,33 +260,52 @@ pub fn parse_chat(body: String) -> Result(#(String, Int), Nil) {
 
 fn local_contender(app: Connection, url: String, model: String) -> Contender {
   Contender(name: model, price: 0.0, ask: fn(pair) {
-    let body = local_body(model, pair)
-    let key =
-      crypto.hash(crypto.Sha256, bit_array.from_string(url <> "\n" <> body))
-      |> bit_array.base16_encode
-    use text <- result.try(case db.cached(app, key) {
-      Ok(text) -> Ok(text)
-      Error(Nil) -> {
-        use text <- result.try(post(url, body))
-        db.cache(app, key, text)
-        Ok(text)
-      }
-    })
-    use #(content, tokens) <- result.try(
-      parse_chat(text) |> result.replace_error("unexpected reply"),
-    )
+    use #(content, tokens) <- result.try(local_chat(
+      app,
+      url,
+      local_body(model, pair),
+    ))
     parse_percent(content)
     |> result.map(fn(p) { #(p, tokens) })
     |> result.replace_error("no number in: " <> string.slice(content, 0, 60))
   })
 }
 
-fn post(url: String, body: String) -> Result(String, String) {
+/// Send one chat request to a model on this computer, or read its answer
+/// from the cache: the reply's text and prompt tokens.
+pub fn local_chat(
+  app: Connection,
+  url: String,
+  body: String,
+) -> Result(#(String, Int), String) {
+  let key =
+    crypto.hash(crypto.Sha256, bit_array.from_string(url <> "\n" <> body))
+    |> bit_array.base16_encode
+  use text <- result.try(case db.cached(app, key) {
+    Ok(text) -> Ok(text)
+    Error(Nil) -> {
+      use text <- result.try(post(url, body, []))
+      db.cache(app, key, text)
+      Ok(text)
+    }
+  })
+  parse_chat(text) |> result.replace_error("unexpected reply")
+}
+
+/// A JSON POST. `headers` are added on top of `content-type`, for anything
+/// that needs more (an API key, a version pin).
+fn post(
+  url: String,
+  body: String,
+  headers: List(#(String, String)),
+) -> Result(String, String) {
   use base <- result.try(
     request.to(url) |> result.replace_error("not a URL: " <> url),
   )
   let req =
-    base
+    list.fold(headers, base, fn(req, header) {
+      request.set_header(req, header.0, header.1)
+    })
     |> request.set_method(http.Post)
     |> request.set_header("content-type", "application/json")
     |> request.set_body(body)
@@ -295,6 +317,117 @@ fn post(url: String, body: String) -> Result(String, String) {
       )
     Error(e) -> Error("could not reach " <> url <> ": " <> string.inspect(e))
   }
+}
+
+// --- a hosted model (tier 3) ----------------------------------------------------
+
+/// Claude Haiku 5.5: $0.10 per million input tokens, $0.50 per million
+/// output tokens (docs/prd/model-evals.md). Every reply is capped at 16
+/// tokens with thinking off, so output cost is a few thousandths of a cent
+/// across the whole eval; only input tokens are tracked and priced here,
+/// matching `Contender.price`'s "per million input tokens".
+pub const hosted_model = "claude-haiku-5-5"
+
+pub const hosted_price = 0.1
+
+const hosted_url = "https://api.anthropic.com/v1/messages"
+
+const hosted_version = "2026-10-21"
+
+pub fn hosted_body(pair: Pair) -> String {
+  json.object([
+    #("model", json.string(hosted_model)),
+    #("max_tokens", json.int(16)),
+    // Thinking is on by default on Haiku 5.5 and billed as output tokens
+    // even when not shown; this is a short, deterministic classification
+    // with nothing worth thinking about, so it is turned off.
+    #("thinking", json.object([#("type", json.string("disabled"))])),
+    #("system", json.string(local_system)),
+    #(
+      "messages",
+      json.preprocessed_array([
+        json.object([
+          #("role", json.string("user")),
+          #("content", json.string("A: " <> pair.a <> "\nB: " <> pair.b)),
+        ]),
+      ]),
+    ),
+  ])
+  |> json.to_string
+}
+
+/// The text and input tokens of an Anthropic Messages API reply. `Error` on
+/// a refusal (no text worth reading) or an unexpected shape.
+pub fn parse_message(body: String) -> Result(#(String, Int), Nil) {
+  use #(stop_reason, text, tokens) <- result.try(
+    json.parse(body, {
+      use stop_reason <- decode.field("stop_reason", decode.string)
+      use text <- decode.subfield(
+        ["content"],
+        decode.at([0], decode.at(["text"], decode.string)),
+      )
+      use tokens <- decode.then(decode.optionally_at(
+        ["usage", "input_tokens"],
+        0,
+        decode.int,
+      ))
+      decode.success(#(stop_reason, text, tokens))
+    })
+    |> result.replace_error(Nil),
+  )
+  case stop_reason {
+    "refusal" -> Error(Nil)
+    _ -> Ok(#(text, tokens))
+  }
+}
+
+fn hosted_cache_key(body: String) -> String {
+  crypto.hash(crypto.Sha256, bit_array.from_string(hosted_url <> "\n" <> body))
+  |> bit_array.base16_encode
+}
+
+fn hosted_contender(app: Connection, key: String) -> Contender {
+  Contender(name: hosted_model, price: hosted_price, ask: fn(pair) {
+    let body = hosted_body(pair)
+    let cache_key = hosted_cache_key(body)
+    use text <- result.try(case db.cached(app, cache_key) {
+      Ok(text) -> Ok(text)
+      Error(Nil) -> {
+        use text <- result.try(
+          post(hosted_url, body, [
+            #("x-api-key", key),
+            #("anthropic-version", hosted_version),
+          ]),
+        )
+        db.cache(app, cache_key, text)
+        Ok(text)
+      }
+    })
+    use #(content, tokens) <- result.try(
+      parse_message(text) |> result.replace_error("unexpected reply"),
+    )
+    parse_percent(content)
+    |> result.map(fn(p) { #(p, tokens) })
+    |> result.replace_error("no number in: " <> string.slice(content, 0, 60))
+  })
+}
+
+/// What asking the hosted model about the pairs not yet in the cache would
+/// cost, in dollars. Counts a token every 4 characters of the request body
+/// (close enough at these dollar amounts); the capped, thinking-off reply
+/// adds only a few tokens of output, too small to price separately.
+pub fn hosted_estimate(app: Connection, pairs: List(Pair)) -> Float {
+  let tokens =
+    list.map(pairs, hosted_body)
+    |> list.filter(fn(body) {
+      case db.cached(app, hosted_cache_key(body)) {
+        Ok(_) -> False
+        Error(Nil) -> True
+      }
+    })
+    |> list.map(fn(body) { string.length(body) / 4 })
+    |> int.sum
+  int.to_float(tokens) /. 1_000_000.0 *. hosted_price
 }
 
 // --- scoring ------------------------------------------------------------------
@@ -555,7 +688,7 @@ fn write_readings(path: String, readings: List(Reading)) -> Nil {
 
 // --- the run ------------------------------------------------------------------
 
-fn env(name: String) -> Option(String) {
+pub fn env(name: String) -> Option(String) {
   case config.get(name) |> result.map(string.trim) {
     Ok(value) if value != "" -> Some(value)
     _ -> None
@@ -634,8 +767,36 @@ pub fn main() -> Nil {
       []
     }
   }
+  let hosted = case env("ANTHROPIC_API_KEY") {
+    None -> {
+      io.println("hosted: off, set ANTHROPIC_API_KEY")
+      []
+    }
+    Some(key) -> {
+      let dollars = hosted_estimate(app, pairs)
+      io.println(
+        "hosted: new questions would cost about $" <> fixed(dollars, 4),
+      )
+      case dollars <=. spend_ceiling || env("VINDOR_EVAL_SPEND") == Some("1") {
+        True -> [hosted_contender(app, key)]
+        False -> {
+          io.println(
+            "hosted: over the $"
+            <> fixed(spend_ceiling, 2)
+            <> " ceiling, not asked. VINDOR_EVAL_SPEND=1 allows it",
+          )
+          []
+        }
+      }
+    }
+  }
   let contenders =
-    list.flatten([[normalise_contender(), cosine_contender(model)], jev, local])
+    list.flatten([
+      [normalise_contender(), cosine_contender(model)],
+      jev,
+      local,
+      hosted,
+    ])
 
   io.println("")
   list.each(contenders, fn(contender) {
@@ -680,7 +841,7 @@ pub fn main() -> Nil {
   io.println("wrote docs/eval-report.md")
 }
 
-fn slug(name: String) -> String {
+pub fn slug(name: String) -> String {
   string.lowercase(name)
   |> string.to_graphemes
   |> list.map(fn(g) {
@@ -862,7 +1023,7 @@ pub fn report(
       "# Eval report: name match",
       "Written by `make eval-names`. The rules are in [`prd/model-evals.md`](prd/model-evals.md).",
       int.to_string(list.length(pairs))
-        <> " pairs in `server/priv/eval/names.jsonl`. "
+        <> " pairs in `vindor-server/priv/eval/names.jsonl`. "
         <> labels,
       "## E1: are two names the same entity?",
       table,

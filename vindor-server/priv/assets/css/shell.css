@@ -187,6 +187,14 @@ textarea { resize: vertical; }
 /* kit.badge: a glyph before the word. */
 .kit-badge-glyph { font-weight: 700; }
 
+/* Build in the open: the shared-need chip opens to the offices it counts.
+   The summary is the chip with a small marker after it. */
+.candidate-buyers > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.candidate-buyers > summary::-webkit-details-marker { display: none; }
+.candidate-buyers > summary::after { content: "▸"; font-size: 11px; color: var(--muted); }
+.candidate-buyers[open] > summary::after { content: "▾"; }
+.candidate-buyers > ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+
 /* --- Narrow screens --------------------------------------------------------- */
 
 /* A phone: one column. The sections become wrapped rows of links under the

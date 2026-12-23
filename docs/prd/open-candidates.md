@@ -73,6 +73,9 @@ or service ("Graykey license", "Adobe Creative Cloud renewal"), above 0.90 near-
 Three other offices at 0.80 fires on about 5 to 6% of candidates (at 0.85, about 2%). Caveat:
 what clears 0.80 is mostly licences, renewals and telecom, the same product at many offices,
 rather than custom work; the chip will often sit on awards signal 7 later hides.
+The screen names those offices: the chip opens to a list of up to 10 of them (office and
+agency), closest first, then by name, never the candidate's own office. The build keeps them in
+`candidate_buyers` next to `open_candidates`.
 
 ## The screen
 

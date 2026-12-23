@@ -312,18 +312,30 @@ starts one; `/pursuits` lists them by stage and `/pursuits/<id>` is the workspac
   the pursuit: Jev's, with the model's versioned name, or the rules', with the reason Jev
   was not asked. It is kept as it was, so the award result can be set beside it later. It
   moves no stage.
-- **History.** Every stage move, change of facts, note and reading, with its time.
+- **What the notice asks for.** A checklist and the next step for the stage. Seven narrow
+  questions about the notice (site visit, bonds, past performance, a questions date, a
+  license, a clearance, key personnel), each answered "likely asked for", "check the
+  notice" or left off. Until you press **Ask Jev about the notice** the phrase rules read it
+  and nothing is written or spent; asking sends one request to Jev (the rules answer when
+  there is no key). Tick items off as you go. The rules and Jev's questions are in
+  `vindor-core/src/vindor_core/pursuit_guide.gleam`.
+- **History.** Every stage move, change of facts, note, reading, answer and tick, with its
+  time. It is the pursuit's waggle log: the checklist is folded from it, and
+  `?at=<n>` shows the guide as it stood after event n.
 - **Stop tracking** removes a pursuit only while it is still at Tracking. After that,
   Passed is the way out and the history stays.
 
 | Endpoint | What it does |
 |---|---|
 | `GET /api/pursuits` | Every pursuit with its stage and days left |
-| `GET /api/pursuits/<id>` | One pursuit: facts, history, readings |
+| `GET /api/pursuits/<id>` | One pursuit: facts, history, readings, the checklist and next step |
 | `POST /api/pursuits/<id>` | Start tracking; saves the first reading |
 | `PUT /api/pursuits/<id>` | `{"stage": …}` to move it, or the four facts |
 | `POST /api/pursuits/<id>/notes` | `{"text": …}` adds a note |
 | `DELETE /api/pursuits/<id>` | Stop tracking (only at Tracking) |
+| `GET /api/pursuits/<id>/guide?at=<n>` | The checklist and next step as they were after event n |
+| `POST /api/pursuits/<id>/guide` | Ask about the notice: Jev with a key, the rules without |
+| `POST /api/pursuits/<id>/checklist` | `{"item": …, "done": true}` ticks an item, `false` unticks it |
 
 Tracking with a Jev key asks Jev once about that notice (about 2,000 input tokens; 2,067 on
 2026-12-07). Without a key the rules answer and nothing leaves this computer.
@@ -511,12 +523,14 @@ vindor-server/src/
   vindor_server.gleam  start: load model, open db, seed, embed, serve
   vindor/db.gleam      SQLite: schema, seed, reads, Jev cache, events, health results
   vindor/config.gleam  port, interface, read-only and refresh settings from the environment
-  vindor/pursuit.gleam pursuits: the stage table, facts, history, the saved reading
+  vindor/pursuit.gleam pursuits: the stage table, facts, the saved reading, and the
+                       waggle log behind the history and the checklist
   vindor/web/          router (/api/*, the page everywhere else), unsubscribe
                        (/unsubscribe/<token>), portal_moved (the old portal's addresses)
   vindor/matching/     jev (the Jev client), matcher (the questions, the rules stand-in,
                        the ranking), leads (make leads), members (members as partners),
-                       eval and eval/names (make eval, make eval-names)
+                       eval, eval/names and eval/requirements (make eval,
+                       make eval-names, make eval-guide)
   vindor/embed/        model2vec, wordpiece and vectors: search on this computer
   vindor/alerts/       alert (make alert), mailer (Resend, or a file on a dry run),
                        unsubscribe_import (make import-unsubscribes)
@@ -602,6 +616,7 @@ when it is done.
 
 ```
 make browser-check ARGS="--only 390"                    # one width
+VINDOR_READONLY=0 make browser-check                    # your own copy: also tracks a pursuit
 scripts/browser-check.py --url http://127.0.0.1:3111    # a dev server you started yourself
 scripts/browser.py shot http://127.0.0.1:3000/find find.png   # one picture of any page
 ```
@@ -622,9 +637,10 @@ browser fails the same way (`docs/prd/own-network.md`).
 - On the public copy each signed-in member has a profile of their own, and that is all a
   member can change there: pursuits, the alert and Jev stay with a copy on your own computer.
   The rest of the members work is in `docs/prd/members.md`.
-- A pursuit's facts are typed in by hand, and Jev reads a notice once, when tracking
-  starts. Guidance at each stage, the makegov pipeline and notifications for tracked
-  notices are the next epics in `docs/prd/pursuit.md`.
+- A pursuit's facts are typed in by hand. The checklist's labels
+  (`priv/eval/requirements.jsonl`, `make eval-guide`) are a draft, and Jev has not been
+  scored on them yet. The makegov pipeline and notifications for tracked notices are the
+  next epics in `docs/prd/pursuit.md`.
 - No real alert email has been sent yet: it needs a Resend key in `.env`.
 - The alert is not on a timer. `make daily` is the command a timer would run.
 
