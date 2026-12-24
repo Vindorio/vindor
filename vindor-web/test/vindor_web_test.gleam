@@ -9,11 +9,13 @@ import local
 import lustre/element
 import pursuit/page
 import route
+import vindor_core/api/account
 import vindor_core/api/alternatives as alternatives_api
 import vindor_core/api/matches.{
   type Profile, Profile, profile_body, profile_decoder,
 }
 import vindor_core/api/pursuit as pursuit_api
+import welcome
 
 pub fn main() -> Nil {
   gleeunit.main()
@@ -37,6 +39,7 @@ pub fn route_round_trip_test() {
     route.Stats(route.Sources),
     route.Stats(route.Review),
     route.Stats(route.Letting(ccsj: "0921-02-527", date: "2026-10-07")),
+    route.Welcome,
     ..stats
   ]
   |> list.each(fn(r) {
@@ -55,6 +58,22 @@ pub fn unknown_paths_are_not_found_test() {
   assert parse("/nope") == route.NotFound("/nope")
   assert parse("/stats/made-up") == route.NotFound("/stats/made-up")
   assert parse("/matches") == route.Matches
+}
+
+/// The welcome card names the handle and the account ID, says the ID is not
+/// the UEI, and links to pdsls.dev only when accounts are public.
+pub fn the_welcome_card_shows_the_account_and_says_it_is_not_the_uei_test() {
+  let me = account.Me(did: "did:plc:abc123", handle: "acme.vindor.io")
+  let card = element.to_string(welcome.view(me, public_accounts: False))
+  assert string.contains(card, "Your account is ready")
+  assert string.contains(card, "@acme.vindor.io")
+  assert string.contains(card, "did:plc:abc123")
+  assert string.contains(card, "This is not your UEI")
+  assert string.contains(card, "href=\"/welcome/company\"")
+  assert string.contains(card, "Skip for now")
+  assert !string.contains(card, "pdsls.dev")
+  let public = element.to_string(welcome.view(me, public_accounts: True))
+  assert string.contains(public, "https://pdsls.dev/at://did:plc:abc123")
 }
 
 /// A deadline reads in words, and a move's button says which way it goes.

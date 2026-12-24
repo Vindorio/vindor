@@ -474,7 +474,12 @@ pub fn me_reads_back_for_a_visitor_and_a_member_test() {
   }
 
   assert read_me(get("/api/me"))
-    == account_api.Account(me: None, signin: True, can_edit: False)
+    == account_api.Account(
+      me: None,
+      signin: True,
+      can_edit: False,
+      public_accounts: False,
+    )
 
   let assert Some(auth) = ctx.atproto
   let assert Ok(conn) = db.open(ctx.db_path)
@@ -489,7 +494,22 @@ pub fn me_reads_back_for_a_visitor_and_a_member_test() {
       me: Some(account_api.Me(did: "did:plc:me", handle: "me.example")),
       signin: True,
       can_edit: True,
+      public_accounts: False,
     )
+}
+
+/// With `VINDOR_PUBLIC_ACCOUNTS` on, /api/me tells the page, so the welcome
+/// card can link to an outside viewer.
+pub fn me_says_when_accounts_can_be_looked_up_from_outside_test() {
+  let ctx = context("me-public")
+  let assert Some(auth) = ctx.atproto
+  let ctx =
+    router.Context(
+      ..ctx,
+      atproto: Some(account.Auth(..auth, public_accounts: True)),
+    )
+  let found = read(ctx, get("/api/me"), account_api.me_decoder(default: True))
+  assert found.public_accounts
 }
 
 // --- Stats --------------------------------------------------------------------

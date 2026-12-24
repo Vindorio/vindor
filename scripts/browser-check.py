@@ -372,7 +372,7 @@ class Walk:
     def sign_out(self):
         self.signed_in()
         self.b.click(text="Sign out")
-        self.shows("Sign in", "Create account")
+        self.shows("Sign in", "Create your company's account")
         self.lacks("@" + MEMBER)
 
     # --- a real Vindor account, on rookery --------------------------------------
@@ -404,7 +404,7 @@ class Walk:
     def sign_up(self):
         """A new account on rookery's own page, then allow Vindor."""
         self.on_rookery()
-        self.to_rookery("Create account")
+        self.to_rookery("Create your company's account")
         self.shows("Create an account")
         form = "form[action='/oauth/authorize/create'] "
         self.b.type(form + "input[name=email]", self.account["email"])
@@ -412,6 +412,9 @@ class Walk:
         self.b.type(form + "input[name=new-password]", self.account["password"])
         self.post_from_rookery(form + "button[type=submit]")
         self.allow()
+        # A first sign-in lands on the welcome card.
+        self.arrives(self.site + "/welcome")
+        self.shows("Your account is ready", "This is not your UEI", "Next: add your company")
 
     def sign_in_rookery(self):
         """The same account again, with its email and password."""

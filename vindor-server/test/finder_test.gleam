@@ -982,12 +982,12 @@ pub fn arrivals_and_first_sign_ins_are_counted_by_source_test() {
   let assert Ok(Nil) = sources.record_landing(conn, "reddit", "2026-11-14")
   let assert Ok(Nil) = sources.record_landing(conn, "reddit", "2026-11-15")
   let assert Ok(Nil) = sources.record_landing(conn, "bluesky", "2026-11-15")
-  let assert Ok(Nil) =
+  // True on a member's first sign-in, which is the only one that counts.
+  let assert Ok(True) =
     sources.record_signup(conn, "did:plc:a", "bluesky", "2026-11-15T10:00:00Z")
-  // Only a member's first sign-in counts.
-  let assert Ok(Nil) =
+  let assert Ok(False) =
     sources.record_signup(conn, "did:plc:a", "reddit", "2026-11-16T10:00:00Z")
-  let assert Ok(Nil) =
+  let assert Ok(True) =
     sources.record_signup(
       conn,
       "did:plc:b",

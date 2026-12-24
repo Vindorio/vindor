@@ -405,4 +405,6 @@ pub fn old_portal_addresses_move_test() {
   assert go(http.Get, "/find").0 == 200
   // (The front page itself needs the built client, which tests don't have.)
   assert go(http.Get, "/?src=b12-ABCDEF123456").1 == Error(Nil)
+  // The welcome card a first sign-in lands on.
+  assert go(http.Get, "/welcome").1 == Error(Nil)
 }

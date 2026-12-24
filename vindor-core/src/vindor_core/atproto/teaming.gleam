@@ -32,6 +32,33 @@ pub const collections = [
   nsid_follow,
 ]
 
+/// Your company: legal name, UEI, CAGE, NAICS codes, website.
+pub const nsid_bid_company = "io.vindor.bid.company"
+
+pub const nsid_bid_past_performance = "io.vindor.bid.pastPerformance"
+
+pub const nsid_bid_key_person = "io.vindor.bid.keyPerson"
+
+pub const nsid_bid_certification = "io.vindor.bid.certification"
+
+pub const nsid_bid_solicitation = "io.vindor.bid.solicitation"
+
+pub const nsid_bid_package = "io.vindor.bid.package"
+
+/// The bid records a member keeps in their own account. Named one by one:
+/// an account server grants a full NSID or `*`, never a prefix like
+/// `io.vindor.bid.*`.
+pub const bid_collections = [
+  nsid_bid_company, nsid_bid_past_performance, nsid_bid_key_person,
+  nsid_bid_certification, nsid_bid_solicitation, nsid_bid_package,
+]
+
+/// What sign-in asks to write: the records above, and the bid records,
+/// which the reader doesn't follow yet.
+pub fn scope_collections() -> List(String) {
+  list.append(collections, bid_collections)
+}
+
 /// Roles the UI understands. Lexicons use `knownValues`, so other strings
 /// are still valid records; the matcher just can't pair them.
 pub const known_roles = ["prime", "sub", "partner", "mentor", "protege"]

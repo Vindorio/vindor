@@ -31,7 +31,7 @@ pub type Config {
 
 /// Write access to our own record types and nothing else.
 pub fn default_scope() -> String {
-  ["atproto", ..list.map(teaming.collections, fn(c) { "repo:" <> c })]
+  ["atproto", ..list.map(teaming.scope_collections(), fn(c) { "repo:" <> c })]
   |> string.join(" ")
 }
 
