@@ -9,7 +9,8 @@
 //// - Monitor: health checks, what Jev and the vector database are doing,
 ////   and a live feed of events. It polls while it is open.
 //// - Stats: six procurement statistics problems (see `stats/page`).
-//// - Welcome: where a first sign-in lands, your new account (see `welcome`).
+//// - Welcome: where a first sign-in lands, your new account (see `welcome`),
+////   then your company (see `welcome_company`).
 
 import alternatives/page as alternatives
 import gleam/bool
@@ -76,6 +77,7 @@ import vindor_core/api/monitor.{
   type Run, type VectorStats, Ingest, LastError, monitor_decoder,
 }
 import welcome
+import welcome_company
 
 pub fn main() -> Nil {
   // ui_system's interactive widgets are custom elements: register them once,
@@ -174,6 +176,8 @@ pub type Model {
     account_note: String,
     /// "I'm going for this": members' posts on notices.
     going: going.Model,
+    /// The company form after the welcome card.
+    company: welcome_company.Model,
   )
 }
 
@@ -217,6 +221,7 @@ fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       public_accounts: False,
       account_note: signin_error(),
       going: going.init(),
+      company: welcome_company.init(),
     ))
   #(
     model,
@@ -285,6 +290,10 @@ fn enter(model: Model) -> #(Model, Effect(Msg)) {
         effect.map(loading, AlternativesMsg),
       )
     }
+    route.WelcomeCompany -> {
+      let #(page, loading) = welcome_company.enter(model.company)
+      #(Model(..model, company: page), effect.map(loading, CompanyMsg))
+    }
     route.Search | route.Welcome | route.NotFound(_) -> #(model, effect.none())
   }
 }
@@ -333,6 +342,7 @@ pub type Msg {
   UserClickedPublishProfile
   ApiPublishedProfile(Result(String, rsvp.Error(String)))
   GoingMsg(going.Msg)
+  CompanyMsg(welcome_company.Msg)
 }
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
@@ -355,6 +365,16 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     GoingMsg(inner) -> {
       let #(page, then) = going.update(model.going, inner)
       #(Model(..model, going: page), effect.map(then, GoingMsg))
+    }
+    CompanyMsg(inner) -> {
+      let #(page, then) = welcome_company.update(model.company, inner)
+      // A saved company may have filled the profile: Matches asks again.
+      let model = case inner {
+        welcome_company.ApiSavedCompany(Ok(Some(_))) ->
+          Model(..model, profile: NotAsked, matches: NotAsked)
+        _ -> model
+      }
+      #(Model(..model, company: page), effect.map(then, CompanyMsg))
     }
     UserClickedPublishProfile -> #(
       Model(..model, account_note: "Publishing your profile…"),
@@ -784,6 +804,7 @@ fn view(model: Model) -> Element(Msg) {
           )
         route.Stats(_) -> element.map(stats.view(model.stats), StatsMsg)
         route.Welcome -> welcome_view(model)
+        route.WelcomeCompany -> welcome_company_view(model)
         route.NotFound(path) -> not_found(path)
       },
       status_line(model),
@@ -1005,8 +1026,22 @@ fn signin_form(
 /// The welcome card, for whoever is signed in. Signed out it offers the
 /// sign-in buttons, which come back here.
 fn welcome_view(model: Model) -> Element(Msg) {
+  signed_in_only(model, fn(me) {
+    welcome.view(me, public_accounts: model.public_accounts)
+  })
+}
+
+/// The company form, for whoever is signed in; signed out, the same
+/// sign-in buttons as the welcome card.
+fn welcome_company_view(model: Model) -> Element(Msg) {
+  signed_in_only(model, fn(_me) {
+    welcome_company.view(model.company) |> element.map(CompanyMsg)
+  })
+}
+
+fn signed_in_only(model: Model, page: fn(Me) -> Element(Msg)) -> Element(Msg) {
   case model.me, model.me_checked {
-    Some(me), _ -> welcome.view(me, public_accounts: model.public_accounts)
+    Some(me), _ -> page(me)
     None, False -> element.none()
     None, True ->
       html.main([class("not-found")], [

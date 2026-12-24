@@ -11,8 +11,8 @@
 //// - What other services used to call (Stripe, Resend and Tango webhooks,
 ////   checkout) answers 410 Gone, so they stop retrying.
 //// - `/unsubscribe/<token>` is not here: it still works (`vindor/web/unsubscribe`).
-//// - `/welcome` is not here: it is the app's welcome card now, where a first
-////   sign-in lands.
+//// - `/welcome` and `/welcome/<step>` are not here: they are the app's
+////   welcome card, where a first sign-in lands, and the setup after it.
 //// - `/terms` and `/privacy` are not here either: they need pages of their
 ////   own, which the owner writes.
 
@@ -46,7 +46,6 @@ fn page(segments: List(String)) -> Option(String) {
     | ["account"]
     | ["account", "notifications"]
     | ["signup"]
-    | ["welcome", _]
     | ["login"]
     | ["forgot-password"]
     | ["reset-password"]

@@ -321,6 +321,64 @@ pub fn procedure(
   nsid: String,
   body: Json,
 ) -> Result(#(String, Session), String) {
+  let url = session.pds <> "/xrpc/" <> nsid
+  use #(response, session) <- result.try(as_member(
+    config,
+    session,
+    http.Post,
+    url,
+    url,
+    Some(json.to_string(body)),
+  ))
+  case response.status {
+    200 -> Ok(#(response.body, session))
+    _ ->
+      Error("Your account's server refused the write: " <> error_text(response))
+  }
+}
+
+/// What a query answered: its status, the error name the server gave (""
+/// when none), and the body. A query's refusal can be an answer, like
+/// "no such record", so the caller reads it.
+pub type Answer {
+  Answer(status: Int, error: String, body: String)
+}
+
+/// Call an XRPC query (a GET) on the member's PDS as the member. Returns
+/// what it answered and the session, which must be saved.
+pub fn query(
+  config: Config,
+  session: Session,
+  nsid: String,
+  params: List(#(String, String)),
+) -> Result(#(Answer, Session), String) {
+  let htu = session.pds <> "/xrpc/" <> nsid
+  let url = htu <> "?" <> uri.query_to_string(params)
+  use #(response, session) <- result.try(as_member(
+    config,
+    session,
+    http.Get,
+    url,
+    htu,
+    None,
+  ))
+  let error =
+    json.parse(response.body, decode.at(["error"], decode.string))
+    |> result.unwrap("")
+  Ok(#(Answer(status: response.status, error:, body: response.body), session))
+}
+
+/// Send one request as the member: refresh the tokens if they are about to
+/// run out, sign it with DPoP (`htu` is the URL without its query), and
+/// retry once when the server hands out a fresh nonce.
+fn as_member(
+  config: Config,
+  session: Session,
+  method: http.Method,
+  url: String,
+  htu: String,
+  body: Option(String),
+) -> Result(#(Response(String), Session), String) {
   use session <- result.try(case session.expires_at - 30 < now() {
     True -> {
       let refreshed = refresh(config, session)
@@ -337,27 +395,31 @@ pub fn procedure(
     }
     False -> Ok(session)
   })
-  let url = session.pds <> "/xrpc/" <> nsid
   let send = fn(nonce) {
     use req <- result.try(
       request.to(url) |> result.replace_error("bad PDS url"),
     )
+    let req = case body {
+      Some(text) ->
+        req
+        |> request.set_header("content-type", "application/json")
+        |> request.set_body(text)
+      None -> req
+    }
     req
-    |> request.set_method(http.Post)
-    |> request.set_header("content-type", "application/json")
+    |> request.set_method(method)
     |> request.set_header("authorization", "DPoP " <> session.access_token)
     |> request.set_header(
       "dpop",
       dpop.proof(
         session.key,
-        method: "POST",
-        url:,
+        method: http.method_to_string(method) |> string.uppercase,
+        url: htu,
         nonce:,
         access_token: Some(session.access_token),
         now: now(),
       ),
     )
-    |> request.set_body(json.to_string(body))
     |> dispatch
   }
   use first <- result.try(send(session.pds_nonce))
@@ -368,12 +430,7 @@ pub fn procedure(
       False -> Ok(first)
     },
   )
-  let session = Session(..session, pds_nonce: server_nonce(response, fresh))
-  case response.status {
-    200 -> Ok(#(response.body, session))
-    _ ->
-      Error("Your account's server refused the write: " <> error_text(response))
-  }
+  Ok(#(response, Session(..session, pds_nonce: server_nonce(response, fresh))))
 }
 
 fn refresh(config: Config, session: Session) -> Result(Session, String) {

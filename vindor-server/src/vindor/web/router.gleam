@@ -39,6 +39,8 @@
 ////                                       atproto sign-in and records: see `vindor/atproto/account`
 ////                                       (POST /api/me/profile publishes the profile in its body,
 ////                                       or the saved one when the body is `{}`)
+//// GET, POST /api/company                your company as a record in your own account:
+////                                       see `vindor/atproto/company`
 ////
 //// With `readonly` (VINDOR_READONLY=1, the public site) an `/api` request
 //// other than GET is refused with 403 before it reaches its handler, and
@@ -66,6 +68,7 @@ import vindor/alerts/alert
 import vindor/alerts/mailer
 import vindor/alternatives
 import vindor/atproto/account as atproto
+import vindor/atproto/company
 import vindor/atproto/follow
 import vindor/atproto/going
 import vindor/candidates
@@ -87,6 +90,7 @@ import vindor/stats/api as stats_api
 import vindor/web/portal_moved
 import vindor/web/unsubscribe
 import vindor_core/api/alternatives as alternatives_api
+import vindor_core/api/company as company_api
 import vindor_core/api/open_candidates as open_candidates_api
 import vindor_core/candidates as core_candidates
 import vindor_core/clock
@@ -317,6 +321,7 @@ fn arrivals(req: Request, ctx: Context, next: fn() -> Response) -> Response {
 fn public_write(req: Request, path: List(String), ctx: Context) -> Response {
   let members = case req.method, path {
     http.Put, ["profile"] | http.Post, ["me", "profile"] -> True
+    http.Post, ["company"] -> True
     http.Post, ["notices", _, "going"] | http.Delete, ["notices", _, "going"] ->
       True
     http.Post, ["alternatives", _, "follow"]
@@ -417,6 +422,17 @@ fn api(req: Request, path: List(String), ctx: Context) -> Response {
           use profile <- to_publish(req, conn, who)
           atproto.publish_profile(req, conn, auth, ctx.pds(auth).put, profile)
         }
+        option.None -> error(404, "sign-in is off on this copy")
+      }
+    http.Get, ["company"] ->
+      case ctx.atproto {
+        option.Some(auth) -> company.get(req, conn, auth, ctx.pds(auth))
+        option.None -> error(404, "sign-in is off on this copy")
+      }
+    http.Post, ["company"] ->
+      case ctx.atproto {
+        option.Some(auth) ->
+          company.post(req, conn, auth, ctx.pds(auth), fill_profile(conn, who))
         option.None -> error(404, "sign-in is off on this copy")
       }
     http.Get, ["going"] -> going.list(req, conn, ctx.atproto)
@@ -660,6 +676,50 @@ fn put_profile(
         Error(e) -> error(500, e.message)
       }
     }
+  }
+}
+
+/// A saved company fills the viewer's working profile where it is empty:
+/// its legal name and NAICS codes, so Matches uses them at once. The
+/// sample is never filled in: a profile of their own is started instead.
+/// Nothing is published.
+fn fill_profile(
+  conn: sqlight.Connection,
+  who: Viewer,
+) -> fn(company_api.Company) -> Nil {
+  fn(c: company_api.Company) {
+    let start =
+      db.Partner(
+        did: db.local_did,
+        name: "",
+        capabilities: "",
+        naics: [],
+        certifications: [],
+        states: [],
+        first_contract: False,
+      )
+    let own = case profile_of(conn, who) {
+      Ok(#(p, True)) -> p
+      _ -> start
+    }
+    let filled =
+      db.Partner(
+        ..own,
+        name: case string.trim(own.name) {
+          "" -> string.slice(c.legal_name, 0, 200)
+          _ -> own.name
+        },
+        naics: case own.naics {
+          [] -> list.take(c.naics, 20)
+          _ -> own.naics
+        },
+      )
+    let _ = case who {
+      Member(did:, ..) -> db.save_member_profile(conn, did, filled, clock.now())
+      Owner -> db.save_profile(conn, db.Partner(..filled, did: db.local_did))
+      Visitor -> Ok(Nil)
+    }
+    Nil
   }
 }
 

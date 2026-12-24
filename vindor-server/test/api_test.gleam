@@ -17,6 +17,8 @@ import stand_in
 import vindor/alternatives
 import vindor/atproto/account
 import vindor/atproto/board
+import vindor/atproto/going
+import vindor/atproto/repo
 import vindor/candidates
 import vindor/db
 import vindor/embed/vectors
@@ -31,6 +33,7 @@ import vindor/stats/store as stats_store
 import vindor/web/router
 import vindor_core/api/account as account_api
 import vindor_core/api/alternatives as alternatives_api
+import vindor_core/api/company as company_api
 import vindor_core/api/going as going_api
 import vindor_core/api/matches
 import vindor_core/api/monitor
@@ -510,6 +513,153 @@ pub fn me_says_when_accounts_can_be_looked_up_from_outside_test() {
     )
   let found = read(ctx, get("/api/me"), account_api.me_decoder(default: True))
   assert found.public_accounts
+}
+
+// --- your company --------------------------------------------------------------
+
+/// A signed-in member's context, with `pds` standing in for their server.
+fn company_context(name: String, pds: going.Pds) -> router.Context {
+  let ctx = router.Context(..context(name), pds: fn(_) { pds })
+  let assert Some(auth) = ctx.atproto
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(Nil) =
+    stand_in.sign_in(conn, auth, "session-co", "did:plc:co", "acme.example")
+  let _ = sqlight.close(conn)
+  ctx
+}
+
+fn as_company_member(req: wisp.Request) -> wisp.Request {
+  simulate.cookie(req, "vindor_session", "session-co", wisp.Signed)
+}
+
+fn post_company(body: json.Json) -> wisp.Request {
+  simulate.request(http.Post, "/api/company")
+  |> simulate.json_body(body)
+  |> as_company_member
+}
+
+fn company_body(uei: String) -> json.Json {
+  json.object([
+    #("legal_name", json.string("  Acme Cabling LLC ")),
+    #("uei", json.string(uei)),
+    #("cage", json.string("1abc2")),
+    #("naics", json.array(["238210", " 541512"], json.string)),
+    #("website", json.string("acme.example")),
+  ])
+}
+
+/// Nothing saved yet reads back as no company; saving answers with the
+/// record's address, and fills the working profile's empty name and codes.
+pub fn a_company_saves_and_reads_back_test() {
+  let ctx = company_context("company", stand_in.pds())
+  let read_company = fn(req) { read(ctx, req, company_api.answer_decoder()) }
+  assert read_company(get("/api/company") |> as_company_member) == None
+
+  let assert Some(saved) =
+    read_company(post_company(company_body(" abcdefgh1234")))
+  assert saved
+    == company_api.Company(
+      legal_name: "Acme Cabling LLC",
+      uei: Some("ABCDEFGH1234"),
+      cage: Some("1ABC2"),
+      naics: ["238210", "541512"],
+      website: Some("https://acme.example"),
+      at_uri: Some("at://acme.example/io.vindor.bid.company/self"),
+    )
+  // The sample was not the owner's own, so a profile of theirs is started.
+  let profile = read(ctx, get("/api/profile"), matches.profile_decoder())
+  assert #(profile.name, profile.naics, profile.own)
+    == #("Acme Cabling LLC", ["238210", "541512"], True)
+}
+
+/// A saved record is read back from the member's server, field by field.
+pub fn a_saved_company_record_reads_back_from_the_members_server_test() {
+  let assert Ok(value) =
+    json.parse(
+      "{\"$type\":\"io.vindor.bid.company\",\"legalName\":\"Acme Cabling LLC\",
+        \"uei\":\"ABCDEFGH1234\",\"naics\":[\"238210\"],
+        \"createdAt\":\"2026-12-23T10:00:00Z\"}",
+      decode.dynamic,
+    )
+  let pds =
+    going.Pds(..stand_in.pds(), get: fn(session, collection, rkey) {
+      assert #(collection, rkey) == #("io.vindor.bid.company", "self")
+      Ok(#(
+        Some(repo.Stored(
+          uri: "at://did:plc:co/io.vindor.bid.company/self",
+          value:,
+        )),
+        session,
+      ))
+    })
+  let ctx = company_context("company-get", pds)
+  let found =
+    read(
+      ctx,
+      get("/api/company") |> as_company_member,
+      company_api.answer_decoder(),
+    )
+  assert found
+    == Some(company_api.Company(
+      legal_name: "Acme Cabling LLC",
+      uei: Some("ABCDEFGH1234"),
+      cage: None,
+      naics: ["238210"],
+      website: None,
+      at_uri: Some("at://acme.example/io.vindor.bid.company/self"),
+    ))
+}
+
+/// A bad UEI is refused in plain words before anything is written; so is a
+/// company with no name, and a visitor.
+pub fn a_bad_uei_is_refused_and_nothing_is_written_test() {
+  let pds =
+    going.Pds(..stand_in.pds(), put: fn(_, _, _, _) {
+      panic as "nothing should be written"
+    })
+  let ctx = company_context("company-bad", pds)
+  let refused = fn(req) {
+    let res = router.handle(req, ctx)
+    let assert Ok(message) =
+      json.parse(simulate.read_body(res), decode.at(["error"], decode.string))
+    #(res.status, message)
+  }
+  assert refused(post_company(company_body("ABCDEFGHI234")))
+    == #(400, "A UEI never uses the letters I or O.")
+  assert refused(post_company(company_body("ABCDEFGH123")))
+    == #(400, "A UEI is 12 letters and numbers; this one has 11.")
+  assert refused(post_company(json.object([#("legal_name", json.string(" "))])))
+    == #(400, "Your company's legal name is needed.")
+  assert router.handle(get("/api/company"), ctx).status == 401
+  let visitor =
+    simulate.request(http.Post, "/api/company")
+    |> simulate.json_body(company_body("ABCDEFGH1234"))
+  assert router.handle(visitor, ctx).status == 401
+}
+
+/// A sign-in from before the bid records were asked for is told to sign in
+/// again; a record the server finds invalid comes back in its own words.
+pub fn a_refused_company_write_says_what_to_do_test() {
+  let refusing = fn(reason) {
+    going.Pds(..stand_in.pds(), put: fn(_, _, _, _) { Error(reason) })
+  }
+  let status_and_message = fn(name, reason) {
+    let ctx = company_context(name, refusing(reason))
+    let res = router.handle(post_company(company_body("ABCDEFGH1234")), ctx)
+    let assert Ok(message) =
+      json.parse(simulate.read_body(res), decode.at(["error"], decode.string))
+    #(res.status, message)
+  }
+  assert status_and_message(
+      "company-scope",
+      "Your account's server refused the write: ScopeMissingError missing scope",
+    )
+    == #(403, "Sign in again to allow company records")
+  assert status_and_message(
+      "company-invalid",
+      "Your account's server refused the write: InvalidRecord legalName is too long",
+    )
+    == #(400, "legalName is too long")
 }
 
 // --- Stats --------------------------------------------------------------------

@@ -19,6 +19,8 @@ pub type Route {
   Stats(StatsRoute)
   /// The welcome card a first sign-in lands on: your new account.
   Welcome
+  /// After the welcome card: your company, saved as a record you own.
+  WelcomeCompany
   NotFound(path: String)
 }
 
@@ -99,6 +101,7 @@ pub fn parse(uri: Uri) -> Route {
     ["alternatives"] -> Alternatives
     ["alternatives", id] -> Alternative(id:)
     ["welcome"] -> Welcome
+    ["welcome", "company"] -> WelcomeCompany
     ["stats"] -> Stats(Overview)
     ["stats", "open-source"] -> Stats(OpenSource)
     ["stats", "sources"] -> Stats(Sources)
@@ -131,6 +134,7 @@ pub fn to_path(route: Route) -> String {
     Stats(ReviewItem(id:)) -> "/stats/review/" <> id
     Stats(Letting(ccsj:, date:)) -> "/stats/lettings/" <> ccsj <> "/" <> date
     Welcome -> "/welcome"
+    WelcomeCompany -> "/welcome/company"
     NotFound(path) -> path
   }
 }
