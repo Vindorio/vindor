@@ -53,8 +53,9 @@ Data repos and Statusphere guides:
 2. **Rookery's create form.** It has three fields (email, handle, password), as today. Its
    notes: "This account works in any AT Protocol app" and "Your handle is your name on the
    network… You can change it later; your account ID stays the same." Rookery 0.3.1.
-3. **Rookery's consent page.** A wildcard scope reads "all your bid records
-   (io.vindor.bid.*)" instead of `*`. Rookery 0.3.1.
+3. **Rookery's consent page.** Scopes with the same actions in one namespace read as one line:
+   "Create, change and delete your company, past performance, … records (io.vindor.bid)".
+   Rookery 0.3.1.
 4. **`/welcome`**, shown on the first sign-in only. It has:
    - the heading "Your account is ready";
    - the handle, and the account ID with a Copy button;
@@ -74,15 +75,17 @@ A local rookery uses its in-process PLC stand-in, so its DIDs don't resolve anyw
 | # | Step | Points |
 |---|---|---|
 | 1 | This PRD | 2 |
-| 2 | Rookery 0.3.1: create-form wording, wildcard consent wording | 2 |
+| 2 | Rookery 0.3.1: create-form wording, one consent line per namespace | 2 |
 | 3 | M1: front-door copy, bid scope, first sign-in to `/welcome`, the welcome card | 5 |
 | 4 | M2: UEI check (pure, in vindor-core), `GET`/`POST /api/company`, `/welcome/company` | 5 |
 | 5 | `make browser-check` walks sign-up → welcome → company; roadmap and status | 3 |
 
 ## Rules
 
-- The OAuth scope adds `io.vindor.bid.*`. The reader's Jetstream filter doesn't, because the
-  reader has no table for bid records.
+- The OAuth scope adds the six bid record types by full name (`io.vindor.bid.company` and so
+  on). Rookery, like the atproto permission spec, accepts only full names or a bare `*`, not
+  `io.vindor.bid.*`. The reader's Jetstream filter doesn't add them, because the reader has no
+  table for bid records.
 - A session that signed in before the scope changed is asked to sign in again. It doesn't get
   an error.
 - No price, rate or cost fields (`docs/roadmap.md`). Rookery's lexicons have none.
