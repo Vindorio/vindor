@@ -1,6 +1,6 @@
 # Sign-up starts with your own account
 
-Status: being built on branch `t484-onboarding` (started 2026-12-23) · Epic: `T484` · Rookery's
+Status: being built on branch `t484-onboarding` (started 2026-12-23; M1 and M2 built, browser check next) · Epic: `T484` · Rookery's
 records: `~/github/_gleam/rookery/docs/prd/bid-records.md` · Roadmap: `docs/roadmap.md`
 
 ## Why
