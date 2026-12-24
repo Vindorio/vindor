@@ -1369,7 +1369,7 @@ pub fn the_old_sites_addresses_answer_with_the_new_ones_test() {
   assert get("/notice/jan-1?from=reddit")
     == #(301, Ok("/notices/jan-1?from=reddit"))
   assert get("/trade/561720") == #(301, Ok("/trades/561720"))
-  assert get("/for-you") == #(301, Ok("/"))
+  assert get("/for-you") == #(301, Ok("/matches"))
   assert get("/join") == #(301, Ok("/"))
   // The old site's front page was the search. Here that is /find; the front
   // page of this site stays where it is.

@@ -4,6 +4,9 @@
 import gleam/uri.{type Uri}
 
 pub type Route {
+  /// The overview page at `/`. The server renders it: entering it loads the
+  /// page from the server instead of drawing a screen.
+  Home
   Matches
   Search
   /// Every notice you follow, by stage.
@@ -94,9 +97,10 @@ pub fn from_slug(text: String) -> Result(Problem, Nil) {
 
 pub fn parse(uri: Uri) -> Route {
   case uri.path_segments(uri.path) {
-    [] | ["matches"] -> Matches
+    [] -> Home
+    ["matches"] -> Matches
     ["search"] -> Search
-    // Pursuits and Monitor are hidden for now (T380): their paths go home.
+    // Pursuits and Monitor are hidden for now (T380): their paths go to Matches.
     ["pursuits"] | ["pursuits", _] | ["monitor"] -> Matches
     ["alternatives"] -> Alternatives
     ["alternatives", id] -> Alternative(id:)
@@ -119,7 +123,8 @@ pub fn parse(uri: Uri) -> Route {
 
 pub fn to_path(route: Route) -> String {
   case route {
-    Matches -> "/"
+    Home -> "/"
+    Matches -> "/matches"
     Search -> "/search"
     Pursuits -> "/pursuits"
     Pursuit(id:) -> "/pursuits/" <> id

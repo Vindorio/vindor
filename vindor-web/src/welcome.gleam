@@ -71,7 +71,7 @@ pub fn view(me: Me, public_accounts public_accounts: Bool) -> Element(msg) {
           button.link([attribute.href("/welcome/company")], [
             html.text("Next: add your company"),
           ]),
-          html.a([attribute.href("/")], [html.text("Skip for now")]),
+          html.a([attribute.href("/matches")], [html.text("Skip for now")]),
         ]),
       ]),
     ]),

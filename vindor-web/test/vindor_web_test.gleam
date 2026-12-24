@@ -33,6 +33,7 @@ pub fn route_round_trip_test() {
   let stats =
     list.map(route.problems, fn(problem) { route.Stats(route.Problem(problem)) })
   [
+    route.Home,
     route.Matches,
     route.Search,
     route.Alternatives,
@@ -48,6 +49,14 @@ pub fn route_round_trip_test() {
   |> list.each(fn(r) {
     assert parse(route.to_path(r)) == r
   })
+}
+
+/// `/` is the server's overview page; Matches lives at `/matches`.
+pub fn the_root_is_home_and_matches_lives_at_its_own_path_test() {
+  assert parse("/") == route.Home
+  assert parse("/matches") == route.Matches
+  assert route.to_path(route.Home) == "/"
+  assert route.to_path(route.Matches) == "/matches"
 }
 
 /// Pursuits and Monitor are hidden for now: their old paths land on Matches.
@@ -116,6 +125,7 @@ pub fn the_company_form_checks_the_uei_and_shows_the_receipt_test() {
     "Saved to your account: <code class=\"welcome-did\">at://acme.example/io.vindor.bid.company/self</code>",
   )
   assert string.contains(receipt, "Go to Matches")
+  assert string.contains(receipt, "href=\"/matches\"")
 }
 
 /// A deadline reads in words, and a move's button says which way it goes.

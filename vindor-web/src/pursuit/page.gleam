@@ -382,7 +382,7 @@ fn list_view(model: Model) -> Element(Msg) {
         kit.panel("Nothing tracked yet.", [
           html.p([], [
             html.text("Press Track on a notice in "),
-            html.a([attribute.href("/")], [html.text("Matches")]),
+            html.a([attribute.href("/matches")], [html.text("Matches")]),
             html.text(" or "),
             html.a([attribute.href("/search")], [html.text("Search")]),
             html.text(

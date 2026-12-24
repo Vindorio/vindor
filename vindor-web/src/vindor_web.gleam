@@ -189,8 +189,14 @@ fn blank_draft() -> Draft {
 }
 
 fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
+  // The server renders `/` itself. If this page is ever served there, it
+  // starts on Matches rather than reloading `/` forever.
   let first = case modem.initial_uri() {
-    Ok(uri) -> route.parse(uri)
+    Ok(uri) ->
+      case route.parse(uri) {
+        route.Home -> route.Matches
+        other -> other
+      }
     Error(Nil) -> route.Matches
   }
   let #(model, entered) =
@@ -254,6 +260,11 @@ pub fn asks_for_business(
 /// Stats must not run the matches: that calls Jev.
 fn enter(model: Model) -> #(Model, Effect(Msg)) {
   case model.route {
+    // The overview at `/` is the server's page: the browser fetches it.
+    route.Home -> #(
+      model,
+      modem.load(gleam_uri.Uri(..gleam_uri.empty, path: "/")),
+    )
     route.Matches -> {
       // On the public copy a profile saved in this browser comes first: the
       // server isn't asked for one.
@@ -853,6 +864,7 @@ fn view(model: Model) -> Element(Msg) {
     main: [
       account_note(model),
       case model.route {
+        route.Home -> element.none()
         route.Matches -> matches_view(model)
         route.Search -> search_view(model)
         route.Pursuits ->
@@ -944,10 +956,13 @@ fn status_line(model: Model) -> Element(Msg) {
 fn header(model: Model) -> List(Element(Msg)) {
   [
     html.a([class("brand"), attribute.href("/")], [
-      html.span(
-        [class("brand-mark"), attribute.attribute("aria-hidden", "true")],
-        [html.text("V")],
-      ),
+      html.img([
+        class("brand-mark"),
+        attribute.src("/assets/logo.svg"),
+        attribute.alt(""),
+        attribute.width(24),
+        attribute.height(24),
+      ]),
       html.span([class("brand-name")], [html.text("Vindor")]),
     ]),
     html.div([class("shell-account")], account(model)),
@@ -1129,7 +1144,9 @@ fn signed_in_only(model: Model, page: fn(Me) -> Element(Msg)) -> Element(Msg) {
               False ->
                 html.p([], [
                   html.text("Sign-in is off on this copy. "),
-                  html.a([attribute.href("/")], [html.text("Go to Matches")]),
+                  html.a([attribute.href("/matches")], [
+                    html.text("Go to Matches"),
+                  ]),
                   html.text("."),
                 ])
             },
@@ -1146,7 +1163,7 @@ fn not_found(path: String) -> Element(Msg) {
       alert.title([], [html.text("There is no page at " <> path)]),
       alert.content([], [
         html.p([], [
-          html.a([attribute.href("/")], [html.text("Go to your matches")]),
+          html.a([attribute.href("/matches")], [html.text("Go to your matches")]),
           html.text(" or "),
           html.a([attribute.href("/stats")], [html.text("open Stats")]),
           html.text("."),
@@ -1497,7 +1514,7 @@ fn track_button(id: String, state: Following) -> Element(Msg) {
 
 /// The colour of a route, as a ui_system role: prime is the primary blue,
 /// team the warning amber (a go, with a condition), pass the neutral greys.
-/// The magenta accent stays for Jev's answer.
+/// Jev's answer takes the primary blue too (app.css overrides the accent).
 fn route_role(route: String) -> attribute.Attribute(msg) {
   case route {
     "prime" -> role.primary()

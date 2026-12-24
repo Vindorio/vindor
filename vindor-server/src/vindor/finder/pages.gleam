@@ -746,12 +746,14 @@ pub fn layout(
         <> "\">\n"
       None -> ""
     },
+    "<link rel=\"icon\" href=\"/assets/logo.svg\" type=\"image/svg+xml\">\n",
+    "<link rel=\"apple-touch-icon\" href=\"/assets/logo-180.png\">\n",
     "<link href=\"/assets/ui_system.css\" rel=\"stylesheet\">\n",
     "<link href=\"/assets/app.css\" rel=\"stylesheet\">\n",
     "<link href=\"/assets/css/pages.css\" rel=\"stylesheet\">\n",
     "</head>\n<body>\n<div class=\"shell\" data-ui-theme=\"light\" data-ui-radius=\"square\">\n",
-    "<header class=\"shell-header\"><a class=\"brand\" href=\"/\"><span class=\"brand-mark\" aria-hidden=\"true\">V</span><span class=\"brand-name\">Vindor</span></a>",
-    "<div class=\"shell-account\"><a href=\"/\">Sign in</a></div></header>\n",
+    "<header class=\"shell-header\"><a class=\"brand\" href=\"/\"><img class=\"brand-mark\" src=\"/assets/logo.svg\" alt=\"\" width=\"24\" height=\"24\"><span class=\"brand-name\">Vindor</span></a>",
+    "<div class=\"shell-account\"><a href=\"/matches\">Sign in</a></div></header>\n",
     sidebar(here),
     "<main class=\"shell-main page\">\n",
     body,
@@ -787,7 +789,7 @@ fn sidebar(here: String) -> String {
   string.concat([
     "<nav class=\"shell-sidebar\" aria-label=\"Sections\">\n",
     group("", "Find", [
-      link("/", "Matches"),
+      link("/matches", "Matches"),
       link("/search", "Search"),
       link("/alternatives", "Open alternatives"),
     ]),

@@ -27,8 +27,9 @@ phone width it signs in to the same account with its email and password
 (landing where it started, not on the welcome card again), publishes a
 changed profile, and waits for that to come back.
 
-Signed out, the front page offers "Create your company's account".
-That is 19 steps at the desktop width and 16 at the phone width.
+Signed out, / is the overview page (on both servers): its heading, the
+buttons for how sign-in is set up, today's count and one notice in full; signed in, / goes to /matches, where the app is.
+That is 22 steps at the desktop width and 19 at the phone width.
 
 A step fails when words that should be on the page are not, when the page
 logs an error, when it scrolls sideways, or when the top bar hides a tab.
@@ -323,7 +324,7 @@ class Walk:
             time.sleep(0.2)
 
     def app_screens(self):
-        self.go("/")
+        self.go("/matches")
         self.shows("What to go after")
         # A browser with no business kept asks for one; the sample will do.
         if self.asked_or_matched():
@@ -334,7 +335,7 @@ class Walk:
             ("Stats", "Six questions public data can answer"),
             ("Matches", "What to go after"),
         ]:
-            self.b.click(".shell-sidebar .shell-link[href='%s']" % {"Matches": "/"}.get(tab, "/" + tab.lower()))
+            self.b.click(".shell-sidebar .shell-link[href='%s']" % {"Matches": "/matches"}.get(tab, "/" + tab.lower()))
             self.shows(words)
             self.page_is_sound()
 
@@ -375,9 +376,9 @@ class Walk:
         if not self.public:
             raise Skip("no public copy: the check did not start one")
         # The first width leaves a business kept: start this one empty too.
-        self.b.go(self.public + "/")
+        self.b.go(self.public + "/matches")
         self.b.js("localStorage.clear()")
-        self.b.go(self.public + "/")
+        self.b.go(self.public + "/matches")
         self.shows(ASKS, "Try it with a sample business")
         self.lacks("CLOSEST NOTICES", "Closest notices")
         self.b.type("#profile-name", "Harbor Data Works")
@@ -390,7 +391,7 @@ class Walk:
         self.b.wait_for(self.public_matched())
         self.in_bar("Harbor Data Works")
         # Reload: the business comes back from the browser.
-        self.b.go(self.public + "/")
+        self.b.go(self.public + "/matches")
         self.b.wait_for(self.public_matched())
         self.in_bar("Harbor Data Works")
         self.lacks(ASKS)
@@ -419,6 +420,10 @@ class Walk:
         if "/dev/sign-in" in self.b.url():
             raise Skip("not a dev server: there is no /dev/sign-in here")
         self.shows("@" + MEMBER, "Sign out", "Publish profile")
+        # Signed in, the overview page at / sends you straight to Matches.
+        self.go("/")
+        self.arrives("/matches")
+        self.shows("@" + MEMBER, "What to go after")
 
     def signed_in(self):
         if "@" + MEMBER not in self.b.text():
@@ -501,9 +506,73 @@ class Walk:
         self.b.click(text="Sign out")
         self.shows("Sign in", "Create your company's account")
         self.lacks("@" + MEMBER)
-        # The front page, signed out, offers a new account.
-        self.go("/")
+        # Matches, signed out, offers a new account.
+        self.go("/matches")
         self.shows("Create your company's account")
+
+    # --- the overview page, signed out -----------------------------------------
+
+    def landing(self):
+        """The overview page at /, signed out: the heading, the buttons for
+        how sign-in is set up, today's count, and one notice in full; then
+        the public copy's. (gleam dev turns sign-in on for both; with it off,
+        the page shows the other pair of buttons, and this checks those.)"""
+        self.go("/")
+        if urllib.parse.urlparse(self.b.url()).path != "/":
+            raise BrowserError("signed out, / went to %s" % self.b.url())
+        self.landing_page(self.site, signin=self.rookery is not None or bool(self.b.find(".landing-signin")))
+        if self.public:
+            self.b.go(self.public + "/")
+            self.landing_page(self.public, signin=bool(self.b.find(".landing-signin")))
+            self.page_is_sound()
+            self.go("/")
+
+    def landing_page(self, site, signin):
+        h1 = self.b.text_of(self.b.one("h1"))
+        if "SAM.gov tells you a contract exists. Vindor tells you whether to bid, team up or pass." not in h1:
+            raise BrowserError("the overview page's heading is %r" % h1)
+        hero = self.b.one(".landing-hero")
+        if signin:
+            self.b.one(".landing-bar .landing-signin button")
+            link = self.b.text_of(self.b.one(".landing-bar a[href^='/oauth/login']"))
+            if link != "Sign in":
+                raise BrowserError("the overview page's bar says %r, not Sign in" % link)
+            self.b.one(text="Create your company's account", within=hero)
+            self.b.one(text="See today's matches", within=hero)
+            self.lacks("Company accounts open on vindor.io soon.")
+        else:
+            self.b.one(text="See today's matches", within=hero)
+            self.b.one(text="Find contracts you can win", within=hero)
+            self.shows("Company accounts open on vindor.io soon.")
+            if self.b.find(".landing-signin"):
+                raise BrowserError("sign-in is off, yet %s/ offers a new account" % site)
+        if self.width < 600:
+            sizes = self.b.js(
+                "return [document.documentElement.scrollWidth, document.documentElement.clientWidth]"
+            )
+            if sizes[0] > sizes[1]:
+                raise BrowserError("the overview page scrolls sideways: %d px in %d" % tuple(sizes))
+        with urllib.request.urlopen(site + "/assets/logo.svg", timeout=10) as r:
+            kind = r.headers.get("content-type", "")
+            if r.status != 200 or "image/svg+xml" not in kind:
+                raise BrowserError("%s/assets/logo.svg: %d %s" % (site, r.status, kind))
+        with urllib.request.urlopen(site + "/api/status", timeout=10) as r:
+            contracts = json.load(r).get("contracts")
+        live = self.b.text_of(self.b.one(".landing-live"))
+        if contracts == 0:
+            if "The first file of the day is loading." not in live:
+                raise BrowserError("no open notices, yet the live band says %r" % live)
+            return
+        found = re.search(r"([\d,]+) open federal contracts", live)
+        if not found or int(found.group(1).replace(",", "")) < 1:
+            raise BrowserError("the live band has no count of open contracts: %r" % live)
+        try:
+            link = self.b.one("a.ui-button[href^='/notices/']")
+        except BrowserError:
+            raise BrowserError("%d open notices, yet no 'One notice, in full'" % contracts)
+        if self.b.text_of(link) != "Read the whole notice":
+            raise BrowserError("the showcase link says %r" % self.b.text_of(link))
+        self.shows("One notice, in full")
 
     # --- a real Vindor account, on rookery --------------------------------------
 
@@ -512,7 +581,7 @@ class Walk:
             raise Skip("no rookery: the check did not start one")
 
     def to_rookery(self, button):
-        self.go("/")
+        self.go("/matches")
         self.b.click(text=button)
         self.arrives(self.rookery + "/oauth/authorize")
 
@@ -624,7 +693,7 @@ class Walk:
             raise Skip("not signed in with the rookery account")
         # The sign-up ends on the welcome pages; the profile is on Matches.
         if urllib.parse.urlparse(self.b.url()).path.startswith("/welcome"):
-            self.go("/")
+            self.go("/matches")
             try:
                 self.b.wait_for("@" + self.handle)
             except BrowserError:
@@ -712,6 +781,7 @@ class Walk:
         self.step("9b pursuit: track a notice, read its checklist, tick an item", self.pursuit)
         self.step("10 profile: save your own, publish it", self.profile)
         self.step("11 sign out", self.sign_out)
+        self.step("11b landing: the overview page at /, signed out", self.landing)
         # The first width makes the account; the second signs in to it.
         if not self.made:
             self.made = True
