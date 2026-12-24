@@ -11,7 +11,9 @@
 ////
 //// A signed-in member can follow an entry, or offer to team up to bid on
 //// it: a public `io.vindor.alternatives.follow` record in their own atproto
-//// repository, which the server writes for them.
+//// repository, which the server writes for them. Above the list, a
+//// signed-in member sees what is new on the entries they follow: a new event
+//// in the record, or a contract coming up for rebid.
 
 import gleam/int
 import gleam/json
@@ -35,8 +37,9 @@ import ui_system/icon
 import ui_system/layout/stack
 import ui_system/role
 import vindor_core/api/alternatives.{
-  type Alternative, type Award, type Event, type Listing, type Shown,
-  type Source, listing_decoder, shown_decoder,
+  type Alternative, type Award, type Event, type Listing, type News,
+  type NewsList, type Shown, type Source, NewEvent, RebidWindow, listing_decoder,
+  news_list_decoder, shown_decoder,
 }
 
 /// Where to suggest an entry when the feed does not name its own site.
@@ -58,11 +61,21 @@ pub type Model {
     busy: Bool,
     /// Why the last of those failed, in the server's words.
     error: String,
+    /// What is new on the entries the member follows, newest first. Empty
+    /// when signed out or when it could not be loaded.
+    news: List(News),
   )
 }
 
 pub fn init() -> Model {
-  Model(list: NotAsked, tag: None, entry: NotAsked, busy: False, error: "")
+  Model(
+    list: NotAsked,
+    tag: None,
+    entry: NotAsked,
+    busy: False,
+    error: "",
+    news: [],
+  )
 }
 
 /// Who is looking, for the Follow and Team up buttons.
@@ -73,20 +86,33 @@ pub type Signin {
   SignedIn
 }
 
-/// Load the list (`None`) or one entry. The list is kept once loaded.
-pub fn enter(model: Model, id: Option(String)) -> #(Model, Effect(Msg)) {
+/// Load the list (`None`) or one entry. The list is kept once loaded; a
+/// signed-in member's news is asked for each time the list is shown.
+pub fn enter(
+  model: Model,
+  id: Option(String),
+  signin: Signin,
+) -> #(Model, Effect(Msg)) {
   case id {
-    None ->
+    None -> {
+      let news = case signin {
+        SignedIn -> load_news()
+        SigninOff | SignedOut -> effect.none()
+      }
       case model.list {
-        Loaded(_) -> #(model, effect.none())
+        Loaded(_) -> #(model, news)
         _ -> #(
           Model(..model, list: Loading),
-          rsvp.get(
-            "/api/alternatives",
-            rsvp.expect_json(listing_decoder(), ApiReturnedList),
-          ),
+          effect.batch([
+            rsvp.get(
+              "/api/alternatives",
+              rsvp.expect_json(listing_decoder(), ApiReturnedList),
+            ),
+            news,
+          ]),
         )
       }
+    }
     Some(id) -> #(
       Model(..model, entry: Loading, error: ""),
       rsvp.get(
@@ -95,6 +121,14 @@ pub fn enter(model: Model, id: Option(String)) -> #(Model, Effect(Msg)) {
       ),
     )
   }
+}
+
+/// Ask for what is new on the entries the signed-in member follows.
+pub fn load_news() -> Effect(Msg) {
+  rsvp.get(
+    "/api/alternatives/news",
+    rsvp.expect_json(news_list_decoder(), ApiReturnedNews),
+  )
 }
 
 // --- update -----------------------------------------------------------------
@@ -108,6 +142,7 @@ pub type Msg {
   /// withdraw it.
   UserClickedIntent(id: String, intent: String, on: Bool)
   ApiIntent(Result(Shown, rsvp.Error(String)))
+  ApiReturnedNews(Result(NewsList, rsvp.Error(String)))
 }
 
 pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
@@ -172,6 +207,12 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       Model(..model, busy: False, error: describe(e)),
       effect.none(),
     )
+    ApiReturnedNews(Ok(news)) -> #(
+      Model(..model, news: news.items),
+      effect.none(),
+    )
+    // No news is shown rather than an error: the list still works.
+    ApiReturnedNews(Error(_)) -> #(Model(..model, news: []), effect.none())
   }
 }
 
@@ -220,6 +261,22 @@ pub fn awards_text(awards: List(Award)) -> String {
   }
 }
 
+/// One piece of news in words: "Outage: down a week" for an event, or
+/// "Contract P1 ends 2027-12-31, 6 to 18 months out: a rebid is likely".
+pub fn news_line(news: News) -> String {
+  case news.what {
+    NewEvent(event) -> kind_words(event.kind) <> ": " <> event.text
+    RebidWindow(award) ->
+      "Contract "
+      <> award.piid
+      <> case award.current_end {
+        Some(date) -> " ends " <> date <> ", 6 to 18 months out"
+        None -> " ends in 6 to 18 months"
+      }
+      <> ": a rebid is likely"
+  }
+}
+
 /// Where to suggest a new entry: the feed's own site, or the default one.
 pub fn suggest_url(site: String) -> String {
   case site {
@@ -236,12 +293,12 @@ pub fn suggest_url(site: String) -> String {
 
 pub fn view(model: Model, id: Option(String), signin: Signin) -> Element(Msg) {
   case id {
-    None -> list_view(model)
+    None -> list_view(model, signin)
     Some(_) -> entry_view(model, signin)
   }
 }
 
-fn list_view(model: Model) -> Element(Msg) {
+fn list_view(model: Model, signin: Signin) -> Element(Msg) {
   stack.of(html.main, [class("alternatives"), stack.relaxed()], [
     kit.page_head(
       "Find",
@@ -249,6 +306,10 @@ fn list_view(model: Model) -> Element(Msg) {
       "Government software that failed, who sold it when a source names them, and open-source projects that could replace it. From We Could've Built That; data CC BY 4.0.",
       [],
     ),
+    case signin {
+      SignedIn -> news_panel(model.news)
+      SigninOff | SignedOut -> element.none()
+    },
     case model.list {
       NotAsked | Loading -> loading()
       Failed(why) -> problem(why)
@@ -274,6 +335,36 @@ fn list_view(model: Model) -> Element(Msg) {
         }
     },
   ])
+}
+
+/// The newest news on the entries the member follows, at most ten; nothing
+/// at all when there is none.
+pub fn news_panel(news: List(News)) -> Element(Msg) {
+  case news {
+    [] -> element.none()
+    _ ->
+      kit.panel("New on what you follow", [
+        html.ul(
+          [class("alternatives-news")],
+          list.take(news, 10)
+            |> list.map(fn(item) {
+              html.li([class("alternatives-news-item")], [
+                html.p([class("alternatives-event-head")], [
+                  html.span([class("alternatives-event-date")], [
+                    html.text(item.found),
+                  ]),
+                  html.a([attribute.href("/alternatives/" <> item.entry)], [
+                    html.text(item.title),
+                  ]),
+                ]),
+                html.p([class("alternatives-event-text")], [
+                  html.text(news_line(item)),
+                ]),
+              ])
+            }),
+        ),
+      ])
+  }
 }
 
 /// One button per tag; the picked one is solid ink.

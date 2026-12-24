@@ -12,6 +12,9 @@
 //// PUT  /api/pursuits/<id>               {"stage": …} or the facts
 //// POST /api/pursuits/<id>/notes         {"text": …}
 //// DELETE /api/pursuits/<id>             stop tracking (only at Tracking)
+//// GET  /api/pursuits/<id>/guide?at=N    the next step and checklist right after event N
+//// POST /api/pursuits/<id>/guide         read the notice for the checklist (Jev, or the rules)
+//// POST /api/pursuits/<id>/checklist     {"item": …, "done": true} tick an item
 //// POST /api/jev/ping                    one uncached question, to test the key
 //// POST /api/jev/cache/clear             forget Jev's cached answers
 //// POST /api/fake/<mode>                 set the fake feature: healthy | slow | flaky | failing
@@ -28,6 +31,8 @@
 ////                                       the old site's addresses: 301 to where they live now
 //// GET  /api/stats/…                     the Stats screens: see `vindor/stats/api`
 //// GET  /api/alternatives                the open-alternatives feed, with each company's live awards
+//// GET  /api/alternatives/news          what is new on the entries the signed-in member
+////                                       follows: see `vindor/alternatives/news`
 //// GET  /api/alternatives/<id>           one entry of it: see `vindor/alternatives`
 //// POST, DELETE /api/alternatives/<id>/follow   follow it, or stop: see `vindor/atproto/follow`
 //// POST, DELETE /api/alternatives/<id>/team     offer to team up on it, or withdraw the offer
@@ -67,6 +72,7 @@ import sqlight
 import vindor/alerts/alert
 import vindor/alerts/mailer
 import vindor/alternatives
+import vindor/alternatives/news
 import vindor/atproto/account as atproto
 import vindor/atproto/company
 import vindor/atproto/follow
@@ -92,6 +98,7 @@ import vindor/web/unsubscribe
 import vindor_core/api/alternatives as alternatives_api
 import vindor_core/api/company as company_api
 import vindor_core/api/open_candidates as open_candidates_api
+import vindor_core/api/pursuit as pursuit_api
 import vindor_core/candidates as core_candidates
 import vindor_core/clock
 import wisp.{type Request, type Response}
@@ -470,6 +477,9 @@ fn api(req: Request, path: List(String), ctx: Context) -> Response {
     http.Put, ["pursuits", id] -> change_pursuit(req, conn, id)
     http.Post, ["pursuits", id, "notes"] -> add_note(req, conn, id)
     http.Delete, ["pursuits", id] -> untrack(conn, id)
+    http.Get, ["pursuits", id, "guide"] -> guide_at(req, conn, id)
+    http.Post, ["pursuits", id, "guide"] -> ask_guide(conn, id, ctx)
+    http.Post, ["pursuits", id, "checklist"] -> tick(req, conn, id)
     http.Post, ["jev", "cache", "clear"] -> clear_cache(conn)
     http.Post, ["fake", mode] ->
       case health.set_fake_mode(conn, mode) {
@@ -502,6 +512,21 @@ fn open_alternatives(
       |> alternatives_api.listing_to_json
       |> ok
     }
+    // Before `[id]`: news for the member, none for a visitor.
+    http.Get, ["news"] ->
+      case ctx.atproto {
+        option.None -> error(404, "sign-in is off on this copy")
+        option.Some(auth) -> {
+          use conn <- sqlight.with_connection(ctx.db_path)
+          let items = case atproto.current(req, conn, auth) {
+            option.Some(session) -> news.for_member(conn, session.did, 50)
+            option.None -> []
+          }
+          ok(
+            alternatives_api.news_list_to_json(alternatives_api.NewsList(items:)),
+          )
+        }
+      }
     http.Get, [id] -> {
       use conn <- sqlight.with_connection(ctx.db_path)
       let viewer =
@@ -1186,6 +1211,54 @@ fn add_note(req: Request, conn: sqlight.Connection, id: String) -> Response {
     Ok(Nil), Ok(found) -> ok(pursuit.detail_json(conn, found, clock.today()))
     Error(refusal), _ -> refused(refusal)
     _, Error(Nil) -> refused(pursuit.NotTracked)
+  }
+}
+
+/// The guide as it stood right after event `at` of the pursuit's history.
+fn guide_at(req: Request, conn: sqlight.Connection, id: String) -> Response {
+  case list.key_find(wisp.get_query(req), "at") |> result.try(int.parse) {
+    Ok(n) ->
+      case pursuit.guide_at(conn, id, n) {
+        Ok(guide) -> ok(pursuit_api.guide_to_json(guide))
+        Error(refusal) -> refused(refusal)
+      }
+    Error(Nil) -> error(400, "Say which event: ?at= and its number.")
+  }
+}
+
+/// Read the notice for the checklist: Jev when there is a key, the phrase
+/// rules when there is not. Only the owner's click asks; nothing else does.
+fn ask_guide(conn: sqlight.Connection, id: String, ctx: Context) -> Response {
+  case
+    pursuit.ask(conn, id, ctx.jev_key(), clock.now()),
+    pursuit.get(conn, id)
+  {
+    Ok(Nil), Ok(found) -> ok(pursuit.detail_json(conn, found, clock.today()))
+    Error(refusal), _ -> refused(refusal)
+    _, Error(Nil) -> refused(pursuit.NotTracked)
+  }
+}
+
+fn tick(req: Request, conn: sqlight.Connection, id: String) -> Response {
+  use body <- wisp.require_json(req)
+  let ticked =
+    decode.run(body, {
+      use item <- decode.field("item", decode.string)
+      use done <- decode.field("done", decode.bool)
+      decode.success(#(item, done))
+    })
+  case ticked {
+    Error(_) -> error(400, "Send the item and whether it is done.")
+    Ok(#(item, done)) ->
+      case
+        pursuit.tick(conn, id, item, done, clock.now()),
+        pursuit.get(conn, id)
+      {
+        Ok(Nil), Ok(found) ->
+          ok(pursuit.detail_json(conn, found, clock.today()))
+        Error(refusal), _ -> refused(refusal)
+        _, Error(Nil) -> refused(pursuit.NotTracked)
+      }
   }
 }
 

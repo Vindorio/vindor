@@ -13,3 +13,4 @@ data/
 node_modules/
 .claude/worktrees/
 __pycache__/
+deploy/rookery/rookery.env

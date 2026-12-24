@@ -776,6 +776,7 @@ fn problem_page(
       [] -> element.none()
       tables -> stack.stack([], list.map(tables, table_view))
     },
+    stack.stack([], list.map(page.readings, reading_view)),
     case page.matches {
       [] -> element.none()
       matches -> {
@@ -994,6 +995,47 @@ fn match_card(match: doc.Match, saving: String) -> Element(Msg) {
         ])
       False, _ ->
         card.footer([class("match-actions")], [answer("Undo", "none", False)])
+    },
+  ])
+}
+
+/// A model reading: its figures rest on labels a model gave, so the question
+/// and its options are printed as asked, with how far the labels go and how
+/// often a person agreed. No number on it is the model's.
+fn reading_view(reading: doc.Reading) -> Element(Msg) {
+  section(reading.title, [
+    html.p([], [
+      kit.badge("quiet", "", "Model reading"),
+      html.text(
+        " These figures use labels "
+        <> reading.model
+        <> " gave each item. Every dollar figure is computed from the bid tabs; the model only sorted the items.",
+      ),
+    ]),
+    html.div([class("entry-why")], [
+      eyebrow.eyebrow([], [html.text("The question, as asked")]),
+      html.p([], [html.text(reading.question)]),
+      html.dl(
+        [class("defs")],
+        list.flat_map(reading.options, fn(o) {
+          [html.dt([], [html.text(o.0)]), html.dd([], [html.text(o.1)])]
+        }),
+      ),
+    ]),
+    html.div([class("entry-why")], [
+      eyebrow.eyebrow([], [html.text("How far to trust it")]),
+      html.ul(
+        [],
+        list.map(reading.checks, fn(c) { html.li([], [html.text(c)]) }),
+      ),
+    ]),
+    case reading.figures {
+      [] -> element.none()
+      figures ->
+        html.div(
+          [class("figures")],
+          list.map(alone(figures, False), fn(f) { figure_view(f.0, f.1) }),
+        )
     },
   ])
 }

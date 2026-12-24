@@ -8,8 +8,8 @@ Written by `make eval-names`. The rules are in [`prd/model-evals.md`](prd/model-
 
 | Contender | Pairs | Accuracy | Brier | Unsettled | Calibrated | Tokens | Dollars | Mean ms | Clears the bar |
 |---|---|---|---|---|---|---|---|---|---|
-| blink-8m-cosine | 200 | 65.0% | 0.214 | 55 | no | 0 | $0.0000 | 0.0 | no |
-| gemma4-e2b | 200 | 75.5% | 0.199 | 4 | no | 19321 | $0.0000 | 575.2 | no |
+| blink-8m-cosine | 200 | 65.0% | 0.214 | 55 | no | 0 | $0.0000 | 0.1 | no |
+| gemma4-e2b | 200 | 75.0% | 0.201 | 4 | no | 19321 | $0.0000 | 1026.3 | no |
 | jev | 200 | 79.5% | 0.147 | 24 | no | 66930 | $0.0028 | 0.0 | no |
 | normalise | 200 | 63.0% | 0.236 | 76 | no | 0 | $0.0000 | 0.0 | no |
 | qwen3.5-4b | 200 | 74.0% | 0.244 | 0 | no | 20278 | $0.0000 | 1149.2 | no |
@@ -19,7 +19,7 @@ A same-UEI pair is the same entity by definition. A two-UEI pair is labelled dif
 ### Right answers by kind of pair
 
 - **blink-8m-cosine:** near 12/50, parent_child 18/30, random 20/20, rename 40/60, spelling 40/40
-- **gemma4-e2b:** near 31/50, parent_child 18/30, random 20/20, rename 42/60, spelling 40/40
+- **gemma4-e2b:** near 30/50, parent_child 18/30, random 20/20, rename 42/60, spelling 40/40
 - **jev:** near 48/50, parent_child 29/30, random 20/20, rename 27/60, spelling 35/40
 - **normalise:** near 18/50, parent_child 24/30, random 20/20, rename 24/60, spelling 40/40
 - **qwen3.5-4b:** near 50/50, parent_child 30/30, random 20/20, rename 12/60, spelling 36/40
@@ -40,10 +40,10 @@ A same-UEI pair is the same entity by definition. A two-UEI pair is labelled dif
 
 | Stated | Pairs | Mean stated | Observed same |
 |---|---|---|---|
-| 0.0% to 20.0% | 82 | 2.8% | 22.0% |
-| 20.0% to 40.0% | 5 | 28.0% | 0.0% |
+| 0.0% to 20.0% | 81 | 3.1% | 22.2% |
+| 20.0% to 40.0% | 5 | 24.0% | 0.0% |
 | 40.0% to 60.0% | 4 | 55.0% | 25.0% |
-| 60.0% to 80.0% | 2 | 75.0% | 0.0% |
+| 60.0% to 80.0% | 3 | 75.0% | 0.0% |
 | 80.0% to 100.0% | 107 | 90.5% | 75.7% |
 
 **jev**
@@ -124,8 +124,8 @@ No threshold reaches 95.0% while handing on 20.0% or less.
 | 0.75 | 16.0% | 144/168 | 83.0% |
 | 0.80 | 25.0% | 130/150 | 82.0% |
 | 0.85 | 32.0% | 120/136 | 81.5% |
-| 0.90 | 45.0% | 98/110 | 77.0% |
-| 0.95 | 79.0% | 36/42 | 75.5% |
+| 0.90 | 45.0% | 98/110 | 76.5% |
+| 0.95 | 79.0% | 36/42 | 75.0% |
 
 No threshold reaches 95.0% while handing on 20.0% or less.
 

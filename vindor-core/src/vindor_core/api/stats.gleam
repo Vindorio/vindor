@@ -170,6 +170,21 @@ pub type Document {
     deferred: List(Review),
     /// Groups of names that may be one company, each for a person to answer.
     matches: List(Match),
+    /// Figures that rest on a model's labels, with the question it was asked.
+    readings: List(Reading),
+  )
+}
+
+/// A model reading: figures built on a model's labels, the question and
+/// options as asked, and sentences on how far the labels can be trusted.
+pub type Reading {
+  Reading(
+    title: String,
+    model: String,
+    question: String,
+    options: List(#(String, String)),
+    checks: List(String),
+    figures: List(Figure),
   )
 }
 
@@ -595,8 +610,35 @@ pub fn document_decoder() -> Decoder(Document) {
       ))
     }),
   )
+  use readings <- decode.field(
+    "readings",
+    decode.list({
+      use title <- decode.field("title", decode.string)
+      use model <- decode.field("model", decode.string)
+      use question <- decode.field("question", decode.string)
+      use options <- decode.field(
+        "options",
+        decode.list({
+          use name <- decode.field("name", decode.string)
+          use meaning <- decode.field("meaning", decode.string)
+          decode.success(#(name, meaning))
+        }),
+      )
+      use checks <- decode.field("checks", decode.list(decode.string))
+      use figures <- decode.field("figures", decode.list(figure_decoder()))
+      decode.success(Reading(
+        title:,
+        model:,
+        question:,
+        options:,
+        checks:,
+        figures:,
+      ))
+    }),
+  )
   decode.success(Document(
     matches:,
+    readings:,
     references:,
     slug:,
     title:,

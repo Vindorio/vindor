@@ -15,3 +15,43 @@
 {"contract": "224e795a23c5", "question": "capability_statement", "expect": true, "why": "The office is seeking capability statements from qualified businesses."}
 {"contract": "6a73c84a50ec", "question": "software", "expect": true, "why": "Staff to maintain a mission planning software tool."}
 {"contract": "733942773e28", "question": "capability_statement", "expect": true, "why": "Hard case: it refuses generic capability statements but requires a response describing capabilities specific to the work."}
+{"contract": "b69e9f8af6bc", "question": "sole_source", "expect": false, "why": "Brand name mandatory, but 'all responsible sources may submit a quotation'."}
+{"contract": "b69e9f8af6bc", "question": "software", "expect": false, "why": "Buys eight pump assemblies for the Coast Guard."}
+{"contract": "b69e9f8af6bc", "question": "onsite", "expect": false, "why": "A parts purchase; nothing is done in person at a site."}
+{"contract": "38483650fc8a", "question": "past_performance", "expect": true, "why": "Best value weighs 'technical acceptability, past performance, and other factors'."}
+{"contract": "38483650fc8a", "question": "sole_source", "expect": false, "why": "A small-business set-aside RFQ open to quotes; only a boilerplate line mentions not competing."}
+{"contract": "d8ac6ae5c051", "question": "onsite", "expect": true, "why": "Design-build of a pneumatic tube system in Building 110 at the Hampton VA."}
+{"contract": "d8ac6ae5c051", "question": "clearance", "expect": false, "why": "Construction at a VA hospital; no clearance is mentioned."}
+{"contract": "18b60fa6d4ee", "question": "clearance", "expect": true, "why": "TS/SCI access and a Top Secret facility clearance are required."}
+{"contract": "18b60fa6d4ee", "question": "software", "expect": false, "why": "Program management, budget and administrative support for a helicopter office."}
+{"contract": "c4862b27e808", "question": "clearance", "expect": true, "why": "'A Secret Facility Clearance Level is required.'"}
+{"contract": "c4862b27e808", "question": "onsite", "expect": true, "why": "Performance at government sites in St. Inigoes and Patuxent River, Maryland."}
+{"contract": "c4862b27e808", "question": "past_performance", "expect": false, "why": "The notice describes the work and the clearance; it never asks for past performance."}
+{"contract": "491be3348338", "question": "clearance", "expect": false, "why": "Only customs clearance for shipping to Japan, not a security clearance."}
+{"contract": "491be3348338", "question": "software", "expect": false, "why": "Buys ninety steel concrete paving forms."}
+{"contract": "aae0301ba1cb", "question": "capability_statement", "expect": true, "why": "Invites a Capabilities Statement of no more than 10 pages."}
+{"contract": "aae0301ba1cb", "question": "past_performance", "expect": true, "why": "The narrative must show 'past performance, and specific experience performing tasks similar'."}
+{"contract": "8f2f33b8cbc0", "question": "past_performance", "expect": true, "why": "Trade-off weighs 'technical capability, past performance, and cost/price'."}
+{"contract": "8f2f33b8cbc0", "question": "sole_source", "expect": false, "why": "Names the incumbent, but any SeaPort small business may propose."}
+{"contract": "8f2f33b8cbc0", "question": "capability_statement", "expect": false, "why": "A solicitation for offers from SeaPort holders, not a request for capability statements."}
+{"contract": "1992f05a9cf2", "question": "past_performance", "expect": true, "why": "Asks for an SF-330 and a Past Performance Questionnaire."}
+{"contract": "1992f05a9cf2", "question": "clearance", "expect": false, "why": "A-E design for a hangar in Alaska; no clearance is mentioned."}
+{"contract": "9ce007d3ceb8", "question": "software", "expect": true, "why": "Maintenance of a comptroller software tool, aimed at custom computer programming firms."}
+{"contract": "9ce007d3ceb8", "question": "capability_statement", "expect": true, "why": "Asks respondents to submit 'your company's capabilities statement'."}
+{"contract": "8c1636c4e92e", "question": "onsite", "expect": false, "why": "An RFI about housing-matching capabilities; it names no place where work is done."}
+{"contract": "122d53899923", "question": "capability_statement", "expect": true, "why": "'The Government welcomes qualifications and capability statements from all qualified entities.'"}
+{"contract": "122d53899923", "question": "past_performance", "expect": false, "why": "Welcomes responses 'regardless of federal construction experience'."}
+{"contract": "122d53899923", "question": "onsite", "expect": true, "why": "Renovation of named buildings at Minot Air Force Base."}
+{"contract": "ae9341b336f7", "question": "capability_statement", "expect": true, "why": "'Interested firms are requested to submit a capability statement.'"}
+{"contract": "6970d60143ea", "question": "capability_statement", "expect": false, "why": "A presolicitation notice; 'no response is required at this time'."}
+{"contract": "6970d60143ea", "question": "sole_source", "expect": false, "why": "Multiple BPAs, with task orders competed among the awardees."}
+{"contract": "a0aeaa7ebde9", "question": "sole_source", "expect": false, "why": "Single-award contracts, but solicited full and open with up to three awards per lot."}
+{"contract": "cf7f1ebcc82c", "question": "sole_source", "expect": true, "why": "'This is a sole source action to Telos, Corp.'"}
+{"contract": "cf7f1ebcc82c", "question": "software", "expect": false, "why": "Buys subscription licences, which the question excludes."}
+{"contract": "d1ef20edf14b", "question": "sole_source", "expect": true, "why": "Intends to award on a sole-source basis to AeroVironment."}
+{"contract": "d1ef20edf14b", "question": "software", "expect": true, "why": "Software maintenance, cybersecurity updates and remediation of the SPOTR baseline."}
+{"contract": "2a00e10a8648", "question": "sole_source", "expect": true, "why": "A sole-source delivery order to Raytheon under FAR 6.302-1."}
+{"contract": "848648c50ba3", "question": "sole_source", "expect": true, "why": "Sole source to Nortek USA for compatibility with existing buoys."}
+{"contract": "848648c50ba3", "question": "software", "expect": false, "why": "Buys two current sensors."}
+{"contract": "195e8490b262", "question": "software", "expect": true, "why": "Builds four enhancements to the NIH visitor badging application, under custom programming."}
+{"contract": "fcc667f6b751", "question": "software", "expect": true, "why": "Software development, testing and code enhancements for future AMS builds."}

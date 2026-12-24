@@ -26,7 +26,7 @@ DB = vindor-server/vindor.db
 # Where a checkout of ui_system is, for `make ui-css` and `make vendor-ui`.
 UI_SYSTEM ?= $(HOME)/github/_gleam/ui_system
 
-.PHONY: import-unsubscribes run dev model client ui-css vendor-ui test eval eval-names key data reset pull ingest alert daily leads leads-go candidates-read candidates-read-go stats-data stats-suggest replay backfill import-log picks numbers sources graph graph-vectors graph-neighbours graph-neighbours-fresh graph-check graph-pack browser-check
+.PHONY: import-unsubscribes run dev model client ui-css vendor-ui test eval eval-names eval-guide key data reset pull ingest alert daily leads leads-go candidates-read candidates-read-go stats-data stats-suggest stats-timing stats-timing-go stats-timing-check replay backfill import-log picks numbers sources graph graph-vectors graph-neighbours graph-neighbours-fresh graph-check graph-pack browser-check
 
 run: $(MODEL) $(BUNDLE)
 	cd vindor-server && $(GLEAM) run
@@ -83,7 +83,9 @@ ROOKERY_DATA ?= $(CURDIR)/vindor-server/build/rookery
 dev: $(MODEL) $(BUNDLE)
 	ROOKERY_DIR="$(ROOKERY_DIR)" ROOKERY_DATA="$(ROOKERY_DATA)" GLEAM="$(GLEAM)" scripts/dev.sh
 
-# Score the rules, and Jev when there is a key, against priv/eval/golden.jsonl.
+# The route and notice-question evals (priv/eval/golden.jsonl, notices.jsonl):
+# the rules, Jev when there is a key, and the models on this computer named by
+# VINDOR_LOCAL_ENDPOINT and VINDOR_LOCAL_MODELS. Scores go to docs/eval-report-tasks.md.
 eval: $(MODEL)
 	cd vindor-server && $(GLEAM) run -m vindor/matching/eval
 
@@ -92,6 +94,11 @@ eval: $(MODEL)
 # model on this computer when VINDOR_LOCAL_ENDPOINT and VINDOR_LOCAL_MODELS are set.
 eval-names: $(MODEL)
 	cd vindor-server && $(GLEAM) run -m vindor/matching/eval/names
+
+# The checklist eval: the phrase rules against priv/eval/requirements.jsonl, and
+# what asking Jev would cost. Jev is asked only with JEV=1 and a key.
+eval-guide: $(MODEL)
+	cd vindor-server && $(GLEAM) run -m vindor/matching/eval/requirements
 
 # Save the Jev key that is on the clipboard to .env, then check it works.
 key:
@@ -224,3 +231,18 @@ stats-data:
 # card's suggestion. A guess: it changes no number.
 stats-suggest:
 	cd vindor-server && $(GLEAM) run -m vindor/stats/suggest
+
+# When in the job each pay item's work is mostly done, as a model reads its description: a dry
+# run that says how many items would be asked and what it would cost, and sends nothing.
+stats-timing:
+	cd vindor-server && $(GLEAM) run -m vindor/stats/timing
+
+# Ask Jev (or, with VINDOR_JEV_ENDPOINT set, a model on this computer) and keep the labels. Shown
+# on the unbalanced bidding page as a model reading. Refused above VINDOR_TIMING_MAX_USD (0.25).
+stats-timing-go:
+	cd vindor-server && VINDOR_TIMING_GO=1 $(GLEAM) run -m vindor/stats/timing
+
+# Answer the same question by hand for a sample of the labelled items: the page shows how often
+# the model agrees with you.
+stats-timing-check:
+	cd vindor-server && $(GLEAM) run -m vindor/stats/timing_check
