@@ -59,21 +59,23 @@ pub fn record_landing(
   |> result.replace(Nil)
 }
 
-/// A member signed in. Only their first sign-in counts.
+/// A member signed in. Only their first sign-in counts: True when this was
+/// it (a new row), False when they had signed in before.
 pub fn record_signup(
   conn: Connection,
   did: String,
   source: String,
   now: String,
-) -> Result(Nil, sqlight.Error) {
+) -> Result(Bool, sqlight.Error) {
   sqlight.query(
     "insert into signups (did, source, signed_up_at) values (?, ?, ?)
-     on conflict (did) do nothing",
+     on conflict (did) do nothing
+     returning did",
     on: conn,
     with: [sqlight.text(did), sqlight.text(source), sqlight.text(now)],
-    expecting: decode.success(Nil),
+    expecting: decode.at([0], decode.string),
   )
-  |> result.replace(Nil)
+  |> result.map(fn(rows) { rows != [] })
 }
 
 pub type Row {

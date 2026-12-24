@@ -9,6 +9,8 @@
 //// - Monitor: health checks, what Jev and the vector database are doing,
 ////   and a live feed of events. It polls while it is open.
 //// - Stats: six procurement statistics problems (see `stats/page`).
+//// - Welcome: where a first sign-in lands, your new account (see `welcome`),
+////   then your company (see `welcome_company`).
 
 import alternatives/page as alternatives
 import gleam/bool
@@ -74,6 +76,8 @@ import vindor_core/api/monitor.{
   type Alerts, type Check, type Event, type Health, type JevStats, type Monitor,
   type Run, type VectorStats, Ingest, LastError, monitor_decoder,
 }
+import welcome
+import welcome_company
 
 pub fn main() -> Nil {
   // ui_system's interactive widgets are custom elements: register them once,
@@ -163,13 +167,20 @@ pub type Model {
     alternatives: alternatives.Model,
     /// The signed-in atproto account, if any.
     me: Option(Me),
+    /// Whether /api/me has answered, so a signed-in member's page doesn't
+    /// flash the sign-in box first.
+    me_checked: Bool,
     /// Whether this copy has sign-in, and whether you may save a profile.
     signin: Bool,
     can_edit: Bool,
+    /// Whether accounts can be looked up from outside (`VINDOR_PUBLIC_ACCOUNTS`).
+    public_accounts: Bool,
     /// What the last sign-in or publish did.
     account_note: String,
     /// "I'm going for this": members' posts on notices.
     going: going.Model,
+    /// The company form after the welcome card.
+    company: welcome_company.Model,
   )
 }
 
@@ -207,11 +218,14 @@ fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       stats: stats.Model(..stats.init(), open_filters: initial_open_filters()),
       alternatives: alternatives.init(),
       me: None,
+      me_checked: False,
       signin: !site.readonly(),
       // Anyone may edit on the public copy: the profile stays in their browser.
       can_edit: True,
+      public_accounts: False,
       account_note: signin_error(),
       going: going.init(),
+      company: welcome_company.init(),
     ))
   #(
     model,
@@ -304,7 +318,11 @@ fn enter(model: Model) -> #(Model, Effect(Msg)) {
         effect.map(loading, AlternativesMsg),
       )
     }
-    route.Search | route.NotFound(_) -> #(model, effect.none())
+    route.WelcomeCompany -> {
+      let #(page, loading) = welcome_company.enter(model.company)
+      #(Model(..model, company: page), effect.map(loading, CompanyMsg))
+    }
+    route.Search | route.Welcome | route.NotFound(_) -> #(model, effect.none())
   }
 }
 
@@ -353,6 +371,7 @@ pub type Msg {
   UserClickedPublishProfile
   ApiPublishedProfile(Result(String, rsvp.Error(String)))
   GoingMsg(going.Msg)
+  CompanyMsg(welcome_company.Msg)
 }
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
@@ -362,8 +381,10 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         Model(
           ..model,
           me: account.me,
+          me_checked: True,
           signin: account.signin,
           can_edit: account.can_edit || site.readonly(),
+          public_accounts: account.public_accounts,
         )
       // The list may have been entered before we knew who is looking.
       let news = case model.route, alternatives_signin(model) {
@@ -373,10 +394,23 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       }
       #(model, news)
     }
-    ApiReturnedMe(Error(_)) -> #(model, effect.none())
+    ApiReturnedMe(Error(_)) -> #(
+      Model(..model, me_checked: True),
+      effect.none(),
+    )
     GoingMsg(inner) -> {
       let #(page, then) = going.update(model.going, inner)
       #(Model(..model, going: page), effect.map(then, GoingMsg))
+    }
+    CompanyMsg(inner) -> {
+      let #(page, then) = welcome_company.update(model.company, inner)
+      // A saved company may have filled the profile: Matches asks again.
+      let model = case inner {
+        welcome_company.ApiSavedCompany(Ok(Some(_))) ->
+          Model(..model, profile: NotAsked, matches: NotAsked)
+        _ -> model
+      }
+      #(Model(..model, company: page), effect.map(then, CompanyMsg))
     }
     UserClickedPublishProfile -> #(
       Model(..model, account_note: "Publishing your profile…"),
@@ -845,6 +879,8 @@ fn view(model: Model) -> Element(Msg) {
             AlternativesMsg,
           )
         route.Stats(_) -> element.map(stats.view(model.stats), StatsMsg)
+        route.Welcome -> welcome_view(model)
+        route.WelcomeCompany -> welcome_company_view(model)
         route.NotFound(path) -> not_found(path)
       },
       status_line(model),
@@ -1013,15 +1049,30 @@ fn account(model: Model) -> List(Element(Msg)) {
         button.submit([button.ghost(), button.small()], [html.text("Sign out")]),
       ]),
     ]
-    None -> [
-      html.div([class("signin-buttons")], [
-        signin_form(model, "Sign in", [], [button.outline(), button.small()]),
-        signin_form(model, "Create account", [#("prompt", "create")], [
-          button.small(),
-        ]),
-      ]),
-    ]
+    None -> [signin_buttons(model)]
   }
+}
+
+/// The signed-out sign-in box: what the account is, then Create (the main
+/// button) and Sign in. Each comes back to the page it was pressed on.
+fn signin_buttons(model: Model) -> Element(Msg) {
+  html.div([class("signin-box")], [
+    html.p([class("signin-pitch muted")], [
+      html.text(
+        "Your company gets its own account on the open network. You own it; "
+        <> "Vindor is one app that uses it.",
+      ),
+    ]),
+    html.div([class("signin-buttons")], [
+      signin_form(
+        model,
+        "Create your company's account",
+        [#("prompt", "create")],
+        [button.small()],
+      ),
+      signin_form(model, "Sign in", [], [button.outline(), button.small()]),
+    ]),
+  ])
 }
 
 /// A button that starts a sign-in at the account server: a plain form, so
@@ -1046,6 +1097,46 @@ fn signin_form(
       [button.submit(look, [html.text(label)])],
     ),
   )
+}
+
+/// The welcome card, for whoever is signed in. Signed out it offers the
+/// sign-in buttons, which come back here.
+fn welcome_view(model: Model) -> Element(Msg) {
+  signed_in_only(model, fn(me) {
+    welcome.view(me, public_accounts: model.public_accounts)
+  })
+}
+
+/// The company form, for whoever is signed in; signed out, the same
+/// sign-in buttons as the welcome card.
+fn welcome_company_view(model: Model) -> Element(Msg) {
+  signed_in_only(model, fn(_me) {
+    welcome_company.view(model.company) |> element.map(CompanyMsg)
+  })
+}
+
+fn signed_in_only(model: Model, page: fn(Me) -> Element(Msg)) -> Element(Msg) {
+  case model.me, model.me_checked {
+    Some(me), _ -> page(me)
+    None, False -> element.none()
+    None, True ->
+      html.main([class("not-found")], [
+        alert.polite([role.base()], [
+          alert.title([], [html.text("Sign in to see your account")]),
+          alert.content([], [
+            case model.signin {
+              True -> signin_buttons(model)
+              False ->
+                html.p([], [
+                  html.text("Sign-in is off on this copy. "),
+                  html.a([attribute.href("/")], [html.text("Go to Matches")]),
+                  html.text("."),
+                ])
+            },
+          ]),
+        ]),
+      ])
+  }
 }
 
 fn not_found(path: String) -> Element(Msg) {

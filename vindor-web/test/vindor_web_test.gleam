@@ -9,12 +9,15 @@ import local
 import lustre/element
 import pursuit/page
 import route
+import vindor_core/api/account
 import vindor_core/api/alternatives as alternatives_api
 import vindor_core/api/matches.{
   type Profile, Profile, profile_body, profile_decoder,
 }
 import vindor_core/api/pursuit as pursuit_api
 import vindor_web
+import welcome
+import welcome_company
 
 pub fn main() -> Nil {
   gleeunit.main()
@@ -38,6 +41,8 @@ pub fn route_round_trip_test() {
     route.Stats(route.Sources),
     route.Stats(route.Review),
     route.Stats(route.Letting(ccsj: "0921-02-527", date: "2026-10-07")),
+    route.Welcome,
+    route.WelcomeCompany,
     ..stats
   ]
   |> list.each(fn(r) {
@@ -56,6 +61,61 @@ pub fn unknown_paths_are_not_found_test() {
   assert parse("/nope") == route.NotFound("/nope")
   assert parse("/stats/made-up") == route.NotFound("/stats/made-up")
   assert parse("/matches") == route.Matches
+}
+
+/// The welcome card names the handle and the account ID, says the ID is not
+/// the UEI, and links to pdsls.dev only when accounts are public.
+pub fn the_welcome_card_shows_the_account_and_says_it_is_not_the_uei_test() {
+  let me = account.Me(did: "did:plc:abc123", handle: "acme.vindor.io")
+  let card = element.to_string(welcome.view(me, public_accounts: False))
+  assert string.contains(card, "Your account is ready")
+  assert string.contains(card, "@acme.vindor.io")
+  assert string.contains(card, "did:plc:abc123")
+  assert string.contains(card, "This is not your UEI")
+  assert string.contains(card, "href=\"/welcome/company\"")
+  assert string.contains(card, "Skip for now")
+  assert !string.contains(card, "pdsls.dev")
+  let public = element.to_string(welcome.view(me, public_accounts: True))
+  assert string.contains(public, "https://pdsls.dev/at://did:plc:abc123")
+}
+
+/// The company form says the UEI is not the account ID, refuses a bad UEI
+/// before sending it, and shows the record's address once saved.
+pub fn the_company_form_checks_the_uei_and_shows_the_receipt_test() {
+  let page = element.to_string(welcome_company.view(welcome_company.init()))
+  assert string.contains(
+      page,
+      "SAM.gov&#39;s ID for your business. It is not your account ID.",
+    )
+    || string.contains(
+      page,
+      "SAM.gov's ID for your business. It is not your account ID.",
+    )
+  assert string.contains(page, "Skip for now")
+  let draft =
+    welcome_company.Draft(
+      legal_name: "Acme Cabling LLC",
+      uei: "abcdefgho234",
+      cage: "",
+      naics: "238210, 541512",
+      website: "",
+    )
+  assert welcome_company.from_draft(draft)
+    == Error("A UEI never uses the letters I or O.")
+  let assert Ok(c) =
+    welcome_company.from_draft(welcome_company.Draft(..draft, uei: ""))
+  assert #(c.uei, c.naics) == #(None, ["238210", "541512"])
+  let saved =
+    welcome_company.Model(
+      ..welcome_company.init(),
+      saved: Some("at://acme.example/io.vindor.bid.company/self"),
+    )
+  let receipt = element.to_string(welcome_company.view(saved))
+  assert string.contains(
+    receipt,
+    "Saved to your account: <code class=\"welcome-did\">at://acme.example/io.vindor.bid.company/self</code>",
+  )
+  assert string.contains(receipt, "Go to Matches")
 }
 
 /// A deadline reads in words, and a move's button says which way it goes.

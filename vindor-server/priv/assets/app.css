@@ -70,6 +70,20 @@ lustre-ui-toggle-group {
    a form of one button. */
 .signin-buttons, .signin { display: flex; gap: 0.5rem; align-items: center; min-width: 0; }
 .signin .ui-button { white-space: nowrap; }
+/* The line above them that says what the account is. */
+.signin-box { display: flex; flex-direction: column; align-items: flex-end; gap: 0.25rem; min-width: 0; }
+.signin-pitch { margin: 0; font-size: 12px; max-width: 28rem; text-align: right; }
+.not-found .signin-box { align-items: flex-start; }
+.not-found .signin-pitch { text-align: left; }
+/* The welcome card a first sign-in lands on (vindor-web/src/welcome). */
+.welcome-card { max-width: 40rem; }
+.welcome-rows { display: grid; gap: 1rem; margin: 0 0 1rem; }
+.welcome-row dt { font-weight: 600; }
+.welcome-row dd { margin: 0.25rem 0 0; }
+.welcome-row dd p { margin: 0.25rem 0 0; }
+.welcome-value { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.welcome-did { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+.welcome-not-uei { margin-top: 1rem; }
 /* A long handle is cut short; its title holds all of it. */
 .handle { display: block; max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* What an account action said, on a line of its own under the bar. */

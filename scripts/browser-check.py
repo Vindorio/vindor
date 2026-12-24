@@ -17,10 +17,18 @@ after a reload.
 
 Then it does what a new member does: at the desktop width it creates a new
 account on rookery's own page (an email, handle and password made up here,
-never printed), allows Vindor, publishes a profile to rookery, and waits
+never printed) and allows Vindor. The first sign-in lands on the welcome
+card, which shows the new handle and account ID (did:plc:...). Next it
+adds the company: a UEI with an O in it is turned away, a good one is
+saved to the account as io.vindor.bid.company/self, and that record is
+read back from rookery. Then it publishes a profile to rookery and waits
 for it to come back through rookery's stream and show on the page. At the
-phone width it signs in to the same account with its email and password,
-publishes a changed profile, and waits for that to come back.
+phone width it signs in to the same account with its email and password
+(landing where it started, not on the welcome card again), publishes a
+changed profile, and waits for that to come back.
+
+Signed out, the front page offers "Create your company's account".
+That is 19 steps at the desktop width and 16 at the phone width.
 
 A step fails when words that should be on the page are not, when the page
 logs an error, when it scrolls sideways, or when the top bar hides a tab.
@@ -52,6 +60,7 @@ import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -60,6 +69,9 @@ from browser import Browser, BrowserError, free_port  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MEMBER = "browser-check.example"
 PROFILE = "io.vindor.teaming.profile"
+COMPANY = "io.vindor.bid.company"
+# A made-up UEI: 12 letters and numbers, no I or O, not starting with 0.
+UEI = "J7M9HPTGJ1S8"
 
 # A section link that sticks out of the sidebar (on a phone, the row of links
 # under the bar).
@@ -487,8 +499,11 @@ class Walk:
     def sign_out(self):
         self.signed_in()
         self.b.click(text="Sign out")
-        self.shows("Sign in", "Create account")
+        self.shows("Sign in", "Create your company's account")
         self.lacks("@" + MEMBER)
+        # The front page, signed out, offers a new account.
+        self.go("/")
+        self.shows("Create your company's account")
 
     # --- a real Vindor account, on rookery --------------------------------------
 
@@ -519,7 +534,7 @@ class Walk:
     def sign_up(self):
         """A new account on rookery's own page, then allow Vindor."""
         self.on_rookery()
-        self.to_rookery("Create account")
+        self.to_rookery("Create your company's account")
         self.shows("Create an account")
         form = "form[action='/oauth/authorize/create'] "
         self.b.type(form + "input[name=email]", self.account["email"])
@@ -527,6 +542,60 @@ class Walk:
         self.b.type(form + "input[name=new-password]", self.account["password"])
         self.post_from_rookery(form + "button[type=submit]")
         self.allow()
+        # A first sign-in lands on the welcome card.
+        self.arrives(self.site + "/welcome")
+        self.shows("Your account is ready", "This is not your UEI", "Next: add your company")
+
+    def welcome(self):
+        """The welcome card: the new handle and its account ID."""
+        self.on_rookery()
+        if not self.handle:
+            raise Skip("the account could not be made")
+        if "/welcome" not in self.b.url():
+            raise BrowserError("the first sign-in did not land on /welcome")
+        self.shows("@" + self.handle, "did:plc:")
+        found = re.search(r"did:plc:[a-z0-9]+", self.b.text())
+        if not found:
+            raise BrowserError("the welcome card shows no did:plc account ID")
+        self.did = found.group(0)
+
+    def company(self):
+        """Add the company: a UEI with an O is turned away before it is
+        sent; a good one is saved to the account."""
+        self.on_rookery()
+        if not self.did:
+            raise Skip("no welcome card")
+        self.b.click(text="Next: add your company")
+        self.arrives(self.site + "/welcome/company")
+        self.shows("Add your company")
+        self.b.type("#company-name", "Rookery Check Builders LLC")
+        self.b.type("#company-uei", "OBCDEFGH1234")
+        self.b.click(text="Save")
+        self.shows("A UEI never uses the letters I or O.")
+        self.lacks("Saved to your account:")
+        self.b.type("#company-uei", UEI)
+        self.b.wait_for("A UEI never uses the letters I or O.", gone=True)
+        self.b.click(text="Save")
+        self.shows("Saved to your account:", COMPANY + "/self")
+
+    def company_record(self):
+        """The company record is in the account's own repository on rookery."""
+        self.on_rookery()
+        if not self.did or "Saved to your account:" not in self.b.text():
+            raise Skip("no company was saved")
+        url = "%s/xrpc/com.atproto.repo.getRecord?repo=%s&collection=%s&rkey=self" % (
+            self.rookery,
+            self.did,
+            COMPANY,
+        )
+        try:
+            with urllib.request.urlopen(url, timeout=10) as r:
+                record = json.load(r)
+        except (OSError, urllib.error.URLError) as why:
+            raise BrowserError("rookery has no company record: %s" % why)
+        uei = record.get("value", {}).get("uei")
+        if uei != UEI:
+            raise BrowserError("the company record's UEI is %r, not %r" % (uei, UEI))
 
     def sign_in_rookery(self):
         """The same account again, with its email and password."""
@@ -542,12 +611,25 @@ class Walk:
         self.b.type(form + "input[name=password]", self.account["password"])
         self.post_from_rookery(form + "button[type=submit]")
         self.allow()
+        # Only a first sign-in shows the welcome card.
+        path = urllib.parse.urlparse(self.b.url()).path
+        if path.startswith("/welcome"):
+            raise BrowserError("a second sign-in landed on %s, not where it started" % path)
 
     def publish_real(self):
         """Save a profile and publish it: a record in the account's own
         repository on rookery."""
         self.on_rookery()
-        if not self.handle or "@" + self.handle not in self.b.text():
+        if not self.handle:
+            raise Skip("not signed in with the rookery account")
+        # The sign-up ends on the welcome pages; the profile is on Matches.
+        if urllib.parse.urlparse(self.b.url()).path.startswith("/welcome"):
+            self.go("/")
+            try:
+                self.b.wait_for("@" + self.handle)
+            except BrowserError:
+                pass
+        if "@" + self.handle not in self.b.text():
             raise Skip("not signed in with the rookery account")
         name = "Rookery Check %s %s" % (
             "Welding" if self.width >= 600 else "Fabrication",
@@ -634,6 +716,9 @@ class Walk:
         if not self.made:
             self.made = True
             self.step("12 sign up: a new Vindor account on rookery's page", self.sign_up)
+            self.step("12b welcome: the new handle and account ID", self.welcome)
+            self.step("12c company: a bad UEI turned away, a good one saved", self.company)
+            self.step("12d company record: read back from rookery", self.company_record)
         else:
             self.step("12 sign in: email and password on rookery's page", self.sign_in_rookery)
         self.step("13 publish: the profile goes to rookery", self.publish_real)

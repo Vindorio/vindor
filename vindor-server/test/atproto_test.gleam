@@ -203,6 +203,11 @@ pub fn the_local_client_redirects_to_the_loopback_ip_test() {
     oauth.default_scope(),
     "repo:io.vindor.teaming.profile",
   )
+  // and the bid records, which the reader doesn't follow, each by its full
+  // name: an account server drops a prefix like io.vindor.bid.*.
+  assert string.contains(oauth.default_scope(), "repo:io.vindor.bid.company")
+  assert string.contains(oauth.default_scope(), "repo:io.vindor.bid.package")
+  assert !string.contains(oauth.default_scope(), "*")
   assert !string.contains(oauth.default_scope(), "transition:generic")
 }
 
