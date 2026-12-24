@@ -19,6 +19,7 @@
 //// POST /api/jev/cache/clear             forget Jev's cached answers
 //// POST /api/fake/<mode>                 set the fake feature: healthy | slow | flaky | failing
 //// GET  /health                          run every health check now: 200, or 503 if one fails
+//// GET  /                                the overview page; 303 to /matches when signed in
 //// GET  /find                            the first-timer finder, as a plain page
 //// GET  /notices/:id                     a notice: why a first-timer has a shot, who is going for it
 //// GET  /trades/:code                    one industry's notices open to small businesses
@@ -93,6 +94,7 @@ import vindor/ops/health
 import vindor/ops/monitor
 import vindor/pursuit
 import vindor/stats/api as stats_api
+import vindor/web/landing
 import vindor/web/portal_moved
 import vindor/web/unsubscribe
 import vindor_core/api/alternatives as alternatives_api
@@ -253,6 +255,7 @@ pub fn handle(req: Request, ctx: Context) -> Response {
       use conn <- sqlight.with_connection(ctx.db_path)
       finder_http.handle(req, method, conn, ctx.model, ctx.graph)
     }
+    [] if req.method == http.Get -> home(req, ctx)
     ["alert", "preview"] -> alert_preview(ctx)
     ["api", "stats", ..rest] -> stats_api.handle(req, rest)
     ["api", "alternatives", ..rest] -> open_alternatives(req, rest, ctx)
@@ -607,6 +610,31 @@ fn open_candidates(req: Request, ctx: Context) -> Response {
     }
   }
   |> wisp.set_header("access-control-allow-origin", "*")
+}
+
+/// GET /: the overview page (`vindor/web/landing`). Someone signed in has
+/// seen it already and goes straight to their matches.
+fn home(req: Request, ctx: Context) -> Response {
+  use conn <- sqlight.with_connection(ctx.db_path)
+  let signed_in = case ctx.atproto {
+    option.Some(auth) -> option.is_some(atproto.current(req, conn, auth))
+    option.None -> False
+  }
+  case signed_in {
+    True ->
+      wisp.response(303)
+      |> wisp.set_header("location", "/matches")
+      |> wisp.string_body("See /matches")
+    False ->
+      landing.load(
+        conn,
+        signin: option.is_some(ctx.atproto),
+        site: finder_http.site(req),
+        today: clock.today(),
+      )
+      |> landing.page
+      |> wisp.html_response(200)
+  }
 }
 
 fn index(ctx: Context) -> Response {

@@ -104,7 +104,7 @@ fn login(req: Request, conn: Connection, auth: Auth) -> Response {
   let return_to =
     list.key_find(query, "return_to")
     |> result.try(local_path)
-    |> result.unwrap("/")
+    |> result.unwrap("/matches")
   let prompt = case list.key_find(query, "prompt") {
     Ok("create") -> Some("create")
     _ -> None
@@ -145,13 +145,16 @@ fn callback(req: Request, conn: Connection, auth: Auth) -> Response {
   let finished = {
     use state <- result.try(
       list.key_find(query, "state")
-      |> result.replace_error(#("/", "The sign-in link was incomplete.")),
+      |> result.replace_error(#("/matches", "The sign-in link was incomplete.")),
     )
     use pending <- result.try(
       sessions.take_pending(conn, auth.vault, state)
       |> result.replace_error(Nil)
       |> result.try(option.to_result(_, Nil))
-      |> result.replace_error(#("/", "That sign-in has expired. Start again.")),
+      |> result.replace_error(#(
+        "/matches",
+        "That sign-in has expired. Start again.",
+      )),
     )
     let failed = fn(message) { #(pending.return_to, message) }
     use code <- result.try(

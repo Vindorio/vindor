@@ -291,10 +291,11 @@ pub fn view(model: Model) -> Element(Msg) {
           ),
           case model.saved {
             Some(_) ->
-              button.link([button.outline(), attribute.href("/")], [
+              button.link([button.outline(), attribute.href("/matches")], [
                 html.text("Go to Matches"),
               ])
-            None -> html.a([attribute.href("/")], [html.text("Skip for now")])
+            None ->
+              html.a([attribute.href("/matches")], [html.text("Skip for now")])
           },
         ]),
       ]),

@@ -358,6 +358,28 @@ pub fn a_sign_in_starts_only_at_the_configured_server_test() {
   assert string.contains(location, "sign-in%20server")
 }
 
+/// A sign-in that names no page to return to goes back to Matches, not the
+/// overview at `/`.
+pub fn a_sign_in_with_no_return_path_goes_back_to_matches_test() {
+  let path = "build/signin-default.db"
+  list.each(["", "-wal", "-shm"], fn(suffix) {
+    let _ = simplifile.delete(path <> suffix)
+  })
+  let assert Ok(conn) = db.open(path)
+  let assert Ok(Nil) = db.migrate(conn)
+  let auth =
+    account.Auth(
+      ..account.auth(None, 3000, "a secret only the tests know"),
+      pds: "http://localhost:9",
+    )
+  let response =
+    simulate.request(http.Get, "/oauth/login")
+    |> account.oauth_routes(["login"], conn, auth)
+  let _ = sqlight.close(conn)
+  let assert Ok(location) = list.key_find(response.headers, "location")
+  assert string.starts_with(location, "/matches?signin_error=")
+}
+
 /// After sign-in we only ever send the browser back to a path on this site.
 pub fn sign_in_returns_only_to_local_paths_test() {
   assert account.local_path("/pursuits") == Ok("/pursuits")

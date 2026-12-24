@@ -89,3 +89,11 @@ lustre-ui-toggle-group {
 /* What an account action said, on a line of its own under the bar. */
 .account-strip { margin: -16px 0 16px; }
 .account-note { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+
+/* ui_system marks Jev's chosen answer with its accent, which is pink. Vindor
+   has no pink: the answer takes the primary blue instead. */
+.ui-probability-winner,
+.ui-noul .ui-probability-winner {
+  --ui-accent: var(--ui-primary-500);
+  --ui-accent-ink: var(--ui-primary-700);
+}
