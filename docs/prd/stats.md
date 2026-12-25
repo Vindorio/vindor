@@ -124,6 +124,11 @@ Also `/stats` (overview), `/stats/sources` (every source with its verdict) and `
   `make stats-timing-go` is billed and refused above `VINDOR_TIMING_MAX_USD` (0.25); `make
   stats-timing-check` is the hand check of up to 50 items. Until the owner approves the billed
   run, the unbalanced bidding page shows no reading.
+- The early/late question is specified in `docs/review-queue-and-jev.md`, section "Early/late
+  work: Jev question" (2026-12-25, T335): only rows no rule settled are asked; an item's reading
+  is shown as "unclear / needs a person" unless both orders agree at 0.7 or more; the hand check
+  is 50 items stratified by label with the fixed seed `T335-timing-1`, and the reading shows no
+  figure until 30 are checked; no value that depends on a model label leaves the reading panel.
 
 ## Steps (on T319)
 1. Routes and the new look.
