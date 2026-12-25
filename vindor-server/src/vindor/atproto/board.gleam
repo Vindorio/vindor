@@ -20,6 +20,7 @@ import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import sqlight.{type Connection}
+import vindor_core/atproto/build
 import vindor_core/atproto/teaming
 
 pub const schema = "
@@ -55,6 +56,22 @@ create table if not exists net_team_members (
 create table if not exists net_memberships (
   uri text primary key, did text not null, cid text not null,
   team_uri text not null);
+-- Building the open version of a failed system (`vindor_core/atproto/build`);
+-- subject is the project's page on We Could've Built That.
+create table if not exists net_build_joins (
+  uri text primary key, did text not null, cid text not null,
+  subject text not null, created_at text not null);
+create index if not exists net_build_joins_subject on net_build_joins (subject);
+create table if not exists net_build_links (
+  uri text primary key, did text not null, cid text not null,
+  subject text not null, url text not null, title text, kind text not null,
+  created_at text not null);
+create index if not exists net_build_links_subject on net_build_links (subject);
+create table if not exists net_build_updates (
+  uri text primary key, did text not null, cid text not null,
+  subject text not null, text text not null, created_at text not null);
+create index if not exists net_build_updates_subject
+  on net_build_updates (subject);
 -- Not derived from the log, so never cleared: the handle an account had
 -- when it signed in here. Jetstream only says when a handle changes.
 create table if not exists signin_handles (
@@ -63,11 +80,12 @@ create table if not exists signin_handles (
 
 /// Raise this when the tables or a check in `vindor_core/atproto/teaming`
 /// change: `db.migrate` replays the log once for each new value.
-pub const version = "2"
+pub const version = "3"
 
 const tables = [
   "net_accounts", "net_profiles", "net_looking_for", "net_interests",
   "net_teams", "net_team_members", "net_memberships", "net_follows",
+  "net_build_joins", "net_build_links", "net_build_updates",
 ]
 
 // --- writing: called by the log as it folds ------------------------------------
@@ -130,6 +148,9 @@ type Valid {
   ValidTeam(teaming.Team)
   ValidMembership(teaming.Membership)
   ValidFollow(teaming.Follow)
+  ValidBuildJoin(build.Join)
+  ValidBuildLink(build.Link)
+  ValidBuildUpdate(build.Update)
 }
 
 fn check(
@@ -153,6 +174,10 @@ fn check(
       teaming.membership(data) |> result.map(ValidMembership)
     c if c == teaming.nsid_follow ->
       teaming.follow(data) |> result.map(ValidFollow)
+    c if c == build.nsid_join -> build.join(data) |> result.map(ValidBuildJoin)
+    c if c == build.nsid_link -> build.link(data) |> result.map(ValidBuildLink)
+    c if c == build.nsid_update ->
+      build.update(data) |> result.map(ValidBuildUpdate)
     _ -> Error(Nil)
   }
 }
@@ -247,6 +272,48 @@ fn upsert(
            subject = excluded.subject, intent = excluded.intent",
         list.append(key, [sqlight.text(f.subject), sqlight.text(f.intent)]),
       )
+    ValidBuildJoin(j) ->
+      exec(
+        conn,
+        "insert into net_build_joins (uri, did, cid, subject, created_at)
+         values (?, ?, ?, ?, ?)
+         on conflict (uri) do update set cid = excluded.cid,
+           subject = excluded.subject, created_at = excluded.created_at",
+        list.append(key, [sqlight.text(j.subject), sqlight.text(j.created_at)]),
+      )
+    ValidBuildLink(l) ->
+      exec(
+        conn,
+        "insert into net_build_links
+           (uri, did, cid, subject, url, title, kind, created_at)
+         values (?, ?, ?, ?, ?, ?, ?, ?)
+         on conflict (uri) do update set cid = excluded.cid,
+           subject = excluded.subject, url = excluded.url,
+           title = excluded.title, kind = excluded.kind,
+           created_at = excluded.created_at",
+        list.append(key, [
+          sqlight.text(l.subject),
+          sqlight.text(l.url),
+          sqlight.nullable(sqlight.text, l.title),
+          sqlight.text(l.kind),
+          sqlight.text(l.created_at),
+        ]),
+      )
+    ValidBuildUpdate(u) ->
+      exec(
+        conn,
+        "insert into net_build_updates
+           (uri, did, cid, subject, text, created_at)
+         values (?, ?, ?, ?, ?, ?)
+         on conflict (uri) do update set cid = excluded.cid,
+           subject = excluded.subject, text = excluded.text,
+           created_at = excluded.created_at",
+        list.append(key, [
+          sqlight.text(u.subject),
+          sqlight.text(u.text),
+          sqlight.text(u.created_at),
+        ]),
+      )
   }
 }
 
@@ -276,6 +343,9 @@ fn remove(
     }
     c if c == teaming.nsid_membership -> by_uri("net_memberships")
     c if c == teaming.nsid_follow -> by_uri("net_follows")
+    c if c == build.nsid_join -> by_uri("net_build_joins")
+    c if c == build.nsid_link -> by_uri("net_build_links")
+    c if c == build.nsid_update -> by_uri("net_build_updates")
     _ -> Ok(Nil)
   }
 }
@@ -572,6 +642,150 @@ pub fn own_follows(
     },
   )
   |> result.unwrap([])
+}
+
+// --- the build wall --------------------------------------------------------------
+
+/// Someone building a project: handle (when known) and when they joined.
+pub type Builder {
+  Builder(did: String, handle: Option(String), since: String)
+}
+
+pub type BuildLink {
+  BuildLink(
+    did: String,
+    handle: Option(String),
+    url: String,
+    title: Option(String),
+    kind: String,
+    created_at: String,
+  )
+}
+
+pub type BuildUpdate {
+  BuildUpdate(
+    did: String,
+    handle: Option(String),
+    subject: String,
+    text: String,
+    created_at: String,
+  )
+}
+
+/// Active accounts holding a join on this project page, newest last.
+pub fn build_joins(conn: Connection, subject: String) -> List(Builder) {
+  sqlight.query("select j.did, coalesce(a.handle, s.handle), min(j.created_at)
+     from net_build_joins j
+     left join net_accounts a on a.did = j.did
+     left join signin_handles s on s.did = j.did
+     where" <> active_only <> "and j.subject = ?
+     group by j.did order by min(j.created_at)", on: conn, with: [
+    sqlight.text(subject),
+  ], expecting: {
+    use did <- decode.field(0, decode.string)
+    use handle <- decode.field(1, decode.optional(decode.string))
+    use since <- decode.field(2, decode.string)
+    decode.success(Builder(did:, handle:, since:))
+  })
+  |> result.unwrap([])
+}
+
+/// One account's join records on one project page, as at:// URIs. Looked
+/// up before a write, so it does not ask whether the account is active.
+pub fn own_build_joins(
+  conn: Connection,
+  did: String,
+  subject: String,
+) -> List(String) {
+  sqlight.query(
+    "select uri from net_build_joins where did = ? and subject = ? order by uri",
+    on: conn,
+    with: [sqlight.text(did), sqlight.text(subject)],
+    expecting: decode.at([0], decode.string),
+  )
+  |> result.unwrap([])
+}
+
+/// Links posted on this project page by active accounts, newest first.
+pub fn build_links(conn: Connection, subject: String) -> List(BuildLink) {
+  sqlight.query(
+    "select l.did, coalesce(a.handle, s.handle), l.url, l.title, l.kind,
+       l.created_at
+     from net_build_links l
+     left join net_accounts a on a.did = l.did
+     left join signin_handles s on s.did = l.did
+     where" <> active_only <> "and l.subject = ?
+     order by l.created_at desc, l.uri desc",
+    on: conn,
+    with: [
+      sqlight.text(subject),
+    ],
+    expecting: {
+      use did <- decode.field(0, decode.string)
+      use handle <- decode.field(1, decode.optional(decode.string))
+      use url <- decode.field(2, decode.string)
+      use title <- decode.field(3, decode.optional(decode.string))
+      use kind <- decode.field(4, decode.string)
+      use created_at <- decode.field(5, decode.string)
+      decode.success(BuildLink(did:, handle:, url:, title:, kind:, created_at:))
+    },
+  )
+  |> result.unwrap([])
+}
+
+/// Updates by active accounts, newest first: on one project page, or
+/// across the wall when `subject` is `None`.
+pub fn build_updates(
+  conn: Connection,
+  subject: Option(String),
+  limit: Int,
+) -> List(BuildUpdate) {
+  let #(filter, args) = case subject {
+    Some(s) -> #("and u.subject = ?", [sqlight.text(s)])
+    None -> #("", [])
+  }
+  sqlight.query("select u.did, coalesce(a.handle, s.handle), u.subject, u.text,
+       u.created_at
+     from net_build_updates u
+     left join net_accounts a on a.did = u.did
+     left join signin_handles s on s.did = u.did
+     where" <> active_only <> filter <> "
+     order by u.created_at desc, u.uri desc limit ?", on: conn, with: list.append(
+    args,
+    [sqlight.int(limit)],
+  ), expecting: {
+    use did <- decode.field(0, decode.string)
+    use handle <- decode.field(1, decode.optional(decode.string))
+    use subject <- decode.field(2, decode.string)
+    use text <- decode.field(3, decode.string)
+    use created_at <- decode.field(4, decode.string)
+    decode.success(BuildUpdate(did:, handle:, subject:, text:, created_at:))
+  })
+  |> result.unwrap([])
+}
+
+/// For each project page: builders, links, updates, by active accounts.
+pub fn build_counts(conn: Connection, subject: String) -> #(Int, Int, Int) {
+  let count = fn(sql) {
+    sqlight.query(
+      sql,
+      on: conn,
+      with: [sqlight.text(subject)],
+      expecting: decode.at([0], decode.int),
+    )
+    |> result.unwrap([])
+    |> list.first
+    |> result.unwrap(0)
+  }
+  #(count("select count(distinct j.did) from net_build_joins j
+       left join net_accounts a on a.did = j.did
+       where" <> active_only <> "and j.subject = ?"), count(
+    "select count(*) from net_build_links l
+       left join net_accounts a on a.did = l.did
+       where" <> active_only <> "and l.subject = ?",
+  ), count("select count(*) from net_build_updates u
+       left join net_accounts a on a.did = u.did
+       where" <> active_only <> "and u.subject = ?"))
 }
 
 /// How many valid rows each table holds, for `make replay` and the tests.

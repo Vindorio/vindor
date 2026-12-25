@@ -14,6 +14,7 @@ import gleam/result
 import gleam/string
 import vindor/atproto/note
 import vindor/atproto/oauth.{type Config, type Session}
+import vindor_core/atproto/build
 import vindor_core/atproto/teaming
 
 /// What the member's server says it stored.
@@ -269,6 +270,55 @@ pub fn follow_record(
     #("$type", json.string(teaming.nsid_follow)),
     #("subject", json.string(subject)),
     #("intent", json.string(intent)),
+    #("createdAt", json.string(now)),
+  ])
+}
+
+/// An `io.vindor.build.join` record: the author is building the open
+/// version of the project at `subject` (its WCBT page).
+pub fn join_record(subject subject: String, now now: String) -> Json {
+  json.object([
+    #("$type", json.string(build.nsid_join)),
+    #("subject", json.string(subject)),
+    #("createdAt", json.string(now)),
+  ])
+}
+
+/// An `io.vindor.build.link` record: a repo, issue, demo or doc for it.
+pub fn link_record(
+  subject subject: String,
+  url url: String,
+  title title: Option(String),
+  kind kind: String,
+  now now: String,
+) -> Json {
+  let title = case title {
+    Some(t) -> [#("title", json.string(t))]
+    None -> []
+  }
+  json.object(
+    list.flatten([
+      [
+        #("$type", json.string(build.nsid_link)),
+        #("subject", json.string(subject)),
+        #("url", json.string(url)),
+      ],
+      title,
+      [#("kind", json.string(kind)), #("createdAt", json.string(now))],
+    ]),
+  )
+}
+
+/// An `io.vindor.build.update` record: a short note on how it is going.
+pub fn update_record(
+  subject subject: String,
+  text text: String,
+  now now: String,
+) -> Json {
+  json.object([
+    #("$type", json.string(build.nsid_update)),
+    #("subject", json.string(subject)),
+    #("text", json.string(text)),
     #("createdAt", json.string(now)),
   ])
 }
