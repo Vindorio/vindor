@@ -600,9 +600,11 @@ server and rookery, and deletes rookery's folder.
 `vindor-server/dev/` is compiled by `gleam dev` and `gleam test` only. It is not in
 `gleam export erlang-shipment`, so the hosted copy has no `/dev/sign-in`.
 
-Then it walks thirteen steps at 1280 px and again at 390 px (a phone): search through the
-finder's form, a notice page, a company page, an industry page, every tab of the app, sign in,
-post "I'm going for this", take it down, save a profile and publish it, sign out. Then a real
+Then it walks 22 steps at 1280 px and 19 at 390 px (a phone), 41 in all: search through the
+finder's form, a notice page, a company page, an industry page, every tab of the app, sign in
+(and `/` now sends you to `/matches`), post "I'm going for this", take it down, save a profile
+and publish it, sign out, and the overview page at `/` signed out (its heading, its buttons,
+today's count and one notice in full, on a phone with no sideways scroll). Then a real
 account: at 1280 px it creates a new one on rookery's page (an email, a handle and a password
 made up for the run, never printed) and allows Vindor; at 390 px it signs in to the same account
 with its email and password. Each time it publishes a profile to rookery, waits for the record

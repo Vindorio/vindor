@@ -1,9 +1,12 @@
-//// Writes to a member's own repo on their PDS, as the member.
+//// Writes to a member's own repo on their PDS, as the member, and reads
+//// one record back.
 ////
 //// Every call returns the session as well: it may carry refreshed tokens or
 //// a new DPoP nonce, and the caller must save it.
 
+import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode
+import gleam/int
 import gleam/json.{type Json}
 import gleam/list
 import gleam/option.{type Option, None, Some}
@@ -32,6 +35,52 @@ pub fn put(
     #("rkey", json.string(rkey)),
     #("record", record),
   ])
+}
+
+/// A record as the member's server holds it: where it lives, and its value.
+pub type Stored {
+  Stored(uri: String, value: Dynamic)
+}
+
+/// `com.atproto.repo.getRecord`: the record at `rkey`, or None when there
+/// is none yet (the server's RecordNotFound, or a 404).
+pub fn get(
+  config: Config,
+  session: Session,
+  collection: String,
+  rkey: String,
+) -> Result(#(Option(Stored), Session), String) {
+  let nsid = "com.atproto.repo.getRecord"
+  use #(answer, session) <- result.try(
+    oauth.query(config, session, nsid, [
+      #("repo", session.did),
+      #("collection", collection),
+      #("rkey", rkey),
+    ])
+    |> logged(session, nsid),
+  )
+  case answer.status, answer.error {
+    200, _ ->
+      json.parse(answer.body, {
+        use uri <- decode.field("uri", decode.string)
+        use value <- decode.field("value", decode.dynamic)
+        decode.success(Stored(uri:, value:))
+      })
+      |> result.map(fn(record) { #(Some(record), session) })
+      |> result.replace_error(
+        "Your account's server sent a record we can't read.",
+      )
+    _, "RecordNotFound" | 400, "" | 404, _ -> Ok(#(None, session))
+    status, error ->
+      Error(
+        "Your account's server refused the read: "
+        <> case error {
+          "" -> "HTTP " <> int.to_string(status)
+          _ -> error
+        },
+      )
+      |> logged(session, nsid)
+  }
 }
 
 /// `com.atproto.repo.createRecord`: a new record with a server-chosen key.
@@ -222,6 +271,46 @@ pub fn follow_record(
     #("intent", json.string(intent)),
     #("createdAt", json.string(now)),
   ])
+}
+
+/// An `io.vindor.bid.company` record, always at rkey `self`
+/// (lexicons/io/vindor/bid/company.json in rookery). Empty fields are left
+/// out; each is cut to the lexicon's length.
+pub fn company_record(
+  legal_name legal_name: String,
+  uei uei: Option(String),
+  cage cage: Option(String),
+  naics naics: List(String),
+  website website: Option(String),
+  now now: String,
+) -> Json {
+  let optional = fn(name, value, max) {
+    case value {
+      Some(text) -> [#(name, json.string(string.slice(text, 0, max)))]
+      None -> []
+    }
+  }
+  json.object(
+    list.flatten([
+      [
+        #("$type", json.string(teaming.nsid_bid_company)),
+        #("legalName", json.string(string.slice(legal_name, 0, 300))),
+      ],
+      optional("uei", uei, 12),
+      optional("cageCode", cage, 5),
+      [
+        #(
+          "naics",
+          naics
+            |> list.filter(fn(code) { sized(code, 2, 6) })
+            |> list.take(100)
+            |> json.array(json.string),
+        ),
+      ],
+      optional("website", website, 2000),
+      [#("createdAt", json.string(now))],
+    ]),
+  )
 }
 
 fn sized(text: String, min: Int, max: Int) -> Bool {

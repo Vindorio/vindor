@@ -81,7 +81,7 @@
   margin-inline-start: var(--ui-space-sm); font-size: var(--ui-text-2xs); font-weight: var(--ui-weight-bold);
   letter-spacing: 0.08em; text-transform: uppercase; color: var(--ui-muted); white-space: nowrap;
 }
-.ui-probability-winner .jev-row-tag { color: var(--ui-accent-ink); }
+.ui-probability-winner .jev-row-tag { color: var(--ui-primary-700); }
 
 .rank-scroll { max-width: 460px; }
 .rank .rank-total > * { font-weight: var(--ui-weight-semibold); }

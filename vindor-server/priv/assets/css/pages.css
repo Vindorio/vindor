@@ -37,11 +37,10 @@
 .page form.find .row { display: flex; flex-wrap: wrap; gap: var(--ui-space-sm); align-items: center; }
 .page form.find input[type="search"] { flex: 1 1 16rem; min-height: var(--ui-control-md); padding: 0 var(--ui-space-sm); border: 1px solid var(--ui-border-strong); border-radius: var(--ui-radius-sm); background: var(--ui-surface); color: var(--ui-ink); font: inherit; }
 .page form.find input[name="state"] { width: 5rem; min-height: var(--ui-control-md); padding: 0 var(--ui-space-sm); border: 1px solid var(--ui-border-strong); border-radius: var(--ui-radius-sm); background: var(--ui-surface); color: var(--ui-ink); font: inherit; text-transform: uppercase; }
-/* The accent is the same pink in light and dark, so the words on it are the
-   same dark ink in both (5.3 to 1). The ink tokens flip with the theme, and
-   --ui-accent-ink is for pink words on a plain surface: on the button it
-   read at 1.9 to 1. */
-.page form.find button, .page a.button { min-height: var(--ui-control-md); padding: 0 var(--ui-space-md); border: 0; border-radius: var(--ui-radius-sm); background: var(--ui-accent); color: #111822; font: inherit; font-weight: var(--ui-weight-medium); cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; }
+/* The finder's buttons are ui_system's primary blue, white words on it in
+   light and dark; a shade darker under the pointer. */
+.page form.find button, .page a.button { min-height: var(--ui-control-md); padding: 0 var(--ui-space-md); border: 0; border-radius: var(--ui-radius-sm); background: var(--ui-primary-500); color: #fff; font: inherit; font-weight: var(--ui-weight-medium); cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; }
+.page form.find button:hover, .page a.button:hover { background: var(--ui-primary-600); }
 .page form.find fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--ui-space-xs) var(--ui-space-md); }
 .page form.find legend { font-size: var(--ui-text-sm); color: var(--ui-muted); padding: 0; margin-bottom: var(--ui-space-xs); }
 .page .share { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-sm); margin: var(--ui-space-md) 0; font-size: var(--ui-text-sm); }
@@ -49,3 +48,67 @@
 .page .share input { flex: 1 1 10rem; min-height: var(--ui-control-md); padding: 0 var(--ui-space-sm); border: 1px solid var(--ui-border); border-radius: var(--ui-radius-sm); background: var(--ui-surface); color: var(--ui-ink); font: inherit; }
 .page a.button.quiet { background: transparent; color: var(--ui-ink); border: 1px solid var(--ui-border-strong); }
 .page .page-foot { margin-top: calc(var(--ui-space-xl) * 2); font-size: var(--ui-text-sm); color: var(--ui-muted); }
+
+/* --- The overview page at / (vindor/web/landing). Full width, its own bar and
+   footer, no sidebar. Square corners; bands alternate their background. */
+.landing { min-height: 100vh; background: var(--ui-page); color: var(--ui-ink); overflow-x: hidden; overflow-wrap: anywhere; }
+.landing * { border-radius: 0; }
+.landing-bar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ui-space-sm) var(--ui-space-lg); min-height: 56px; padding: var(--ui-space-xs) var(--ui-space-xl); border-bottom: 1px solid var(--ui-border); background: var(--ui-page); }
+.landing-nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-sm) var(--ui-space-md); font-size: var(--ui-text-sm); }
+.landing-nav > a { color: var(--ui-ink); text-decoration: none; }
+.landing-nav > a:hover { text-decoration: underline; }
+.landing-inner { max-width: 68rem; margin: 0 auto; padding: calc(var(--ui-space-xl) * 2) var(--ui-space-xl); }
+.landing-band { border-bottom: 1px solid var(--ui-border); background: var(--ui-page); }
+.landing-band.landing-alt { background: var(--ui-surface-2); }
+.landing-hero { background: linear-gradient(160deg, var(--ui-primary-50) 0%, var(--ui-page) 60%); }
+.landing-eyebrow { margin: 0 0 var(--ui-space-sm); font-family: var(--ui-font-mono); font-size: var(--ui-text-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ui-muted); }
+.landing h1 { max-width: 46rem; margin: 0 0 var(--ui-space-md); font-size: 2.4rem; line-height: var(--ui-leading-tight); }
+.landing h2 { margin: 0 0 var(--ui-space-md); font-size: var(--ui-text-xl); line-height: var(--ui-leading-tight); }
+.landing h3 { margin: 0 0 var(--ui-space-xs); font-size: var(--ui-text-md); }
+.landing p { max-width: 46rem; line-height: var(--ui-leading-relaxed); }
+.landing-lede { font-size: var(--ui-text-lg); color: var(--ui-muted); }
+.landing-points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ui-space-lg); margin: var(--ui-space-xl) 0; padding: 0; list-style: none; }
+.landing-points li { border-top: 2px solid var(--ui-ink); padding-top: var(--ui-space-sm); line-height: var(--ui-leading-relaxed); }
+.landing-points b { display: block; }
+.landing-buttons { display: flex; flex-wrap: wrap; gap: var(--ui-space-sm); align-items: center; }
+.landing-signin { display: inline-flex; margin: 0; }
+.landing-soon { font-size: var(--ui-text-sm); color: var(--ui-muted); }
+.landing-live { border-bottom: 1px solid var(--ui-border); background: var(--ui-ink); color: var(--ui-page); }
+.landing-live p { max-width: 68rem; margin: 0 auto; padding: var(--ui-space-md) var(--ui-space-xl); font-family: var(--ui-font-mono); font-size: var(--ui-text-sm); }
+.landing-notice { max-width: 46rem; border: 1px solid var(--ui-border-strong); background: var(--ui-surface); padding: var(--ui-space-lg); }
+.landing-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--ui-space-sm); margin: var(--ui-space-md) 0; }
+.landing-facts dt { font-size: var(--ui-text-xs); color: var(--ui-muted); }
+.landing-facts dd { margin: 0; }
+.landing ul.why, .landing ul.watch { margin: var(--ui-space-xs) 0; padding-left: var(--ui-space-lg); }
+.landing ul.why li::marker { content: "+ "; }
+.landing ul.watch li::marker { content: "! "; }
+.landing ul.watch { color: var(--ui-muted); }
+.landing-grid { display: grid; gap: var(--ui-space-md); }
+.landing-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.landing-grid.six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* The cards are ui_system's; the page's own h3 and p margins come off them,
+   since the card spaces its parts. */
+.landing .ui-card h3, .landing .ui-card p { margin: 0; }
+.landing a.ui-card { text-decoration: none; }
+.landing-grid.six .ui-card { --_pad: var(--ui-space-md); }
+.landing-table { border-collapse: collapse; max-width: 46rem; width: 100%; margin: var(--ui-space-md) 0; }
+.landing-table th, .landing-table td { text-align: left; vertical-align: top; padding: var(--ui-space-sm); border-top: 1px solid var(--ui-border); }
+.landing-table th { white-space: nowrap; width: 9rem; }
+.landing-links { display: flex; flex-wrap: wrap; gap: var(--ui-space-md); }
+.landing-sources { padding-left: var(--ui-space-lg); line-height: var(--ui-leading-relaxed); }
+.landing-note { margin-top: var(--ui-space-md); color: var(--ui-muted); font-size: var(--ui-text-sm); }
+.landing-qa { max-width: 46rem; padding: var(--ui-space-md) 0; border-top: 1px solid var(--ui-border); }
+.landing-qa p { margin: 0; }
+.landing-foot { padding: var(--ui-space-lg) var(--ui-space-xl); font-size: var(--ui-text-sm); color: var(--ui-muted); }
+.landing-foot p { display: flex; flex-wrap: wrap; gap: var(--ui-space-xs) var(--ui-space-md); max-width: 68rem; margin: 0 auto; }
+@media (min-width: 1100px) {
+  .landing-grid.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .landing-inner { padding: var(--ui-space-xl) var(--ui-space-md); }
+  .landing-bar { padding: var(--ui-space-xs) var(--ui-space-md); }
+  .landing h1 { font-size: 1.7rem; }
+  .landing-points, .landing-grid.three, .landing-grid.six { grid-template-columns: minmax(0, 1fr); }
+  .landing-table th { width: auto; white-space: normal; }
+  .landing-live p, .landing-foot { padding-left: var(--ui-space-md); padding-right: var(--ui-space-md); }
+}

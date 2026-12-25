@@ -43,8 +43,11 @@ import wisp.{type Request, type Response}
 
 /// What sign-in needs: who we are to the authorization server, the key
 /// that seals what we store, and the account server members sign in at.
+/// `public_accounts`: whether the account server's identities can be looked
+/// up from outside (`config.public_accounts`), so the page may link to an
+/// outside viewer.
 pub type Auth {
-  Auth(config: oauth.Config, vault: Vault, pds: String)
+  Auth(config: oauth.Config, vault: Vault, pds: String, public_accounts: Bool)
 }
 
 const cookie = "vindor_session"
@@ -60,6 +63,7 @@ pub fn auth(public_url: Option(String), port: Int, secret: String) -> Auth {
     config: oauth.config(public_url, port, oauth.default_scope()),
     vault: vault.from_secret(secret),
     pds: config.pds_url(envoy.get),
+    public_accounts: config.public_accounts(envoy.get),
   )
 }
 
@@ -100,7 +104,7 @@ fn login(req: Request, conn: Connection, auth: Auth) -> Response {
   let return_to =
     list.key_find(query, "return_to")
     |> result.try(local_path)
-    |> result.unwrap("/")
+    |> result.unwrap("/matches")
   let prompt = case list.key_find(query, "prompt") {
     Ok("create") -> Some("create")
     _ -> None
@@ -141,13 +145,16 @@ fn callback(req: Request, conn: Connection, auth: Auth) -> Response {
   let finished = {
     use state <- result.try(
       list.key_find(query, "state")
-      |> result.replace_error(#("/", "The sign-in link was incomplete.")),
+      |> result.replace_error(#("/matches", "The sign-in link was incomplete.")),
     )
     use pending <- result.try(
       sessions.take_pending(conn, auth.vault, state)
       |> result.replace_error(Nil)
       |> result.try(option.to_result(_, Nil))
-      |> result.replace_error(#("/", "That sign-in has expired. Start again.")),
+      |> result.replace_error(#(
+        "/matches",
+        "That sign-in has expired. Start again.",
+      )),
     )
     let failed = fn(message) { #(pending.return_to, message) }
     use code <- result.try(
@@ -190,13 +197,20 @@ fn callback(req: Request, conn: Connection, auth: Auth) -> Response {
         wisp.get_cookie(req, sources.cookie, wisp.PlainText)
         |> result.try(sources.clean)
         |> result.unwrap(sources.direct)
-      let _ = sources.record_signup(conn, session.did, source, clock.now())
+      // A first sign-in lands on the welcome card, which shows the new
+      // account; everyone else goes back where they were.
+      let first =
+        sources.record_signup(conn, session.did, source, clock.now())
+        |> result.unwrap(False)
       note.info("auth", "signed in", [
         #("did", session.did),
         #("handle", session.handle),
         #("source", source),
       ])
-      wisp.redirect(return_to)
+      wisp.redirect(case first {
+        True -> "/welcome"
+        False -> return_to
+      })
       |> wisp.set_cookie(req, cookie, session.id, wisp.Signed, cookie_age)
     }
     Error(#(return_to, message)) -> {
@@ -220,7 +234,8 @@ fn logout(req: Request, conn: Connection, auth: Auth) -> Response {
 }
 
 /// GET /api/me: who is signed in, whether this copy has sign-in at all
-/// (`signin`), and whether the asker may save a profile here (`can_edit`).
+/// (`signin`), whether the asker may save a profile here (`can_edit`), and
+/// whether accounts can be looked up from outside (`public_accounts`).
 pub fn me(
   req: Request,
   conn: Connection,
@@ -231,6 +246,13 @@ pub fn me(
   let about = [
     #("signin", json.bool(option.is_some(auth))),
     #("can_edit", json.bool(can_edit)),
+    #(
+      "public_accounts",
+      json.bool(case auth {
+        Some(a) -> a.public_accounts
+        None -> False
+      }),
+    ),
   ]
   wisp.json_response(
     json.to_string(json.object(list.append(me_fields(session), about))),

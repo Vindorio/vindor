@@ -30,8 +30,8 @@ const page_max_age = 300
 
 /// Where an address of the old site (find.vindor.io) lives now, with its
 /// query kept: `/notice/<id>` and `/trade/<code>` gained an `s`, the search
-/// that was the old site's front page is `/find`, and its sign-in pages are
-/// the app. `None` for an address that never moved.
+/// that was the old site's front page is `/find`, its "for you" page is
+/// Matches, and its sign-up page is the overview at `/`. `None` for an address that never moved.
 pub fn moved(req: Request) -> Option(String) {
   let old_host =
     request.get_header(req, "host")
@@ -40,7 +40,8 @@ pub fn moved(req: Request) -> Option(String) {
   let to = case wisp.path_segments(req) {
     ["notice", id] -> Some("/notices/" <> uri.percent_encode(id))
     ["trade", code] -> Some("/trades/" <> uri.percent_encode(code))
-    ["for-you"] | ["join"] -> Some("/")
+    ["for-you"] -> Some("/matches")
+    ["join"] -> Some("/")
     [] if old_host -> Some("/find")
     _ -> None
   }
