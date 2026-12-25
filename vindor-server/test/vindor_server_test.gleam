@@ -643,7 +643,13 @@ pub fn days_and_day_names_test() {
 
 pub fn reminders_come_at_7_days_and_at_2_days_once_each_test() {
   let star = fn(id, deadline, seven, two) {
-    alert.Tracked(notice(id, deadline, "text"), seven, two)
+    alert.Tracked(
+      notice(id, deadline, "text"),
+      seven,
+      two,
+      pursuit.Tracking,
+      "next step",
+    )
   }
   let due =
     alert.due_reminders(
@@ -659,8 +665,46 @@ pub fn reminders_come_at_7_days_and_at_2_days_once_each_test() {
       ],
       "2026-12-04",
     )
-  assert list.map(due, fn(r) { #(r.contract.id, r.stage, r.days) })
+  assert list.map(due, fn(r) { #(r.contract.id, r.which, r.days) })
     == [#("late", 2, 1), #("soon", 2, 2), #("week", 7, 6)]
+}
+
+pub fn a_reminder_shows_the_pursuits_stage_and_its_next_step_test() {
+  let reminder =
+    alert.Reminder(
+      notice("a", "2026-12-20", "text"),
+      6,
+      7,
+      pursuit.BidReady,
+      "Write the proposal.",
+    )
+  let digest =
+    alert.Digest(
+      today: "2026-12-14",
+      fresh: [],
+      reminders: [reminder],
+      new_notices: 0,
+      judged: 0,
+      cutoff: 0.45,
+    )
+  let email = alert.render(digest, "http://vindor.test")
+  assert string.contains(email.html, "Bid ready")
+  assert string.contains(email.html, "Write the proposal.")
+  assert string.contains(email.text, "Bid ready")
+  assert string.contains(email.text, "Write the proposal.")
+}
+
+pub fn tracked_carries_the_pursuits_stage_and_the_guides_next_step_test() {
+  use conn <- memory
+  let today = "2026-12-04"
+  let a = notice("a", "2026-12-20", "text")
+  ingest.apply(conn, [a], "2026-12-01T06:00:00Z")
+  let assert Ok(#(_, True)) = pursuit.track(conn, "a", "2026-12-02T09:00:00Z")
+  let assert Ok(p) =
+    pursuit.move(conn, "a", pursuit.Pursuing, "2026-12-03T09:00:00Z")
+  let assert [found] = alert.tracked(conn, today)
+  assert found.stage == pursuit.Pursuing
+  assert found.next == pursuit.guide(conn, p, today).next
 }
 
 pub fn nothing_is_emailed_twice_and_a_failed_send_is_retried_test() {
@@ -724,8 +768,8 @@ pub fn a_sent_reminder_is_not_sent_again_test() {
   let a = notice("a", "2026-12-10", "one")
   ingest.apply(conn, [a], "2026-12-01T06:00:00Z")
   let assert Ok(#(_, True)) = pursuit.track(conn, "a", "2026-12-02T09:00:00Z")
-  let assert [reminder] = alert.due_reminders(alert.tracked(conn), today)
-  assert reminder.stage == 7
+  let assert [reminder] = alert.due_reminders(alert.tracked(conn, today), today)
+  assert reminder.which == 7
   let digest =
     alert.Digest(
       today:,
@@ -744,14 +788,16 @@ pub fn a_sent_reminder_is_not_sent_again_test() {
     mailer.Accepted("re_2"),
     "2026-12-04T07:00:00Z",
   )
-  assert alert.due_reminders(alert.tracked(conn), today) == []
+  assert alert.due_reminders(alert.tracked(conn, today), today) == []
   // Four days later the 2-day reminder is due.
-  let assert [later] = alert.due_reminders(alert.tracked(conn), "2026-12-08")
-  assert later.stage == 2
+  let assert [later] =
+    alert.due_reminders(alert.tracked(conn, "2026-12-08"), "2026-12-08")
+  assert later.which == 2
   // Once the bid is in, or the notice is passed on, no reminder is due.
   let at = "2026-12-07T09:00:00Z"
   let assert Ok(_) = pursuit.move(conn, "a", pursuit.Passed, at)
-  assert alert.due_reminders(alert.tracked(conn), "2026-12-08") == []
+  assert alert.due_reminders(alert.tracked(conn, "2026-12-08"), "2026-12-08")
+    == []
 }
 
 // --- pursuits -------------------------------------------------------------------
@@ -1099,9 +1145,11 @@ pub fn a_star_becomes_a_pursuit_test() {
     )
     == 0
   // The 7-day reminder already went out, so only the 2-day one is still due.
-  assert alert.due_reminders(alert.tracked(conn), "2026-12-04") == []
-  let assert [due] = alert.due_reminders(alert.tracked(conn), "2026-12-09")
-  assert due.stage == 2
+  assert alert.due_reminders(alert.tracked(conn, "2026-12-04"), "2026-12-04")
+    == []
+  let assert [due] =
+    alert.due_reminders(alert.tracked(conn, "2026-12-09"), "2026-12-09")
+  assert due.which == 2
   // Migrating again is harmless.
   let assert Ok(Nil) = db.migrate(conn)
   assert list.length(pursuit.all(conn)) == 1

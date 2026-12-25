@@ -1,5 +1,5 @@
-//// The daily refresh, inside the server: what `make daily` does by hand,
-//// minus the alert. At 06:15 New York time it runs, in order:
+//// The daily refresh, inside the server: what `make daily` does by hand.
+//// At 06:15 New York time it runs, in order:
 ////
 //// 1. pull: `scripts/pull-notices.sh`, SAM.gov's public file into
 ////    `data/notices.jsonl`;
@@ -11,7 +11,9 @@
 //// 5. news: what is new on the open-alternatives entries members follow
 ////    (`vindor/alternatives/news`), from the feed just stored;
 //// 6. candidates: the open candidates, built from the contract graph
-////    (`vindor/candidates`; skipped, not failed, while there is no graph).
+////    (`vindor/candidates`; skipped, not failed, while there is no graph);
+//// 7. alert: the owner's alert (`vindor/alerts/alert`), skipped unless
+////    `VINDOR_DAILY_ALERT=1`, and never run on a read-only copy.
 ////
 //// Each step runs in a process of its own, so a crash in one is a failed
 //// step, never a dead server. How the run went is stored in settings, which
@@ -33,6 +35,8 @@ import gleam/time/duration.{type Duration}
 import gleam/time/timestamp.{type Timestamp}
 import simplifile
 import sqlight
+import vindor/alerts/alert
+import vindor/alerts/mailer
 import vindor/alternatives
 import vindor/alternatives/news
 import vindor/candidates
@@ -40,6 +44,7 @@ import vindor/config
 import vindor/db
 import vindor/embed/model2vec.{type Model}
 import vindor/graph
+import vindor/matching/jev
 import vindor/ops/ingest
 import vindor/stats/http
 import vindor/stats/ingest as stats_ingest
@@ -59,6 +64,8 @@ pub type Deps {
     pull_script: String,
     /// The file the pull writes and the ingest reads.
     notices: String,
+    /// Whether this run also sends the owner's alert.
+    alert: Bool,
   )
 }
 
@@ -119,7 +126,8 @@ pub fn run(deps: Deps) -> List(Step) {
   let alternatives = step("alternatives", fn() { fetch_alternatives(deps) })
   let news = step("news", fn() { follower_news(deps) })
   let candidates = step("candidates", fn() { build_candidates(deps) })
-  let steps = [pull, ingest, stats, alternatives, news, candidates]
+  let alert = step("alert", fn() { send_alert(deps) })
+  let steps = [pull, ingest, stats, alternatives, news, candidates, alert]
   let ok = list.all(steps, fn(s) { s.ok })
   let summary = describe(steps)
   let ms = since_ms(started)
@@ -256,6 +264,34 @@ fn build_candidates(deps: Deps) -> Result(String, String) {
       int.to_string(count) <> " candidates"
     }
     _ -> Ok("skipped: no contract graph at " <> graph_path)
+  }
+}
+
+/// Run the owner's alert, when this run is configured to. Skipped, not
+/// failed, while `VINDOR_DAILY_ALERT` is not set (or the copy is read-only).
+fn send_alert(deps: Deps) -> Result(String, String) {
+  case deps.alert {
+    False -> Ok("skipped: VINDOR_DAILY_ALERT is not set")
+    True -> {
+      use conn <- result.try(
+        db.open(deps.db_path) |> result.map_error(fn(e) { e.message }),
+      )
+      let outcome =
+        alert.run(
+          conn,
+          deps.model,
+          jev.env_key(),
+          deps.db_path,
+          mailer.config(),
+          clock.now(),
+          clock.today(),
+        )
+      let _ = sqlight.close(conn)
+      case outcome {
+        alert.NotSent(why) -> Error(why)
+        outcome -> Ok(alert.describe(outcome))
+      }
+    }
   }
 }
 

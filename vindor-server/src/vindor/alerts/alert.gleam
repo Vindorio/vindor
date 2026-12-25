@@ -7,7 +7,8 @@
 //// 3. Kept: route is not pass, rank at least `alert_min_rank` (0.45), the
 ////    best `alert_max_items` (10).
 //// 4. Tracked notices (open pursuits) due in 7 days and in 2 days are added,
-////    once each.
+////    once each, each with the pursuit's stage and its next step from the
+////    guide.
 //// 5. Nothing to say means no email. Otherwise one email goes out, and only
 ////    once the mail provider has accepted it are its notices recorded as
 ////    sent. A failed send changes nothing, so the next run tries again.
@@ -46,12 +47,28 @@ pub const close_call_gap = 0.2
 
 /// A notice with an open pursuit, and which reminders already went out.
 pub type Tracked {
-  Tracked(contract: Contract, reminded_7: Bool, reminded_2: Bool)
+  Tracked(
+    contract: Contract,
+    reminded_7: Bool,
+    reminded_2: Bool,
+    /// The pursuit's stage.
+    stage: pursuit.Stage,
+    /// The guide's next-step text for this pursuit right now.
+    next: String,
+  )
 }
 
 pub type Reminder {
-  /// `stage` is 7 or 2: which of the two reminders this is.
-  Reminder(contract: Contract, days: Int, stage: Int)
+  Reminder(
+    contract: Contract,
+    days: Int,
+    /// `which` is 7 or 2: which of the two reminders this is.
+    which: Int,
+    /// The pursuit's stage.
+    stage: pursuit.Stage,
+    /// The guide's next-step text for this pursuit right now.
+    next: String,
+  )
 }
 
 pub type Digest {
@@ -190,9 +207,10 @@ pub fn due_reminders(tracked: List(Tracked), today: String) -> List(Reminder) {
     use days <- result.try(days_until(today, notice.contract.deadline))
     case days {
       d if d < 0 -> Error(Nil)
-      d if d <= 2 && !notice.reminded_2 -> Ok(Reminder(notice.contract, d, 2))
+      d if d <= 2 && !notice.reminded_2 ->
+        Ok(Reminder(notice.contract, d, 2, notice.stage, notice.next))
       d if d > 2 && d <= 7 && !notice.reminded_7 ->
-        Ok(Reminder(notice.contract, d, 7))
+        Ok(Reminder(notice.contract, d, 7, notice.stage, notice.next))
       _ -> Error(Nil)
     }
   })
@@ -200,10 +218,18 @@ pub fn due_reminders(tracked: List(Tracked), today: String) -> List(Reminder) {
 }
 
 /// Notices with an open pursuit: a bid can still go in, so a reminder helps.
-pub fn tracked(conn: Connection) -> List(Tracked) {
+pub fn tracked(conn: Connection, today: String) -> List(Tracked) {
   pursuit.all(conn)
   |> list.filter(fn(p) { pursuit.open(p.stage) })
-  |> list.map(fn(p) { Tracked(p.contract, p.reminded_7, p.reminded_2) })
+  |> list.map(fn(p) {
+    Tracked(
+      p.contract,
+      p.reminded_7,
+      p.reminded_2,
+      p.stage,
+      pursuit.guide(conn, p, today).next,
+    )
+  })
 }
 
 /// Everything the email would say right now. Asks Jev (answers are cached).
@@ -236,7 +262,7 @@ pub fn build(
   let fresh = pick(judged, cutoff, max_items(conn))
   let in_fresh = list.map(fresh, fn(m) { m.contract.id })
   let reminders =
-    due_reminders(tracked(conn), today)
+    due_reminders(tracked(conn, today), today)
     |> list.filter(fn(r) { !list.contains(in_fresh, r.contract.id) })
   Digest(
     today:,
@@ -305,7 +331,7 @@ pub fn idempotency_key(config: Config, digest: Digest) -> String {
       [option.unwrap(config.to, "")],
       list.map(digest.fresh, fn(m) { m.contract.id }),
       list.map(digest.reminders, fn(r) {
-        r.contract.id <> "/" <> int.to_string(r.stage)
+        r.contract.id <> "/" <> int.to_string(r.which)
       }),
     ])
   "vindor-alert/"
@@ -362,7 +388,7 @@ pub fn record(
       })
       list.each(digest.reminders, fn(r) {
         // The 2-day reminder also settles the 7-day one.
-        pursuit.mark_reminded(conn, r.contract.id, r.stage)
+        pursuit.mark_reminded(conn, r.contract.id, r.which)
       })
       db.set_setting(conn, "alert_since", now)
       Sent(id, items, reminders)
@@ -761,7 +787,12 @@ fn reminder_html(r: Reminder, today: String) -> String {
   <> ink
   <> "\"><strong>Due "
   <> esc(due_text(today, c.deadline))
-  <> "</strong></div></td></tr>"
+  <> "</strong></div>"
+  <> "<div class=\"soft\" style=\"margin-top:6px;font-size:13px;color:"
+  <> soft
+  <> "\">"
+  <> esc(pursuit.label(r.stage) <> " · Next: " <> r.next)
+  <> "</div></td></tr>"
 }
 
 fn text(digest: Digest, public_url: String) -> String {
@@ -807,6 +838,7 @@ fn text(digest: Digest, public_url: String) -> String {
         [
           r.contract.title,
           "Due " <> due_text(digest.today, r.contract.deadline),
+          pursuit.label(r.stage) <> " · Next: " <> r.next,
           r.contract.link,
         ]
         |> string.join("\n")

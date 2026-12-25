@@ -95,6 +95,13 @@ pub fn refresh_on_boot(env: Env) -> Bool {
   flag(env, "VINDOR_REFRESH_ON_BOOT")
 }
 
+/// Whether the daily refresh also runs the owner's alert
+/// (`vindor/alerts/alert`). Off unless asked for, and never on a read-only
+/// copy.
+pub fn daily_alert(env: Env) -> Bool {
+  flag(env, "VINDOR_DAILY_ALERT") && !readonly(env)
+}
+
 /// Whether the server reads the AT Protocol Jetstream into the event log
 /// (`vindor/atproto/jetstream_live`). Off unless asked for, so tests and the
 /// public site open no socket.

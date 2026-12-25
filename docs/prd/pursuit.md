@@ -202,7 +202,13 @@ answered it reads "Ask Jev again". The answers and ticks show in the history.
   ingest assumes a complete file and closes whatever is missing), the incumbent brief, and
   your past prime contracts by UEI. Kept under a daily request cap the owner sets.
 - **4, Notifications.** A daily timer inside the server; an email when a tracked notice is
-  amended, with what changed; reminders by stage.
+  amended, with what changed; reminders by stage. **Timer and stage-aware reminders built
+  2026-12-25** (`T340`): the owner's alert runs in the server's own daily refresh when
+  `VINDOR_DAILY_ALERT=1` (never on a read-only copy), and each reminder now names the
+  pursuit's stage and its next step. The amendment email still waits on notice history
+  (`docs/prd/notice-qa.md`, `T487`). A wider set of notifications — watch any notice or
+  company, an in-app inbox, email to members — is proposed, not built, in
+  `docs/prd/notifications.md`.
 - **5, Paid user.** Sign-in, a user on every row, hosting, Stripe.
   The alert side of this is sketched in the daily alert's own plan.
 
