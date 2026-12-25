@@ -26,7 +26,7 @@ DB = vindor-server/vindor.db
 # Where a checkout of ui_system is, for `make ui-css` and `make vendor-ui`.
 UI_SYSTEM ?= $(HOME)/github/_gleam/ui_system
 
-.PHONY: import-unsubscribes run dev model client ui-css vendor-ui test eval eval-names eval-guide key data reset pull ingest alert daily leads leads-go candidates-read candidates-read-go stats-data stats-suggest stats-timing stats-timing-go stats-timing-check replay backfill import-log picks numbers sources graph graph-vectors graph-neighbours graph-neighbours-fresh graph-check graph-pack browser-check
+.PHONY: import-unsubscribes run dev model client ui-css vendor-ui test eval eval-names eval-guide model-server-pull model-server-health key data reset pull ingest alert daily leads leads-go candidates-read candidates-read-go stats-data stats-suggest stats-timing stats-timing-go stats-timing-check replay backfill import-log picks numbers sources graph graph-vectors graph-neighbours graph-neighbours-fresh graph-check graph-pack browser-check
 
 run: $(MODEL) $(BUNDLE)
 	cd vindor-server && $(GLEAM) run
@@ -99,6 +99,28 @@ eval-names: $(MODEL)
 # what asking Jev would cost. Jev is asked only with JEV=1 and a key.
 eval-guide: $(MODEL)
 	cd vindor-server && $(GLEAM) run -m vindor/matching/eval/requirements
+
+# Tier 2, local (docs/prd/model-evals.md, docs/local-model-server.md): Gemma 4
+# E2B and Qwen3.5 4B on this computer (E1), served by Ollama's unauthenticated
+# OpenAI-compatible endpoint, one model resident on the GPU at a time. These
+# defaults are what eval, eval-names and the tier engine read from
+# VINDOR_LOCAL_ENDPOINT and VINDOR_LOCAL_MODELS; override either to point at
+# a different server or model set.
+LOCAL_MODEL_ENDPOINT ?= http://127.0.0.1:11434/v1/chat/completions
+LOCAL_MODELS ?= gemma4:e2b,qwen3.5:4b
+
+# Pull both local models into Ollama. Needs `ollama serve` running (a system
+# service on this machine: `systemctl status ollama`).
+model-server-pull:
+	ollama pull gemma4:e2b
+	ollama pull qwen3.5:4b
+
+# Check the server answers and both models are loaded, then ask each one a
+# smoke-test prompt and print what it said back: vindor/matching/local_model,
+# the interface a tier engine wraps.
+model-server-health: $(MODEL)
+	cd vindor-server && VINDOR_LOCAL_ENDPOINT="$(LOCAL_MODEL_ENDPOINT)" \
+		VINDOR_LOCAL_MODELS="$(LOCAL_MODELS)" $(GLEAM) run -m vindor/matching/local_model
 
 # Save the Jev key that is on the clipboard to .env, then check it works.
 key:
