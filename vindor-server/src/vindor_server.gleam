@@ -5,8 +5,9 @@
 //// Env: TYPESAFE_API_KEY (Jev; without it matches use simple rules),
 //// VINDOR_PORT (3000), VINDOR_DB (vindor.db, next to gleam.toml).
 //// Hosted: PORT (listen on 0.0.0.0), VINDOR_READONLY=1 (no writes, no Jev),
-//// VINDOR_DAILY_REFRESH=1 (see `vindor/ops/refresh`), VINDOR_OUTREACH_DATABASE_URL (for
-//// unsubscribe links). See `vindor/config`.
+//// VINDOR_DAILY_REFRESH=1 (see `vindor/ops/refresh`), VINDOR_DAILY_ALERT=1
+//// (also send the owner's alert on that refresh; never on a read-only copy),
+//// VINDOR_OUTREACH_DATABASE_URL (for unsubscribe links). See `vindor/config`.
 //// atproto: VINDOR_SECRET_KEY (seals sign-ins and signs the session cookie;
 //// without it sign-ins last until restart), VINDOR_OAUTH_URL (this server's
 //// public URL for OAuth; without it the localhost dev client is used),
@@ -146,12 +147,18 @@ pub fn main() -> Nil {
         True -> "refresh: daily at 06:15 New York time; first run now"
         False -> "refresh: daily at 06:15 New York time"
       })
+      let alert_on = config.daily_alert(envoy.get)
+      io.println(case alert_on {
+        True -> "refresh: the owner's alert runs too"
+        False -> "refresh: the owner's alert is off"
+      })
       refresh.start(
         refresh.Deps(
           db_path:,
           model:,
           pull_script: scripts <> "/pull-notices.sh",
           notices: ingest.notices_path(),
+          alert: alert_on,
         ),
         now,
       )

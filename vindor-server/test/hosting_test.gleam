@@ -76,6 +76,14 @@ pub fn readonly_is_a_flag_test() {
   assert !config.daily_refresh(env([]))
 }
 
+pub fn the_daily_alert_is_off_unless_asked_and_never_on_a_read_only_copy_test() {
+  assert !config.daily_alert(env([]))
+  assert config.daily_alert(env([#("VINDOR_DAILY_ALERT", "1")]))
+  assert !config.daily_alert(
+    env([#("VINDOR_DAILY_ALERT", "1"), #("VINDOR_READONLY", "1")]),
+  )
+}
+
 /// Vindor's own network: a rookery on this computer unless told otherwise.
 pub fn the_network_defaults_to_a_local_rookery_test() {
   assert config.pds_url(env([])) == "http://localhost:2583"
