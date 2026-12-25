@@ -1,0 +1,20 @@
+{
+  "lexicon": 1,
+  "id": "io.vindor.build.update",
+  "description": "A short status update the author posts about their build of a project.",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": ["subject", "text", "createdAt"],
+        "properties": {
+          "subject": { "type": "string", "format": "uri", "description": "https:// URL of the project's page on We Could've Built That." },
+          "text": { "type": "string", "maxLength": 3000, "maxGraphemes": 300 },
+          "createdAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    }
+  }
+}

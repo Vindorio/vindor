@@ -1,0 +1,22 @@
+{
+  "lexicon": 1,
+  "id": "io.vindor.build.link",
+  "description": "A link the author posts about their build of a project: its repo, an issue, a demo, or a doc.",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": ["subject", "url", "kind", "createdAt"],
+        "properties": {
+          "subject": { "type": "string", "format": "uri", "description": "https:// URL of the project's page on We Could've Built That." },
+          "url": { "type": "string", "format": "uri", "description": "The link itself." },
+          "title": { "type": "string", "maxLength": 100, "maxGraphemes": 100 },
+          "kind": { "type": "string", "knownValues": ["repo", "issue", "demo", "doc"], "maxLength": 32 },
+          "createdAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    }
+  }
+}

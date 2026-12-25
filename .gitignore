@@ -1,4 +1,6 @@
 build/
+# Not a build artifact: the io.vindor.build.* lexicon directory.
+!lexicons/io/vindor/build/
 *.db
 *.db-shm
 *.db-wal
