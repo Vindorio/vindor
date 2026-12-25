@@ -27,10 +27,12 @@ import vindor/db
 import vindor_core/atproto/teaming
 import wisp.{type Request, type Response}
 
-/// The three writes a post needs, as functions, so a test can stand in for
-/// the member's server.
+/// The three writes a post needs, and the one read the company form needs,
+/// as functions, so a test can stand in for the member's server.
 pub type Pds {
   Pds(
+    get: fn(Session, String, String) ->
+      Result(#(Option(repo.Stored), Session), String),
     create: fn(Session, String, Json) -> Result(#(Written, Session), String),
     put: fn(Session, String, String, Json) ->
       Result(#(Written, Session), String),
@@ -41,6 +43,9 @@ pub type Pds {
 /// The member's real server.
 pub fn pds(auth: Auth) -> Pds {
   Pds(
+    get: fn(session, collection, rkey) {
+      repo.get(auth.config, session, collection, rkey)
+    },
     create: fn(session, collection, record) {
       repo.create(auth.config, session, collection, record)
     },

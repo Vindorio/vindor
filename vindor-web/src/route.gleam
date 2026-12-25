@@ -4,6 +4,9 @@
 import gleam/uri.{type Uri}
 
 pub type Route {
+  /// The overview page at `/`. The server renders it: entering it loads the
+  /// page from the server instead of drawing a screen.
+  Home
   Matches
   Search
   /// Every notice you follow, by stage.
@@ -17,6 +20,10 @@ pub type Route {
   /// One open-alternatives entry.
   Alternative(id: String)
   Stats(StatsRoute)
+  /// The welcome card a first sign-in lands on: your new account.
+  Welcome
+  /// After the welcome card: your company, saved as a record you own.
+  WelcomeCompany
   NotFound(path: String)
 }
 
@@ -90,12 +97,15 @@ pub fn from_slug(text: String) -> Result(Problem, Nil) {
 
 pub fn parse(uri: Uri) -> Route {
   case uri.path_segments(uri.path) {
-    [] | ["matches"] -> Matches
+    [] -> Home
+    ["matches"] -> Matches
     ["search"] -> Search
-    // Pursuits and Monitor are hidden for now (T380): their paths go home.
+    // Pursuits and Monitor are hidden for now (T380): their paths go to Matches.
     ["pursuits"] | ["pursuits", _] | ["monitor"] -> Matches
     ["alternatives"] -> Alternatives
     ["alternatives", id] -> Alternative(id:)
+    ["welcome"] -> Welcome
+    ["welcome", "company"] -> WelcomeCompany
     ["stats"] -> Stats(Overview)
     ["stats", "open-source"] -> Stats(OpenSource)
     ["stats", "sources"] -> Stats(Sources)
@@ -113,7 +123,8 @@ pub fn parse(uri: Uri) -> Route {
 
 pub fn to_path(route: Route) -> String {
   case route {
-    Matches -> "/"
+    Home -> "/"
+    Matches -> "/matches"
     Search -> "/search"
     Pursuits -> "/pursuits"
     Pursuit(id:) -> "/pursuits/" <> id
@@ -127,6 +138,8 @@ pub fn to_path(route: Route) -> String {
     Stats(Review) -> "/stats/review"
     Stats(ReviewItem(id:)) -> "/stats/review/" <> id
     Stats(Letting(ccsj:, date:)) -> "/stats/lettings/" <> ccsj <> "/" <> date
+    Welcome -> "/welcome"
+    WelcomeCompany -> "/welcome/company"
     NotFound(path) -> path
   }
 }

@@ -4,13 +4,15 @@
 //// nearest thing lives now instead of a blank page.
 ////
 //// - Pages of the old app (dashboard, account, sign-in, billing, teams) go
-////   to the front page: accounts now live on rookery and start from the top
-////   bar. A contract page goes to the search, because the portal's contract
+////   to Matches: accounts now live on rookery and start from the top bar.
+////   Its sign-up, pricing and about pages go to the overview at `/`. A contract page goes to the search, because the portal's contract
 ////   numbers mean nothing here.
 //// - Old query strings are dropped: some held reset or invite tokens.
 //// - What other services used to call (Stripe, Resend and Tango webhooks,
 ////   checkout) answers 410 Gone, so they stop retrying.
 //// - `/unsubscribe/<token>` is not here: it still works (`vindor/web/unsubscribe`).
+//// - `/welcome` and `/welcome/<step>` are not here: they are the app's
+////   welcome card, where a first sign-in lands, and the setup after it.
 //// - `/terms` and `/privacy` are not here either: they need pages of their
 ////   own, which the owner writes.
 
@@ -39,20 +41,17 @@ pub fn answer(method: Method, segments: List(String)) -> Option(Answer) {
 fn page(segments: List(String)) -> Option(String) {
   case segments {
     ["contracts", _] | ["contracts", _, "pursuit"] -> Some("/find")
+    // What the old portal sold itself with: the overview at `/`.
+    ["signup"] | ["pricing"] | ["about"] -> Some("/")
     ["dashboard"]
     | ["dashboard", "export"]
     | ["account"]
     | ["account", "notifications"]
-    | ["signup"]
-    | ["welcome"]
-    | ["welcome", _]
     | ["login"]
     | ["forgot-password"]
     | ["reset-password"]
     | ["after-login"]
     | ["invite", _]
-    | ["pricing"]
-    | ["about"]
     | ["updates"]
     | ["vehicles"]
     | ["insights"]
@@ -62,7 +61,7 @@ fn page(segments: List(String)) -> Option(String) {
     | ["past_pursuits", _]
     | ["organization", ..]
     | ["billing", ..]
-    | ["up"] -> Some("/")
+    | ["up"] -> Some("/matches")
     _ -> None
   }
 }

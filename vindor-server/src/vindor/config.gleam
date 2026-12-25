@@ -19,6 +19,10 @@
 ////   directory, `https://plc.directory`, in production.
 //// - `VINDOR_STREAM_URL` (`ws://localhost:2583/subscribe`): the
 ////   Jetstream-shaped stream the reader follows.
+//// - `VINDOR_PUBLIC_ACCOUNTS=1`: the account server's identities can be
+////   looked up from outside (rookery with a real PLC directory), so the
+////   welcome card links to an outside viewer, pdsls.dev. Off by default:
+////   a local rookery's accounts resolve only on this computer.
 
 import envoy
 import gleam/int
@@ -96,6 +100,11 @@ pub fn refresh_on_boot(env: Env) -> Bool {
 /// public site open no socket.
 pub fn jetstream(env: Env) -> Bool {
   flag(env, "VINDOR_JETSTREAM")
+}
+
+/// Whether members' accounts can be looked up from outside this server.
+pub fn public_accounts(env: Env) -> Bool {
+  flag(env, "VINDOR_PUBLIC_ACCOUNTS")
 }
 
 pub const default_pds_url = "http://localhost:2583"

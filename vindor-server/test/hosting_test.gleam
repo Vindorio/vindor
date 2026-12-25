@@ -392,12 +392,16 @@ pub fn old_portal_addresses_move_test() {
     let res = router.handle(simulate.request(method, path), ctx)
     #(res.status, list.key_find(res.headers, "location"))
   }
-  assert go(http.Get, "/dashboard") == #(301, Ok("/"))
+  assert go(http.Get, "/dashboard") == #(301, Ok("/matches"))
   assert go(http.Get, "/contracts/123") == #(301, Ok("/find"))
   assert go(http.Get, "/contracts/123/pursuit") == #(301, Ok("/find"))
-  assert go(http.Get, "/reset-password?token=secret") == #(301, Ok("/"))
-  assert go(http.Get, "/invite/abc") == #(301, Ok("/"))
-  assert go(http.Get, "/organization/members") == #(301, Ok("/"))
+  assert go(http.Get, "/reset-password?token=secret") == #(301, Ok("/matches"))
+  assert go(http.Get, "/invite/abc") == #(301, Ok("/matches"))
+  assert go(http.Get, "/organization/members") == #(301, Ok("/matches"))
+  // What the portal sold itself with goes to the overview.
+  assert go(http.Get, "/about") == #(301, Ok("/"))
+  assert go(http.Get, "/pricing") == #(301, Ok("/"))
+  assert go(http.Get, "/signup") == #(301, Ok("/"))
   assert go(http.Post, "/webhooks/stripe") == #(410, Error(Nil))
   assert go(http.Post, "/webhooks/tango") == #(410, Error(Nil))
   assert go(http.Post, "/checkout/sessions") == #(410, Error(Nil))
@@ -405,4 +409,7 @@ pub fn old_portal_addresses_move_test() {
   assert go(http.Get, "/find").0 == 200
   // (The front page itself needs the built client, which tests don't have.)
   assert go(http.Get, "/?src=b12-ABCDEF123456").1 == Error(Nil)
+  // The welcome card a first sign-in lands on, and the company form after it.
+  assert go(http.Get, "/welcome").1 == Error(Nil)
+  assert go(http.Get, "/welcome/company").1 == Error(Nil)
 }

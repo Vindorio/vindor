@@ -1,7 +1,8 @@
 //// What search engines read: robots.txt and the sitemaps.
 ////
-//// Only notice pages worth landing on are listed: open, reserved for small
-//// business, and not already promised to one company (`finder.listed`).
+//// The overview page at `/` is listed first. After it, only notice pages
+//// worth landing on are listed: open, reserved for small business, and not
+//// already promised to one company (`finder.listed`).
 //// Industry pages are listed once they have enough of those to be useful.
 //// Closed notices drop out of the sitemap on the next request, and their
 //// pages say `noindex`.
@@ -129,10 +130,25 @@ pub fn notices_response(
         rows ->
           rows
           |> list.map(fn(row) { #(pages.notice_url(site, row.0), row.1) })
+          |> home_first(n, site, today)
           |> urlset
           |> xml_response
       }
     _ -> wisp.not_found()
+  }
+}
+
+/// The overview page at `/` heads the first notices file: the index may
+/// only name files, and every site has at least that one.
+fn home_first(
+  entries: List(#(String, String)),
+  file: Int,
+  site: String,
+  today: String,
+) -> List(#(String, String)) {
+  case file {
+    1 -> [#(site <> "/", today), ..entries]
+    _ -> entries
   }
 }
 

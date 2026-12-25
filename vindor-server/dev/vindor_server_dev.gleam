@@ -135,13 +135,19 @@ pub fn main() -> Nil {
   process.sleep_forever()
 }
 
-/// A made-up member's writes go to the stand-in; a real account's go to
-/// its real server, rookery.
+/// A made-up member's reads and writes go to the stand-in; a real
+/// account's go to its real server, rookery.
 fn pds(auth: account.Auth) -> going.Pds {
   let real = going.pds(auth)
   let fake = stand_in.pds()
   let made_up = fn(session: oauth.Session) { session.pds == stand_in.made_up }
   going.Pds(
+    get: fn(session, collection, rkey) {
+      case made_up(session) {
+        True -> fake.get(session, collection, rkey)
+        False -> real.get(session, collection, rkey)
+      }
+    },
     create: fn(session, collection, record) {
       case made_up(session) {
         True -> fake.create(session, collection, record)

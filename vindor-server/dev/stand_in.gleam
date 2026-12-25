@@ -17,7 +17,7 @@ import wisp
 pub const made_up = "https://pds.example"
 
 /// A member's server that stores nothing and says yes: a new record gets a
-/// key of its own, a replaced one keeps its key.
+/// key of its own, a replaced one keeps its key, and a read finds nothing.
 pub fn pds() -> going.Pds {
   let written = fn(session: oauth.Session, collection, rkey) {
     Ok(#(
@@ -29,6 +29,7 @@ pub fn pds() -> going.Pds {
     ))
   }
   going.Pds(
+    get: fn(session, _collection, _rkey) { Ok(#(None, session)) },
     create: fn(session, collection, _record) {
       written(session, collection, "3k" <> wisp.random_string(8))
     },
