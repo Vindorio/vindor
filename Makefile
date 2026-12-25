@@ -26,7 +26,7 @@ DB = vindor-server/vindor.db
 # Where a checkout of ui_system is, for `make ui-css` and `make vendor-ui`.
 UI_SYSTEM ?= $(HOME)/github/_gleam/ui_system
 
-.PHONY: import-unsubscribes run dev model client ui-css vendor-ui test eval eval-names eval-guide model-server-pull model-server-health key data reset pull ingest alert daily leads leads-go candidates-read candidates-read-go stats-data stats-suggest stats-timing stats-timing-go stats-timing-check replay backfill import-log picks numbers sources graph graph-vectors graph-neighbours graph-neighbours-fresh graph-check graph-pack browser-check
+.PHONY: import-unsubscribes run dev model client ui-css vendor-ui test eval eval-names eval-guide eval-local model-server-pull model-server-health key data reset pull ingest alert daily leads leads-go candidates-read candidates-read-go stats-data stats-suggest stats-timing stats-timing-go stats-timing-check replay backfill import-log picks numbers sources graph graph-vectors graph-neighbours graph-neighbours-fresh graph-check graph-pack browser-check
 
 run: $(MODEL) $(BUNDLE)
 	cd vindor-server && $(GLEAM) run
@@ -121,6 +121,16 @@ model-server-pull:
 model-server-health: $(MODEL)
 	cd vindor-server && VINDOR_LOCAL_ENDPOINT="$(LOCAL_MODEL_ENDPOINT)" \
 		VINDOR_LOCAL_MODELS="$(LOCAL_MODELS)" $(GLEAM) run -m vindor/matching/local_model
+
+# Tier 2 through the tier engine: each local model answers E1's 200 name
+# pairs as the one tier of a waggle race at VINDOR_TIER_THRESHOLD (or the
+# engine's default). Every answer, kept or handed on, its latency and whether
+# it was a real call go to local_tier_evals in the app database (VINDOR_DB,
+# default vindor-server/vindor.db), the engine's decisions to tier_runs, and
+# which models clear the threshold to docs/eval-report-local.md.
+eval-local: $(MODEL)
+	cd vindor-server && VINDOR_LOCAL_ENDPOINT="$(LOCAL_MODEL_ENDPOINT)" \
+		VINDOR_LOCAL_MODELS="$(LOCAL_MODELS)" $(GLEAM) run -m vindor/matching/eval/local
 
 # Save the Jev key that is on the clipboard to .env, then check it works.
 key:

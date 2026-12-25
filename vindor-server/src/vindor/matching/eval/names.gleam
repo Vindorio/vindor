@@ -191,7 +191,7 @@ pub fn jev_estimate(app: Connection, pairs: List(Pair)) -> Float {
 
 // --- a model on this computer ---------------------------------------------------
 
-const local_system = "You compare two company names from US federal contracting records. Reply with only a number from 0 to 100: the probability that both names are the same registered company, one legal entity written two ways. A parent, a subsidiary, an affiliate or a different company with a similar name is a different entity."
+pub const local_system = "You compare two company names from US federal contracting records. Reply with only a number from 0 to 100: the probability that both names are the same registered company, one legal entity written two ways. A parent, a subsidiary, an affiliate or a different company with a similar name is a different entity."
 
 pub fn local_body(model: String, pair: Pair) -> String {
   json.object([
@@ -466,7 +466,7 @@ pub fn join(
   })
 }
 
-fn says_same(p: Float) -> Bool {
+pub fn says_same(p: Float) -> Bool {
   p >=. 0.5
 }
 
@@ -1058,7 +1058,7 @@ fn yes_no(value: Bool) -> String {
   }
 }
 
-fn percent(value: Float) -> String {
+pub fn percent(value: Float) -> String {
   fixed(value *. 100.0, 1) <> "%"
 }
 
@@ -1075,6 +1075,6 @@ pub fn fixed(value: Float, places: Int) -> String {
   }
 }
 
-fn pad(text: String, width: Int) -> String {
+pub fn pad(text: String, width: Int) -> String {
   string.pad_end(text, width, " ")
 }

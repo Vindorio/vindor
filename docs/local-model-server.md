@@ -39,6 +39,14 @@ else that wants one question answered by a model on this computer — calls:
   `Error` says what is missing or unreachable. Call this before anything asks the server a
   question.
 
+`vindor/matching/local_tier` wraps `ask` as one tier of the tier engine
+(`vindor/matching/tier_engine`): `yes_no(app, url, model, tier, system, user)` returns the
+`fn() -> Answer` a `decide` race takes, scoring how sure the model is either way
+(`max(p, 1 - p)`) and naming which way ("yes" or "no"); a failed call scores 0 and never clears.
+Give a race one local tier, not both: racing them makes Ollama swap models on every question.
+`make eval-local` runs E1 through the engine this way; results are in
+[`eval-report-local.md`](eval-report-local.md).
+
 `vindor/matching/eval` and `vindor/matching/eval/names` predate this module and keep their own
 copies of the same request shape, pinned by their tests; they are not routed through it.
 
