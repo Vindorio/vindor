@@ -1,7 +1,7 @@
 # Decision brief: price comparison and the no-pricing rule
 
 Status: for the owner's decision, written 2026-12-25. Epic `T379` (`docs/prd/open-data-platform.md`,
-"Decision needed from the owner: prices"). This brief frames the choice. It does not make it.
+§9 "Open questions for the owner", question 1; the section was "Decision needed from the owner: prices" in the 2026-12-22 draft). This brief frames the choice. It does not make it.
 
 ## The rule as it stands
 
