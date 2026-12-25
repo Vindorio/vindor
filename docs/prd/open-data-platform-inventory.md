@@ -183,14 +183,43 @@ SAM.gov is the least interesting part of this.
 - **Code paths:** `vindor-server/src/vindor/atproto/backfill.gleam`,
   `vindor-server/src/vindor/jetstream.gleam`, `lexicons/io/vindor/`.
 
+### Open-alternatives feed (`VINDOR_ALTERNATIVES_URL`)
+
+- **Contains:** an external, pre-built list of "open alternatives" entries, each with the live
+  federal contracts its company holds (read from the contract graph at serve time), how many
+  members follow it, and who has offered to team up on it; no award amount is read
+  (`vindor-server/src/vindor/alternatives.gleam:1-5`).
+- **Freshness:** fetched once a day by the server's own scheduled refresh, step 4 of 6, right
+  after `stats`; skipped (not failed) while `VINDOR_ALTERNATIVES_URL` is unset
+  (`vindor-server/src/vindor/ops/refresh.gleam:9-14` header, `fetch_alternatives` at
+  `vindor-server/src/vindor/ops/refresh.gleam:212-224`). On fetch, the whole feed replaces what
+  was stored before (`alternatives.gleam` `store`); on failure, the previously stored feed stays.
+- **Volume:** one JSON feed, however many entries the external source publishes; not bulk-sized
+  like the USAspending pulls.
+- **Public exposure today:** already public — `GET /api/alternatives` serves the listing (no
+  sign-in required), `GET /api/alternatives/<id>` serves one entry, and
+  `GET /api/alternatives/news` serves what's new on the entries a signed-in member follows, built
+  from the feed just stored (`vindor-server/src/vindor/web/router.gleam:34-38,261,503-539`,
+  `vindor-server/src/vindor/alternatives/news.gleam`). Following/teaming-up are
+  sign-in-required POST/DELETE actions on the same router lines.
+- **Licence/limits:** whatever the operator sets `VINDOR_ALTERNATIVES_URL` to — the feed's
+  licence is external and not named in the repo; nothing in the code records one.
+- **Code paths:** `vindor-server/src/vindor/alternatives.gleam` (store/listing/one),
+  `vindor-server/src/vindor/alternatives/news.gleam` (follower news),
+  `vindor-server/src/vindor/ops/refresh.gleam:9,212` (daily fetch step),
+  `vindor-server/src/vindor/web/router.gleam:34-38,261,503-539` (routes),
+  `vindor_core/api/alternatives.gleam` (the wire shape and decoder).
+
 ### SAM.gov notices and award notices
 
 - **Contains:** open contract opportunity notices and the award notices that follow them (who
   won, when, under what award number — no dollar amount:
   `vindor-server/src/vindor/finder/schema.gleam:23-27`).
-- **Freshness:** daily (`make daily` = `pull ingest alert`, `vindor-server/Makefile:104-128,201-205`).
-  `pull` downloads ~200 MB of every open notice; `ingest` loads `data/notices.jsonl` and
-  `data/awards.jsonl` into `vindor.db`.
+- **Freshness:** daily (root `make daily` = `pull ingest alert`, `Makefile:117-118` (`pull`),
+  `Makefile:197-198` (`ingest`), `Makefile:205` (`daily`)); the server's own scheduled run does
+  the same `ingest` step itself, in process, as part of the six-step daily refresh
+  (`vindor-server/src/vindor/ops/refresh.gleam`). `pull` downloads ~200 MB of every open notice;
+  `ingest` loads `data/notices.jsonl` and `data/awards.jsonl` into `vindor.db`.
 - **Public exposure today:** notice search/detail pages, `/vectors/notice.jsonl` (vectors only,
   no text or award data); award notices are kept internally (`award_notices` table) with no
   export route yet.
@@ -284,6 +313,7 @@ bounded in `docs/prd/open-data-platform.md`'s "Decision needed from the owner: p
 | Name-matching judgements (`name_verdicts`, `name_suggestions`) — which UEIs are one company, with evidence and whether a rule or a model suggested it | `stats.db` | Not exported at all yet; no page renders it as a download either. |
 | TxDOT and USAspending bid/obligation tables behind the Stats pages | `stats.db` | Rendered as charts/stats only; no raw-row export (blocked on the owner's pricing decision — see §3). |
 | NYC bid tabulations (`9k82-ys7w`) | Not even pulled into the repo currently; known as available, unused | Would need a pull job and a reason to show it (no quantities, so no bid-total page is possible as things stand). |
+| Open-alternatives feed raw body (`alternatives_feed`) | `vindor.db` | Already exposed live at `/api/alternatives` and `/api/alternatives/news`, so not a gap in the "collects but doesn't publish" sense — listed here only because it is an external, daily-refreshed source with no stated licence in the repo; worth resolving before any dataset catalog names it. |
 | Every version of a notice as observed over time (notice history / "what changed") | Nowhere — `docs/prd/open-data-platform.md` states this is "lost every day" since only the newest version of each notice is kept | Needs the `gov_events` append-only log (`T379` milestone D3), not built. |
 | The government-event stream itself (live follow of opportunity/subaward/award/mentor events) | Not built | Full scope of `docs/prd/open-stream-and-company-link.md`, milestones 1–3; unstarted. |
 | The company-verification link (member ↔ confirmed company) | Not built | Full scope of `docs/prd/open-stream-and-company-link.md`, milestones 4–6; unstarted. |
@@ -295,8 +325,10 @@ bounded in `docs/prd/open-data-platform.md`'s "Decision needed from the owner: p
   full).
 - `docs/prd/open-data-platform.md` (already drafted for `T379`; used here only as a factual
   cross-reference for what is/isn't built, not rewritten).
-- `vindor-server/Makefile` (ingestion job targets and cadence: `pull`, `ingest`, `backfill`,
-  `graph`, `graph-vectors`, `stats-data`, `daily`).
+- Root `Makefile` (ingestion job targets and cadence: `pull`, `ingest`, `backfill`, `graph`,
+  `graph-vectors`, `stats-data`, `daily`).
+- `vindor-server/src/vindor/ops/refresh.gleam` (the server's own scheduled daily run: pull,
+  ingest, stats, alternatives, news, candidates).
 - `scripts/fetch-awards.sh`, `scripts/fetch-subawards.sh`, `scripts/fetch-mentors.sh`,
   `scripts/fetch-model.sh`, `scripts/pull-notices.sh`, `scripts/build-graph.py`.
 - `vindor-server/src/vindor/web/router.gleam` (every registered public route).
