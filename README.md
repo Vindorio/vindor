@@ -69,7 +69,7 @@ email to files in its data folder and sends nothing. Vindor's settings default t
 | `make pull` | Download today's SAM.gov file (about 240 MB) and list every open notice |
 | `make ingest` | Load that list: new, changed and closed notices |
 | `make alert` | Email the new notices worth a look (a dry run without a Resend key) |
-| `make daily` | `pull`, `ingest`, `alert`: what a daily timer runs |
+| `make daily` | `pull`, `ingest`, `alert`: what a daily timer runs. The server can also run the alert itself, in its own daily refresh, with `VINDOR_DAILY_ALERT=1` (never on a read-only copy) |
 | `make leads` | The lead board as a dry run: what asking Jev would cost. Sends nothing |
 | `make leads-go` | Ask Jev and print the board: about 780 requests, about $0.05 |
 | `make stats-data` | Fetch the open data behind the Stats pages into `vindor-server/stats.db` |
@@ -644,7 +644,12 @@ browser fails the same way (`docs/prd/own-network.md`).
   scored on them yet. The makegov pipeline and notifications for tracked notices are the
   next epics in `docs/prd/pursuit.md`.
 - No real alert email has been sent yet: it needs a Resend key in `.env`.
-- The alert is not on a timer. `make daily` is the command a timer would run.
+- The server runs the alert in its own daily refresh when `VINDOR_DAILY_ALERT=1` (never on a
+  read-only copy); `make daily` still works by hand. Reminders for tracked pursuits now name
+  the pursuit's stage and its next step, not just a day count. Email when a tracked notice is
+  amended still waits on notice history (`docs/prd/notice-qa.md`); a wider set of
+  notifications (watch any notice or company, an in-app inbox, email to members) is proposed,
+  not built, in `docs/prd/notifications.md`.
 
 ## The AT Protocol
 
