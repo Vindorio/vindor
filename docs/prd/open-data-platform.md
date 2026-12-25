@@ -160,7 +160,7 @@ that already exists: the TxDOT pages read unit prices and bid totals from the Te
 Portal and the USAspending pages read obligations, because those pages are statistics about
 public bid data and print the source beside every number.
 
-Nothing priced is built until the owner picks one of these:
+Nothing priced is built until the owner picks one of these. The fuller brief, with a fourth option (defer), the risks and effort of each, and the questions to answer, is `docs/prd/open-data-pricing-decision.md`.
 
 | | What it means | What it changes |
 |---|---|---|
