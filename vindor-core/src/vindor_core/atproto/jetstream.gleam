@@ -2,11 +2,11 @@
 //// Vindor reads rookery's (`VINDOR_STREAM_URL`, `/subscribe`), which sends
 //// the same messages as the Jetstream service it is named after.
 ////
-//// We subscribe only to our own collections (`io.vindor.teaming.*`) and
-//// resume from a `cursor` (the `time_us` of the last event we appended), so
-//// a restart never drops events. Replaying a few seconds of duplicates is
-//// harmless: the event log drops the second copy and `records` upserts by
-//// at-uri.
+//// We subscribe only to our own collections (`io.vindor.teaming.*`,
+//// `io.vindor.alternatives.*`, `io.vindor.build.*`) and resume from a
+//// `cursor` (the `time_us` of the last event we appended), so a restart
+//// never drops events. Replaying a few seconds of duplicates is harmless:
+//// the event log drops the second copy and `records` upserts by at-uri.
 
 import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode
@@ -17,7 +17,9 @@ import gleam/option.{type Option, None, Some}
 import gleam/string
 import gleam/uri
 
-pub const collections = ["io.vindor.teaming.*", "io.vindor.alternatives.*"]
+pub const collections = [
+  "io.vindor.teaming.*", "io.vindor.alternatives.*", "io.vindor.build.*",
+]
 
 pub type Operation {
   Create

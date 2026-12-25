@@ -13,6 +13,7 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
 import gleam/time/timestamp
+import vindor_core/atproto/build
 
 pub const nsid_profile = "io.vindor.teaming.profile"
 
@@ -53,10 +54,14 @@ pub const bid_collections = [
   nsid_bid_certification, nsid_bid_solicitation, nsid_bid_package,
 ]
 
-/// What sign-in asks to write: the records above, and the bid records,
-/// which the reader doesn't follow yet.
+/// What sign-in asks to write: the records above, the bid records (which
+/// the reader doesn't follow yet), and the `io.vindor.build.*` records
+/// (joining, linking and updating a FOSS rebuild). Widening this means a
+/// member signed in before build.gleam existed must sign in again to grant
+/// the new scopes.
 pub fn scope_collections() -> List(String) {
   list.append(collections, bid_collections)
+  |> list.append(build.collections)
 }
 
 /// Roles the UI understands. Lexicons use `knownValues`, so other strings
