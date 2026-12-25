@@ -1,3 +1,6 @@
+//// Tests for `rde/doc/parse`: turning the PRD's document grammar into
+//// prose, code, concept, and variant blocks.
+
 import fixtures
 import gleam/list
 import gleam/string

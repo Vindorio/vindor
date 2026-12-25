@@ -1,3 +1,6 @@
+//// Tests for `rde/graph`: dependency resolution, invalidation, and the
+//// re-execution plan built from the DAG of cells and their references.
+
 import fixtures
 import gleam/dict
 import rde/doc.{BlockId, Name}

@@ -1,3 +1,6 @@
+//// Tests for `rde/save`: round-tripping execution state and the reactive
+//// store through JSON persistence.
+
 import gleam/dict
 import rde/doc.{BlockId, Name}
 import rde/exec

@@ -1,3 +1,7 @@
+//// Tests for `rde/engine`: the fixpoint runner that re-executes stale or
+//// never-run cells once their upstream is fresh, and re-renders prose
+//// blocks whose interpolations changed.
+
 import fixtures
 import gleam/string
 import rde/doc.{type BlockId, BlockId, Name}
