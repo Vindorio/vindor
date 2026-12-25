@@ -117,6 +117,19 @@ pub fn parse_chat(body: String) -> Result(#(String, Int), Nil) {
   |> result.replace_error(Nil)
 }
 
+/// The cache key of one request: the hash of the URL and the body, the
+/// same key `vindor/matching/eval/names` uses, so the two share answers.
+pub fn cache_key(url: String, body: String) -> String {
+  crypto.hash(crypto.Sha256, bit_array.from_string(url <> "\n" <> body))
+  |> bit_array.base16_encode
+}
+
+/// Whether this request's answer is already cached, so asking it costs no
+/// call (and its latency says nothing about the model).
+pub fn is_cached(app: Connection, url: String, body: String) -> Bool {
+  db.cached(app, cache_key(url, body)) |> result.is_ok
+}
+
 /// Send one chat request to a model on this computer, or read its answer
 /// from the cache: the reply's text and prompt tokens.
 pub fn chat(
@@ -124,9 +137,7 @@ pub fn chat(
   url: String,
   body: String,
 ) -> Result(#(String, Int), String) {
-  let key =
-    crypto.hash(crypto.Sha256, bit_array.from_string(url <> "\n" <> body))
-    |> bit_array.base16_encode
+  let key = cache_key(url, body)
   use text <- result.try(case db.cached(app, key) {
     Ok(text) -> Ok(text)
     Error(Nil) -> {

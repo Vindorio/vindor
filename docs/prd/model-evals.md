@@ -2,7 +2,8 @@
 
 Status: in progress. Written 2026-12-08. E1, E4 and step 6 (E2, E3) have run for every
 contender but the hosted one; no contender clears the bar yet. The optional step 7 (a hosted
-tier 3) is built but not run.
+tier 3) is built but not run. Both local models now run as tier 2 inside the tier engine
+(`make eval-local`, 2026-12-25); neither clears its threshold.
 
 ## Why
 The router sends a task to Jev or to "something else". Nothing yet says what the something
@@ -80,6 +81,13 @@ The two local models are the ones `llmfit` 1.1.22 ranked highest for this machin
 5. E4 sweep and the report: `make eval` writes `docs/eval-report.md`.
 6. Grow E2 and E3 to about 50 rows each and run every contender on them. Built 2026-12-22:
    `make eval` writes `docs/eval-report-tasks.md`.
+6b. Wire the local models into the tier engine and check them there. Built 2026-12-25:
+   `vindor/matching/local_tier` makes a local model one tier of `tier_engine.decide`, and
+   `make eval-local` runs E1's pairs through the engine with each model as tier 2, logging every
+   answer, kept or handed on, and its latency to `local_tier_evals` and the engine's decisions to
+   `tier_runs`. `docs/eval-report-local.md`: neither model clears the 0.80 threshold (final
+   accuracy 77.5% for Gemma 4 E2B, 71.5% for Qwen3.5 4B), and no threshold in E4's sweep
+   rescues either: both are sure of their wrong answers, so they keep them.
 7. Optional: tier 3 with a hosted LLM, after an estimate. Built: Claude Haiku 5.5 behind
    `ANTHROPIC_API_KEY`, gated on a dollar estimate under `spend_ceiling` ($0.05, or
    `VINDOR_EVAL_SPEND=1`). Estimated 2026-12-22 in `docs/estimates/tier3-hosted-llm.md`:
