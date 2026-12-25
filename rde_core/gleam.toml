@@ -1,0 +1,13 @@
+name = "rde_core"
+version = "0.1.0"
+description = "Reactive documentation engine: execution and reactivity core (prototype). Pure: no I/O, no FFI. Builds for Erlang and JavaScript, like vindor_core."
+licences = ["Apache-2.0"]
+
+# No target: a later CLI runs this on Erlang; a later page runs it on JavaScript.
+
+[dependencies]
+gleam_stdlib = ">= 1.0.0 and < 2.0.0"
+gleam_json = ">= 3.1.0 and < 4.0.0"
+
+[dev_dependencies]
+gleeunit = ">= 1.0.0 and < 2.0.0"
