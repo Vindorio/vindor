@@ -891,8 +891,38 @@ fn timing_readings(conn: Connection) -> List(doc.Reading) {
       let labelled =
         timing.labelled_dollars(conn)
         /. float.max(timing.total_dollars(conn), 1.0)
-      let #(agree, checked) =
-        timing.agreement(timings, store.timing_checks(conn))
+      let checks = store.timing_checks(conn)
+      let #(agree, checked) = timing.agreement(timings, checks)
+      let below_floor = checked < timing.check_floor
+      let agreement_checks = case below_floor {
+        True -> [
+          "Waiting for the hand check: "
+          <> thousands(checked)
+          <> " of "
+          <> thousands(timing.check_floor)
+          <> " checked (make stats-timing-check).",
+        ]
+        False -> [
+          "A person checked "
+            <> thousands(checked)
+            <> case checked {
+            1 -> " item"
+            _ -> " items"
+          }
+            <> " by hand: "
+            <> thousands(agree)
+            <> " agree ("
+            <> timing.percent(int.to_float(agree) /. int.to_float(checked))
+            <> ").",
+          ..list.filter_map(timing.agreement_by_label(timings, checks), fn(row) {
+            let #(label, a, n) = row
+            case n {
+              0 -> Error(Nil)
+              _ -> Ok(label <> ": " <> thousands(a) <> " of " <> thousands(n))
+            }
+          })
+        ]
+      }
       [
         doc.Reading(
           title: "When the work is done: early-work share (model reading)",
@@ -909,53 +939,41 @@ fn timing_readings(conn: Connection) -> List(doc.Reading) {
             "The labels used cover "
               <> timing.percent(labelled)
               <> " of the bid dollars (items paid by the day are left out).",
-            case checked {
-              0 ->
-                "No one has checked a sample by hand yet (make stats-timing-check)."
-              _ ->
-                "A person checked "
-                <> thousands(checked)
-                <> case checked {
-                  1 -> " item"
-                  _ -> " items"
-                }
-                <> " by hand: "
-                <> thousands(agree)
-                <> " agree ("
-                <> timing.percent(int.to_float(agree) /. int.to_float(checked))
-                <> ")."
-            },
+            ..agreement_checks
           ],
-          figures: [
-            Ranges(
-              title: "Early work as a share of the labelled dollars",
-              x_label: "",
-              y_label: "Share of the labelled dollars",
-              unit: doc.Shares,
-              rows: [
-                band("Engineer's estimate", estimate_shares),
-                band("Low bid", low_shares),
-                band("Other bids", other_shares),
-              ]
-                |> result.values,
-              reference: None,
-              note: "Each share is the dollars on items labelled early over the dollars on items labelled early, late or throughout. Only items with a used label count; the estimate prices the low bid's quantities at the engineer's unit estimates.",
-            ),
-            Columns(
-              title: "The low bid's early-work share against the estimate's",
-              x_label: "Low bid's share ÷ the estimate's share",
-              y_label: "Lettings",
-              unit: doc.Counts,
-              bars: list.zip(
-                ["Under 0.5", "0.5–0.8", "0.8–1.25", "1.25–2", "2 and over"],
-                math.histogram(against_estimate, [0.0, 0.5, 0.8, 1.25, 2.0])
-                  |> list.map(int.to_float),
+          figures: case below_floor {
+            True -> []
+            False -> [
+              Ranges(
+                title: "Early work as a share of the labelled dollars",
+                x_label: "",
+                y_label: "Share of the labelled dollars",
+                unit: doc.Shares,
+                rows: [
+                  band("Engineer's estimate", estimate_shares),
+                  band("Low bid", low_shares),
+                  band("Other bids", other_shares),
+                ]
+                  |> result.values,
+                reference: None,
+                note: "Each share is the dollars on items labelled early over the dollars on items labelled early, late or throughout. Only items with a used label count; the estimate prices the low bid's quantities at the engineer's unit estimates.",
               ),
-              expected: [],
-              expected_label: "",
-              note: "Above 1.25, the low bid put noticeably more of its money on early work than the estimate did, which is what front-loading looks like. It is a reading, not proof: the labels are a model's, and the bid tabs do not say when an item is paid.",
-            ),
-          ],
+              Columns(
+                title: "The low bid's early-work share against the estimate's",
+                x_label: "Low bid's share ÷ the estimate's share",
+                y_label: "Lettings",
+                unit: doc.Counts,
+                bars: list.zip(
+                  ["Under 0.5", "0.5–0.8", "0.8–1.25", "1.25–2", "2 and over"],
+                  math.histogram(against_estimate, [0.0, 0.5, 0.8, 1.25, 2.0])
+                    |> list.map(int.to_float),
+                ),
+                expected: [],
+                expected_label: "",
+                note: "Above 1.25, the low bid put noticeably more of its money on early work than the estimate did, which is what front-loading looks like. It is a reading, not proof: the labels are a model's, and the bid tabs do not say when an item is paid.",
+              ),
+            ]
+          },
         ),
       ]
     }

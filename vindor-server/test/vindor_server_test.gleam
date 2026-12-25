@@ -1,6 +1,7 @@
 import gleam/dict
 import gleam/dynamic/decode
 import gleam/float
+import gleam/int
 import gleam/json
 import gleam/list
 import gleam/option
@@ -11,6 +12,7 @@ import gleeunit
 import sqlight
 import vindor/alerts/alert
 import vindor/alerts/mailer
+import vindor/config
 import vindor/db
 import vindor/embed/vectors
 import vindor/matching/eval
@@ -2464,6 +2466,102 @@ pub fn timing_agreement_counts_only_items_with_a_used_label_test() {
     == #(1, 2)
 }
 
+/// `timing.reading` is the schema every view uses, never the raw row:
+/// a resolved label, the lower of the two confidences, whether it may
+/// enter a share, and a reason built in the order the spec lists.
+pub fn a_label_agreeing_both_ways_at_the_cutoff_or_above_is_used_test() {
+  let r = timing.reading(item_timing("A", "early", 0.93, "early", 0.88))
+  assert r.label == "early"
+  assert r.used
+  assert r.confidence == 0.88
+  assert r.reason == "Early both ways (93%, 88%)."
+  assert timing.shown(r) == "Early"
+}
+
+pub fn a_flipped_answer_is_never_used_whatever_the_confidence_test() {
+  let r = timing.reading(item_timing("A", "early", 0.95, "late", 0.95))
+  assert !r.used
+  assert r.label == "unclear"
+  assert r.reason
+    == "Changed when the options were reversed: early 95%, then late 95%."
+  assert timing.shown(r) == "unclear / needs a person — " <> r.reason
+}
+
+pub fn either_confidence_under_the_cutoff_is_not_used_test() {
+  let forward_low = timing.reading(item_timing("A", "late", 0.6, "late", 0.9))
+  assert !forward_low.used
+  assert forward_low.reason == "Under the 0.7 cutoff: late 60%, reversed 90%."
+  let reversed_low = timing.reading(item_timing("A", "late", 0.9, "late", 0.5))
+  assert !reversed_low.used
+  assert reversed_low.reason == "Under the 0.7 cutoff: late 90%, reversed 50%."
+}
+
+pub fn a_confident_unclear_both_ways_reads_as_too_thin_to_tell_test() {
+  let r = timing.reading(item_timing("A", "unclear", 0.8, "unclear", 0.75))
+  assert !r.used
+  assert r.label == "unclear"
+  assert r.reason
+    == "The model read the description as too thin to tell (80%, 75%)."
+}
+
+/// Early/late/throughout are the only used labels: a confident `unclear`
+/// never enters a share, and never counts as agreement with a person's
+/// own "unclear" answer.
+pub fn agreement_by_label_breaks_out_each_label_and_drops_unclear_test() {
+  let timings = [
+    item_timing("A", "early", 0.9, "early", 0.9),
+    item_timing("B", "early", 0.9, "early", 0.9),
+    item_timing("C", "late", 0.9, "late", 0.9),
+    item_timing("D", "unclear", 0.9, "unclear", 0.9),
+  ]
+  let checks = [
+    #("A", "CY", "early"),
+    #("B", "CY", "late"),
+    #("C", "CY", "late"),
+    #("D", "CY", "unclear"),
+  ]
+  assert timing.agreement_by_label(timings, checks)
+    == [#("early", 1, 2), #("late", 1, 1), #("throughout", 0, 0)]
+}
+
+pub fn the_hand_check_floor_is_thirty_test() {
+  assert timing.check_floor == 30
+}
+
+/// Nothing in this suite may reach Jev: every `ask` is a stub, and this
+/// guards that no one left a real key in the environment the tests run
+/// in.
+pub fn jev_keys_are_unset_while_tests_run_test() {
+  assert option.is_none(jev.env_key())
+  assert config.get("TYPESAFE_API_KEY") == Error(Nil)
+  assert config.get("VINDOR_JEV_ENDPOINT") == Error(Nil)
+  assert config.get("VGJ_JEV_ENDPOINT") == Error(Nil)
+}
+
+/// The dry run (`make stats-timing`): a count, a covering share and an
+/// estimated cost, computed from the local answer cache alone. It never
+/// reaches the network.
+pub fn the_dry_run_counts_items_and_estimates_a_cost_without_asking_test() {
+  use conn <- stats_memory
+  let items = [
+    timing.Item("MOBILIZATION", "LS", 100.0),
+    timing.Item("SEEDING", "SY", 10.0),
+  ]
+  let planned = timing.plan(conn, items, 1.0)
+  assert planned.items == 2
+  assert planned.answered_before == 0
+  assert planned.tokens > 0
+  assert planned.cost >=. 0.0
+  assert string.contains(
+    timing.describe_plan(planned, suggest.Hosted("k")),
+    "2 items covering 100%",
+  )
+  assert string.contains(
+    timing.describe_plan(planned, suggest.Local("http://localhost:1")),
+    "if billed; a model on this computer is not.",
+  )
+}
+
 /// The early-work figures are a model reading: shown only once items are
 /// labelled, with the question as asked and how far the labels can be
 /// trusted. Every share is computed from the bids.
@@ -2487,11 +2585,36 @@ pub fn early_work_is_a_model_reading_beside_the_question_test() {
   assert string.contains(flipped, "1 items whose answer changed")
   // ITEM 1 and ITEM 2: 8,700 of 13,700 dollars.
   assert string.contains(cover, "64%")
-  assert string.contains(checked, "No one has checked")
+  // Below the 30-item floor, the figures stay hidden; the checks just say
+  // how many of 30 have been checked so far.
+  assert checked
+    == "Waiting for the hand check: 0 of 30 checked (make stats-timing-check)."
+  assert reading.figures == []
+
+  store.set_timing_check(conn, "ITEM 1", "CY", "early", "now")
+  let assert [reading] = screens.unbalanced(conn).readings
+  let assert [_, _, _, checked] = reading.checks
+  assert checked
+    == "Waiting for the hand check: 1 of 30 checked (make stats-timing-check)."
+  assert reading.figures == []
+
+  // 29 more agreeing, used items (not tied to any bid) cross the 30-item
+  // floor: now the figures show, and so does a per-label agreement line.
+  list.repeat(Nil, 29)
+  |> list.index_map(fn(_, i) {
+    let d = "FILLER " <> int.to_string(i)
+    store.set_timing(conn, item_timing(d, "early", 0.9, "early", 0.9))
+    store.set_timing_check(conn, d, "CY", "early", "now")
+  })
+  let assert [reading] = screens.unbalanced(conn).readings
+  let assert [_, _, _, checked, by_label] = reading.checks
+  assert checked == "A person checked 30 items by hand: 30 agree (100%)."
+  assert by_label == "early: 30 of 30"
   let assert [doc.Ranges(rows: rows, ..), doc.Columns(bars: bars, ..)] =
     reading.figures
   // Low bid: 1,200 of 2,700 early; the estimate at its quantities: 1,000
-  // of 3,000; the other bid: 2,000 of 6,000.
+  // of 3,000; the other bid: 2,000 of 6,000. The filler items are not tied
+  // to any bid, so they do not move these shares.
   let mid = fn(label: String) {
     list.find(rows, fn(r) { r.label == label })
     |> result.map(fn(r) { r.mid })
@@ -2508,11 +2631,6 @@ pub fn early_work_is_a_model_reading_beside_the_question_test() {
       #("1.25–2", 1.0),
       #("2 and over", 0.0),
     ]
-
-  store.set_timing_check(conn, "ITEM 1", "CY", "early", "now")
-  let assert [reading] = screens.unbalanced(conn).readings
-  let assert [_, _, _, checked] = reading.checks
-  assert checked == "A person checked 1 item by hand: 1 agree (100%)."
 }
 
 pub fn supply_page_without_data_test() {

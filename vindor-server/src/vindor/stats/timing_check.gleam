@@ -3,16 +3,18 @@
 //// the model agrees with a person.
 ////
 //// The person sees the item and the question with its options, never the
-//// model's answer. The sample is the same every time: the items are taken
-//// in the order of a hash of their description and unit, skipping those
-//// already answered. Nothing is sent anywhere.
+//// model's answer. The draw is made over every item with a used label
+//// (early, late or throughout; never a confident `unclear`), stratified so
+//// each label gets up to 10 items, in a fixed order: by the SHA-256 of
+//// `"{seed}|description|unit"`. The draw does not change as items are
+//// answered; only the sheet shown to the person skips those already done.
+//// Nothing is sent anywhere.
 
 import gleam/bit_array
 import gleam/crypto
 import gleam/int
 import gleam/io
 import gleam/list
-import gleam/result
 import gleam/set
 import gleam/string
 import sqlight.{type Connection}
@@ -23,27 +25,52 @@ import vindor_core/clock
 /// The most items one sample holds.
 pub const size = 50
 
-/// Up to `size` items with a used label that no person has answered, in a
-/// fixed order: by the SHA-256 of `description|unit`.
+/// The fewest items each of early, late and throughout gets, before the
+/// sample is filled with whatever used items are left.
+pub const per_label = 10
+
+/// The seed for the fixed draw order. A new draw (a different set of 50
+/// items) needs a new seed, printed with the sheet.
+pub const seed = "T335-timing-1"
+
+/// The labels stratified over, in the order the question lists them.
+const labels = ["early", "late", "throughout"]
+
+/// Every item with a used label, in the fixed draw order (section 6): the
+/// first `per_label` of each label, then the rest, by key. This is the same
+/// set whether or not a person has answered any of them.
+pub fn draw(timings: List(ItemTiming)) -> List(ItemTiming) {
+  let used =
+    list.filter(timings, fn(t) { timing.reading(t).used })
+    |> list.map(fn(t) { #(order(t), t) })
+    |> list.sort(fn(a, b) { string.compare(a.0, b.0) })
+    |> list.map(fn(pair) { pair.1 })
+  let stratified =
+    list.flat_map(labels, fn(label) {
+      list.filter(used, fn(t) { timing.reading(t).label == label })
+      |> list.take(per_label)
+    })
+  let drawn = fn(t: ItemTiming) { #(t.description, t.unit) }
+  let taken = list.map(stratified, drawn) |> set.from_list
+  let rest = list.filter(used, fn(t) { !set.contains(taken, drawn(t)) })
+  list.append(stratified, rest) |> list.take(size)
+}
+
+/// `draw`, with the items a person has already answered left out: the
+/// sheet `make stats-timing-check` still has to show.
 pub fn sample(
   timings: List(ItemTiming),
   checks: List(#(String, String, String)),
 ) -> List(ItemTiming) {
   let answered = list.map(checks, fn(c) { #(c.0, c.1) }) |> set.from_list
-  list.filter(timings, fn(t) {
-    result.is_ok(timing.label(t))
-    && !set.contains(answered, #(t.description, t.unit))
-  })
-  |> list.map(fn(t) { #(order(t), t) })
-  |> list.sort(fn(a, b) { string.compare(a.0, b.0) })
-  |> list.map(fn(pair) { pair.1 })
-  |> list.take(size)
+  draw(timings)
+  |> list.filter(fn(t) { !set.contains(answered, #(t.description, t.unit)) })
 }
 
 fn order(t: ItemTiming) -> String {
   crypto.hash(
     crypto.Sha256,
-    bit_array.from_string(t.description <> "|" <> t.unit),
+    bit_array.from_string(seed <> "|" <> t.description <> "|" <> t.unit),
   )
   |> bit_array.base16_encode
 }

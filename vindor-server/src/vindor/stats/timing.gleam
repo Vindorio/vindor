@@ -180,15 +180,93 @@ pub fn label(t: ItemTiming) -> Result(String, Dropped) {
   }
 }
 
+/// The per-item schema any view uses: never the raw row. `label` is always
+/// one of the four options; `used` says whether it may enter a share.
+pub type ItemReading {
+  ItemReading(label: String, confidence: Float, used: Bool, reason: String)
+}
+
+/// One item's reading, computed from its row and never stored.
+pub fn reading(t: ItemTiming) -> ItemReading {
+  let resolved = case label(t) {
+    Ok(l) -> l
+    Error(_) -> "unclear"
+  }
+  ItemReading(
+    label: resolved,
+    confidence: float.min(t.confidence, t.reversed_confidence),
+    used: label(t) == Ok(resolved) && resolved != "unclear",
+    reason: reason(t),
+  )
+}
+
+fn reason(t: ItemTiming) -> String {
+  let c1 = percent(t.confidence)
+  let c2 = percent(t.reversed_confidence)
+  case t.label == t.reversed_label {
+    False ->
+      "Changed when the options were reversed: "
+      <> t.label
+      <> " "
+      <> c1
+      <> ", then "
+      <> t.reversed_label
+      <> " "
+      <> c2
+      <> "."
+    True ->
+      case t.confidence <. cutoff || t.reversed_confidence <. cutoff {
+        True ->
+          "Under the 0.7 cutoff: "
+          <> t.label
+          <> " "
+          <> c1
+          <> ", reversed "
+          <> c2
+          <> "."
+        False ->
+          case t.label {
+            "unclear" ->
+              "The model read the description as too thin to tell ("
+              <> c1
+              <> ", "
+              <> c2
+              <> ")."
+            _ ->
+              string.capitalise(t.label)
+              <> " both ways ("
+              <> c1
+              <> ", "
+              <> c2
+              <> ")."
+          }
+      }
+  }
+}
+
+/// The text any view shows for one item: never early, late or throughout
+/// for an item that is not used, so no view writes its own wording.
+pub fn shown(r: ItemReading) -> String {
+  case r.used {
+    True -> string.capitalise(r.label)
+    False -> "unclear / needs a person — " <> r.reason
+  }
+}
+
 /// How often a person agreed with the label used: #(agree, checked), over
-/// the checked items that have a used label.
+/// the checked items that have a used label (early, late or throughout;
+/// never a confident `unclear`).
 pub fn agreement(
   timings: List(ItemTiming),
   checks: List(#(String, String, String)),
 ) -> #(Int, Int) {
   let used =
     list.filter_map(timings, fn(t) {
-      label(t) |> result.map(fn(l) { #(#(t.description, t.unit), l) })
+      let r = reading(t)
+      case r.used {
+        True -> Ok(#(#(t.description, t.unit), r.label))
+        False -> Error(Nil)
+      }
     })
     |> dict.from_list
   list.fold(checks, #(0, 0), fn(acc, check) {
@@ -200,6 +278,25 @@ pub fn agreement(
     }
   })
 }
+
+/// Agreement broken out by the label used, in the order the question lists
+/// them (`unclear` is never used, so it is left out).
+pub fn agreement_by_label(
+  timings: List(ItemTiming),
+  checks: List(#(String, String, String)),
+) -> List(#(String, Int, Int)) {
+  ["early", "late", "throughout"]
+  |> list.map(fn(l) {
+    let only = list.filter(timings, fn(t) { reading(t).label == l })
+    let #(agree, checked) = agreement(only, checks)
+    #(l, agree, checked)
+  })
+}
+
+/// How many hand-checked items a reading needs before its figures show
+/// (section 4 of the spec). Below this, the reading still prints its
+/// question and checks, but says how many of this many have been checked.
+pub const check_floor = 30
 
 // --- each bid's early-work share ------------------------------------------------
 
@@ -392,18 +489,25 @@ pub fn main() -> Nil {
   }
 }
 
-fn command(
-  conn: Connection,
-  app: Connection,
-  target: suggest.Target,
-  share: Float,
-  max_usd: Float,
-  go: Bool,
-) -> Result(Nil, String) {
-  let all = priced(conn)
+/// What a dry run reports: nothing is sent to compute this.
+pub type Plan {
+  Plan(
+    items: Int,
+    covering: Float,
+    answered_before: Int,
+    tokens: Int,
+    cost: Float,
+  )
+}
+
+/// The dry run, as a value: how many items would be asked, how much of the
+/// bid dollars they cover, how many were answered before (free), and the
+/// estimated cost of the rest. Touches only the local cache (`app`), never
+/// the network.
+pub fn plan(app: Connection, all: List(Item), share: Float) -> Plan {
   let chosen = covering(all, share)
   let total = dollars(all)
-  let asked_before =
+  let answered_before =
     list.count(chosen, fn(item) {
       jev.answered_before(app, state(item.description, item.unit), questions())
     })
@@ -414,26 +518,50 @@ fn command(
     |> list.fold(0, fn(sum, item) {
       sum + jev.estimate_tokens(state(item.description, item.unit), questions())
     })
-  let cost = leads.usd(tokens)
-  io.println(
-    "Item timing: "
-    <> int.to_string(list.length(chosen))
-    <> " items covering "
-    <> percent(case total >. 0.0 {
+  Plan(
+    items: list.length(chosen),
+    covering: case total >. 0.0 {
       True -> dollars(chosen) /. total
       False -> 0.0
-    })
-    <> " of the bid dollars (items paid by the day left out). "
-    <> int.to_string(asked_before)
-    <> " were answered before and cost nothing. The rest is about "
-    <> int.to_string(tokens)
-    <> " input tokens, about "
-    <> leads.dollars(cost)
-    <> case target {
-      suggest.Local(_) -> " if billed; a model on this computer is not."
-      _ -> "."
     },
+    answered_before:,
+    tokens:,
+    cost: leads.usd(tokens),
   )
+}
+
+/// `plan` printed as a sentence, as `make stats-timing` shows it. A model
+/// on this computer is never billed, whatever `target` says.
+pub fn describe_plan(p: Plan, target: suggest.Target) -> String {
+  "Item timing: "
+  <> int.to_string(p.items)
+  <> " items covering "
+  <> percent(p.covering)
+  <> " of the bid dollars (items paid by the day left out). "
+  <> int.to_string(p.answered_before)
+  <> " were answered before and cost nothing. The rest is about "
+  <> int.to_string(p.tokens)
+  <> " input tokens, about "
+  <> leads.dollars(p.cost)
+  <> case target {
+    suggest.Local(_) -> " if billed; a model on this computer is not."
+    _ -> "."
+  }
+}
+
+fn command(
+  conn: Connection,
+  app: Connection,
+  target: suggest.Target,
+  share: Float,
+  max_usd: Float,
+  go: Bool,
+) -> Result(Nil, String) {
+  let all = priced(conn)
+  let chosen = covering(all, share)
+  let planned = plan(app, all, share)
+  let cost = planned.cost
+  io.println(describe_plan(planned, target))
   case go, target {
     False, _ -> {
       io.println("Nothing was asked. `make stats-timing-go` asks.")
