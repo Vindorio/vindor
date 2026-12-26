@@ -769,7 +769,9 @@ const alternatives_feed = "{ \"license\": \"CC-BY-4.0\", \"generated\": \"2026-1
     \"last_checked\": \"2026-12-21\" }, {
     \"id\": \"county-permits\", \"url\": \"https://alternatives.example.org/county-permits/\",
     \"title\": \"County permits\",
-    \"systems\": [], \"record\": [], \"alternatives\": [], \"tags\": [], \"sources\": [],
+    \"systems\": [ { \"product\": \"County Permit Tracker (CPT 2)\", \"kind\": \"permits\",
+                   \"buyers\": [\"Example County\"], \"sources\": [\"a\"] } ],
+    \"record\": [], \"alternatives\": [], \"tags\": [], \"sources\": [],
     \"last_checked\": \"2026-12-21\" } ] }"
 
 fn with_alternatives(name: String) -> router.Context {
@@ -937,7 +939,15 @@ fn alternatives_graph() -> String {
        (1, 'k1', 'EX-ENDED', '2024-01-01', '2026-06-30', '', 'OFF1', 'EXAMPLEUEI01', '541511'),
        (2, 'k2', 'EX-FAR', '2025-01-01', '2029-12-31', '2031-12-31', '', 'EXAMPLEUEI01', ''),
        (3, 'k3', 'EX-NEAR', '2025-01-01', '2027-12-31', '', 'OFF1', 'EXAMPLEUEI01', '541511'),
-       (4, 'k4', 'EX-OTHER', '2025-01-01', '2027-12-31', '', 'OFF1', 'OTHERUEI0002', '541511');",
+       (4, 'k4', 'EX-OTHER', '2025-01-01', '2027-12-31', '', 'OFF1', 'OTHERUEI0002', '541511');
+       insert into texts (id, text, kind) values
+       (1, 'Operation and maintenance services to support its County Permit Tracker (CPT 2) system', 1);
+       insert into awards
+         (id, key, piid, last_action_date, current_end_date,
+          potential_end_date, office_code, recipient_uei, naics, text_id) values
+       (5, 'k5', 'EX-NAMED', '2025-01-01', '2027-11-30', '', 'OFF1', 'THIRDUEI00003', '541511', 1),
+       (6, 'k6', 'EX-NAMED-ENDED', '2023-01-01', '2024-01-31', '', 'OFF1', 'THIRDUEI00003', '541511', 1);
+       insert into texts_fts(texts_fts) values ('rebuild');",
       conn,
     )
   let _ = sqlight.close(conn)
@@ -973,6 +983,65 @@ pub fn an_award_ending_in_a_year_is_in_its_rebid_window_and_one_in_three_is_not_
       "2026-12-22",
     )
     == []
+}
+
+/// The award below names the entry's system in its own description.
+fn named_award(piid: String) -> alternatives_api.Award {
+  alternatives_api.Award(
+    piid:,
+    office: Some("OFF1"),
+    naics: Some("541511"),
+    current_end: Some("2027-11-30"),
+    potential_end: None,
+    rebid_window: True,
+  )
+}
+
+pub fn an_agency_entry_lists_the_live_award_whose_description_names_its_system_test() {
+  let graph = alternatives_graph()
+  let found =
+    alternatives.named_awards(
+      graph,
+      ["County Permit Tracker (CPT 2)"],
+      "2026-12-22",
+    )
+  assert found == [named_award("EX-NAMED")]
+}
+
+pub fn an_ended_award_naming_the_system_is_left_out_test() {
+  let graph = alternatives_graph()
+  let found =
+    alternatives.named_awards(
+      graph,
+      ["County Permit Tracker (CPT 2)"],
+      "2026-12-22",
+    )
+  assert list.all(found, fn(award) { award.piid != "EX-NAMED-ENDED" })
+}
+
+pub fn a_company_entry_gets_no_awards_by_description_test() {
+  let ctx = with_alternatives("alternatives-named-company")
+  let shown =
+    read(
+      ctx,
+      get("/api/alternatives/example-co"),
+      alternatives_api.shown_decoder(),
+    )
+  assert shown.named == []
+}
+
+pub fn an_agency_entry_reads_back_its_named_awards_test() {
+  let ctx = with_alternatives("alternatives-named-agency")
+  let graph = alternatives_graph()
+  let ctx = router.Context(..ctx, graph: graph)
+  let shown =
+    read(
+      ctx,
+      get("/api/alternatives/county-permits"),
+      alternatives_api.shown_decoder(),
+    )
+  assert shown.named == [named_award("EX-NAMED")]
+  assert shown.awards == []
 }
 
 // --- news for followers ---------------------------------------------------------

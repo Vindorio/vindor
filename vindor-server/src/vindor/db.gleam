@@ -163,6 +163,19 @@ create table if not exists candidate_buyers (
   piid text not null, office_code text not null, buyer_code text not null,
   buyer_name text not null, buyer_agency text not null, rank integer not null,
   primary key (piid, office_code, buyer_code));
+-- San Francisco city supplier contracts (`vindor/sf_contracts`), pulled from
+-- DataSF and replaced whole. No amount, price, rate or value is read or
+-- stored: only the fields that say who holds the contract and why it is
+-- worth watching.
+create table if not exists sf_contracts (
+  contract_no text not null, title text not null, term_start text not null,
+  term_end text not null, contract_type text not null, authority text not null,
+  department_code text not null, department text not null,
+  prime_contractor text not null, supplier text not null,
+  lbe_status text not null, constituent text not null, scope text not null,
+  sole_source integer not null, software integer not null);
+create index if not exists sf_contracts_no on sf_contracts (contract_no);
+create index if not exists sf_contracts_prime on sf_contracts (prime_contractor);
 "
 
 pub fn open(path: String) -> Result(Connection, sqlight.Error) {

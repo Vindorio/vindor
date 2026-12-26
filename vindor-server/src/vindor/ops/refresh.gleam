@@ -8,11 +8,15 @@
 //// 3. stats: the open data behind the Stats pages into stats.db;
 //// 4. alternatives: the open-alternatives feed at `VINDOR_ALTERNATIVES_URL`
 ////    into the database (skipped, not failed, while that is unset);
-//// 5. news: what is new on the open-alternatives entries members follow
+//// 5. sf_contracts: San Francisco's supplier contracts at
+////    `VINDOR_SF_CONTRACTS_URL` (`vindor/sf_contracts`; skipped, not
+////    failed, while that is unset; on any failure the rows stored before
+////    stay);
+//// 6. news: what is new on the open-alternatives entries members follow
 ////    (`vindor/alternatives/news`), from the feed just stored;
-//// 6. candidates: the open candidates, built from the contract graph
+//// 7. candidates: the open candidates, built from the contract graph
 ////    (`vindor/candidates`; skipped, not failed, while there is no graph);
-//// 7. alert: the owner's alert (`vindor/alerts/alert`), skipped unless
+//// 8. alert: the owner's alert (`vindor/alerts/alert`), skipped unless
 ////    `VINDOR_DAILY_ALERT=1`, and never run on a read-only copy.
 ////
 //// Each step runs in a process of its own, so a crash in one is a failed
@@ -46,6 +50,7 @@ import vindor/embed/model2vec.{type Model}
 import vindor/graph
 import vindor/matching/jev
 import vindor/ops/ingest
+import vindor/sf_contracts
 import vindor/stats/http
 import vindor/stats/ingest as stats_ingest
 import vindor/stats/store
@@ -124,10 +129,13 @@ pub fn run(deps: Deps) -> List(Step) {
   }
   let stats = step("stats", fn() { stats() })
   let alternatives = step("alternatives", fn() { fetch_alternatives(deps) })
+  let sf_contracts = step("sf_contracts", fn() { fetch_sf_contracts(deps) })
   let news = step("news", fn() { follower_news(deps) })
   let candidates = step("candidates", fn() { build_candidates(deps) })
   let alert = step("alert", fn() { send_alert(deps) })
-  let steps = [pull, ingest, stats, alternatives, news, candidates, alert]
+  let steps = [
+    pull, ingest, stats, alternatives, sf_contracts, news, candidates, alert,
+  ]
   let ok = list.all(steps, fn(s) { s.ok })
   let summary = describe(steps)
   let ms = since_ms(started)
@@ -233,6 +241,27 @@ fn fetch_alternatives(deps: Deps) -> Result(String, String) {
       stored
       |> result.map_error(fn(e) { e.message })
       |> result.replace(int.to_string(list.length(feed.entries)) <> " entries")
+    }
+  }
+}
+
+/// Fetch San Francisco's supplier contracts and replace what is stored. On
+/// any failure the rows stored before stay.
+fn fetch_sf_contracts(deps: Deps) -> Result(String, String) {
+  case config.get("VINDOR_SF_CONTRACTS_URL") {
+    Error(Nil) | Ok("") -> Ok("skipped: VINDOR_SF_CONTRACTS_URL is not set")
+    Ok(url) -> {
+      use #(rows, as_of) <- result.try(sf_contracts.pull(url, clock.today()))
+      use conn <- result.try(
+        db.open(deps.db_path) |> result.map_error(fn(e) { e.message }),
+      )
+      let stored = sf_contracts.store(conn, rows, as_of)
+      let _ = sqlight.close(conn)
+      stored
+      |> result.map_error(fn(e) { e.message })
+      |> result.replace(
+        int.to_string(list.length(rows)) <> " rows, data as of " <> as_of,
+      )
     }
   }
 }

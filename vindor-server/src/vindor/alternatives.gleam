@@ -10,10 +10,12 @@ import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
+import gleam/string
 import sqlight.{type Connection}
 import vindor/atproto/board
 import vindor/graph
 import vindor/graph/search
+import vindor_core/alternatives as system_names
 import vindor_core/api/alternatives.{
   type Award, type Entry, type Feed, type Listing, type Shown, Award, Listing,
   Shown,
@@ -65,6 +67,25 @@ pub fn latest(conn: Connection) -> Option(Feed) {
 ///
 /// `rebid_window` is the rule `vindor/graph/companies.recompetes` uses: the
 /// current end date is 180 to 540 days after `today`.
+/// Decodes one row shared by `awards` and `named_awards`: piid, office,
+/// naics, current end, potential end, in the rebid window.
+fn award_decoder() -> decode.Decoder(Award) {
+  use piid <- decode.field(0, decode.string)
+  use office <- decode.field(1, decode.string)
+  use naics <- decode.field(2, decode.string)
+  use current_end <- decode.field(3, decode.string)
+  use potential_end <- decode.field(4, decode.string)
+  use rebid_window <- decode.field(5, sqlight.decode_bool())
+  decode.success(Award(
+    piid:,
+    office: search.filled(office),
+    naics: search.filled(naics),
+    current_end: search.filled(current_end),
+    potential_end: search.filled(potential_end),
+    rebid_window:,
+  ))
+}
+
 pub fn awards(
   graph_path: String,
   ueis: List(String),
@@ -90,22 +111,50 @@ pub fn awards(
             sqlight.text(today),
             sqlight.int(awards_per_entry),
           ],
-          expecting: {
-            use piid <- decode.field(0, decode.string)
-            use office <- decode.field(1, decode.string)
-            use naics <- decode.field(2, decode.string)
-            use current_end <- decode.field(3, decode.string)
-            use potential_end <- decode.field(4, decode.string)
-            use rebid_window <- decode.field(5, sqlight.decode_bool())
-            decode.success(Award(
-              piid:,
-              office: search.filled(office),
-              naics: search.filled(naics),
-              current_end: search.filled(current_end),
-              potential_end: search.filled(potential_end),
-              rebid_window:,
-            ))
-          },
+          expecting: award_decoder(),
+        )
+        |> result.unwrap([])
+      })
+      |> result.unwrap([])
+  }
+}
+
+/// The live awards whose own description names one of these systems
+/// (`vindor_core/alternatives.system_phrases`), ending today or later,
+/// soonest first, at most `awards_per_entry`. Empty without a graph file,
+/// or when `products` gives no phrase worth searching.
+pub fn named_awards(
+  graph_path: String,
+  products: List(String),
+  today: String,
+) -> List(Award) {
+  let phrases =
+    products
+    |> list.flat_map(system_names.system_phrases)
+    |> list.unique
+  case phrases {
+    [] -> []
+    _ ->
+      graph.with(graph_path, fn(conn) {
+        sqlight.query(
+          "select a.piid, a.office_code, a.naics, a.current_end_date,
+             a.potential_end_date,
+             a.current_end_date between date(?2, '+180 days')
+               and date(?2, '+540 days')
+           from awards a
+           where a.text_id in (
+               select rowid from texts_fts where texts_fts match ?1
+             )
+             and a.current_end_date >= ?2
+           order by a.current_end_date, a.piid
+           limit ?3",
+          on: conn,
+          with: [
+            sqlight.text("award : (" <> string.join(phrases, " OR ") <> ")"),
+            sqlight.text(today),
+            sqlight.int(awards_per_entry),
+          ],
+          expecting: award_decoder(),
         )
         |> result.unwrap([])
       })
@@ -127,6 +176,13 @@ pub fn shown(
     Some(company) -> awards(graph_path, company.ueis, today)
     None -> []
   }
+  let named = case entry.company {
+    Some(_) -> []
+    None -> {
+      let products = entry.systems |> list.map(fn(s) { s.product })
+      named_awards(graph_path, products, today)
+    }
+  }
   let mine = case viewer {
     Some(did) ->
       board.own_follows(conn, did, entry.url)
@@ -137,6 +193,7 @@ pub fn shown(
   Shown(
     entry:,
     awards: held,
+    named:,
     followers: board.follow_count(conn, entry.url, "follow"),
     teammates: board.team_handles(conn, entry.url),
     mine:,
