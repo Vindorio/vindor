@@ -561,15 +561,6 @@ fn remote_view(state: Remote(a), show: fn(a) -> Element(Msg)) -> Element(Msg) {
   }
 }
 
-/// How many review items wait for a person: the count beside Review in the
-/// app's section links. Nothing until the index is here.
-pub fn review_waiting(model: Model) -> Int {
-  case model.index {
-    Loaded(index) -> index.review.yours
-    _ -> 0
-  }
-}
-
 /// A card title that is a link, as an `<h2>`: ui_system's `title_link` is an
 /// `<h3>`, and these cards sit right under the page's `<h1>`.
 fn title_link(href: String, text: String) -> Element(Msg) {
@@ -653,6 +644,31 @@ fn overview(model: Model) -> Element(Msg) {
             ])
         },
         html.div([class("problem-grid aside")], [
+          card.card([card.interactive(), card.soft()], [
+            card.header([], [
+              card.eyebrow([], [html.text("Build in the open")]),
+              title_link(
+                "/stats/open-source",
+                "Contracts the public could build",
+              ),
+            ]),
+            card.content([], [
+              html.text(
+                "Live federal software contracts, ranked by how much of an opening they leave for an open-source replacement.",
+              ),
+            ]),
+          ]),
+          card.card([card.interactive(), card.soft()], [
+            card.header([], [
+              card.eyebrow([], [html.text("Open alternatives")]),
+              title_link("/alternatives", "Failed software, open replacements"),
+            ]),
+            card.content([], [
+              html.text(
+                "Government software that failed, and the open-source projects that could replace it.",
+              ),
+            ]),
+          ]),
           card.card([card.interactive(), card.soft()], [
             card.header([], [
               card.eyebrow([], [html.text("Sources")]),

@@ -913,16 +913,11 @@ fn percent_encode(s: String) -> String
 // --- view -------------------------------------------------------------------
 
 fn view(model: Model) -> Element(Msg) {
-  let in_stats = case model.route {
-    route.Stats(_) -> True
-    _ -> False
-  }
   // Always light, with square corners: the playground's look.
   shell.view(
     [
       theme.mode(theme.Light),
       theme.corners(theme.Square),
-      attribute.classes([#("in-stats", in_stats)]),
     ],
     header: header(model),
     sidebar: sidebar(model),
@@ -1049,77 +1044,31 @@ fn header(model: Model) -> List(Element(Msg)) {
   ]
 }
 
-/// The sections down the left, in groups. On a phone they wrap into rows
-/// under the bar, and Stats shows only its Overview until you are in it.
+/// The sections down the left: four links and no more, so they fit one row on
+/// a phone. Every other page is reached from one of these: the problems,
+/// Sources, Review, Build in the open and Open alternatives from Stats, and
+/// the test cases from Docs.
 fn sidebar(model: Model) -> List(Element(Msg)) {
   let link = fn(to: Route, text: String, on: Bool) {
     shell.link([], route.to_path(to), text, current: on)
   }
-  let stats_link = fn(to: route.StatsRoute, text: String, on: Bool) {
-    link(route.Stats(to), text, on)
-  }
-  let screen = case model.route {
-    route.Stats(screen) -> Some(screen)
-    _ -> None
-  }
-  let in_alternatives = case model.route {
-    route.Alternatives | route.Alternative(_) -> True
+  let in_stats = case model.route {
+    route.Stats(_) | route.Alternatives | route.Alternative(_) -> True
     _ -> False
   }
-  let in_review = case screen {
-    Some(route.Review) | Some(route.ReviewItem(_)) -> True
+  let in_docs = case model.route {
+    route.Docs | route.TestCases -> True
     _ -> False
-  }
-  // A letting belongs to no one problem, so Overview stands for it.
-  let in_overview = case screen {
-    Some(route.Overview) | Some(route.Letting(..)) -> True
-    _ -> False
-  }
-  // Only what waits for a person is counted, so the number can reach zero.
-  let review = case stats.review_waiting(model.stats) {
-    0 -> "Review"
-    n -> "Review · " <> int.to_string(n)
   }
   [
+    // Pursuits and Monitor are hidden for now (T380): no links to them.
     shell.group([], "Find", [
       link(route.Matches, "Matches", model.route == route.Matches),
       link(route.Search, "Search", model.route == route.Search),
-      link(route.Alternatives, "Open alternatives", in_alternatives),
     ]),
-    // Pursuits and Monitor are hidden for now (T380): no links to them.
-    shell.group([class("shell-group-stats")], "Stats", [
-      stats_link(route.Overview, "Overview", in_overview),
-      ..list.append(
-        list.map(route.problems, fn(problem) {
-          stats_link(
-            route.Problem(problem),
-            route.title(problem),
-            screen == Some(route.Problem(problem)),
-          )
-        }),
-        [
-          stats_link(
-            route.OpenSource,
-            "Build in the open",
-            screen == Some(route.OpenSource),
-          ),
-          stats_link(route.Sources, "Sources", screen == Some(route.Sources)),
-          stats_link(route.Review, review, in_review),
-        ],
-      )
-    ]),
-    shell.group([], "Help", [
-      link(route.Docs, "Docs", model.route == route.Docs),
-      link(route.TestCases, "Test cases", model.route == route.TestCases),
-    ]),
-    shell.group([], "Tools", [
-      // A plain page the server draws, so it opens outside the app.
-      shell.link(
-        [attribute.target("_blank")],
-        "/find",
-        "First-timer finder",
-        current: False,
-      ),
+    shell.group([], "Learn", [
+      link(route.Stats(route.Overview), "Stats", in_stats),
+      link(route.Docs, "Docs", in_docs),
     ]),
   ]
 }
