@@ -15,6 +15,7 @@
 ////   right (see `help`).
 
 import alternatives/page as alternatives
+import describe as writer
 import gleam/bool
 import gleam/dynamic/decode
 import gleam/float
@@ -212,6 +213,8 @@ pub type Model {
     cases: help.Shown,
     /// Save was pressed with a box empty: the form says which.
     tried_save: Bool,
+    /// The pop-up that helps write what the business does.
+    writer: writer.Model,
   )
 }
 
@@ -265,6 +268,7 @@ fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       company: welcome_company.init(),
       cases: help.Missed,
       tried_save: False,
+      writer: writer.init(),
     ))
   #(
     model,
@@ -421,6 +425,7 @@ pub type Msg {
   GoingMsg(going.Msg)
   CompanyMsg(welcome_company.Msg)
   HelpMsg(help.Msg)
+  WriterMsg(writer.Msg)
 }
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
@@ -447,6 +452,15 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       Model(..model, me_checked: True),
       effect.none(),
     )
+    WriterMsg(msg) -> {
+      let draft = case msg {
+        writer.UserTyped(text) -> Draft(..model.draft, capabilities: text)
+        _ -> model.draft
+      }
+      let #(next, asked) =
+        writer.update(model.writer, msg, draft.capabilities, split(draft.naics))
+      #(Model(..model, draft:, writer: next), effect.map(asked, WriterMsg))
+    }
     HelpMsg(help.UserPickedShown(shown)) -> #(
       Model(..model, cases: shown),
       effect.none(),
@@ -1388,7 +1402,13 @@ fn profile_view(model: Model) -> Element(Msg) {
     NotAsked, _ -> element.none()
     Failed(why), _ -> failure(why)
     Loaded(p), True ->
-      profile_form(model.draft, p, asking(model), model.tried_save)
+      profile_form(
+        model.draft,
+        p,
+        asking(model),
+        model.tried_save,
+        model.writer,
+      )
     Loaded(p), False -> profile_bar(p, model.can_edit)
   }
 }
@@ -1431,6 +1451,7 @@ fn profile_form(
   sample: Profile,
   asking: Bool,
   tried_save: Bool,
+  pop_up: writer.Model,
 ) -> Element(Msg) {
   let empty = missing(d)
   // The message under a needed box, once Save was pressed with it empty.
@@ -1512,8 +1533,8 @@ fn profile_form(
         label: required("What you do"),
         help: [
           html.text(
-            "Two or three sentences: the work you do, your size, and work like "
-            <> "it you've done before. The more you say, the better the matches.",
+            "Name the work, the tools you use, and who you do it for. Specific "
+            <> "words find better matches than long ones.",
           ),
         ],
         error: error(NeedsCapabilities, "Say what your business does."),
@@ -1524,6 +1545,7 @@ fn profile_form(
           )
         },
       ),
+      element.map(writer.opener(), WriterMsg),
       text_field(
         "profile-naics",
         required("NAICS codes"),
@@ -1574,6 +1596,7 @@ fn profile_form(
           ])
       },
     ]),
+    element.map(writer.view(pop_up, d.capabilities), WriterMsg),
   ])
 }
 

@@ -37,6 +37,7 @@ import vindor_core/api/account as account_api
 import vindor_core/api/alternatives as alternatives_api
 import vindor_core/api/company as company_api
 import vindor_core/api/going as going_api
+import vindor_core/api/look
 import vindor_core/api/matches
 import vindor_core/api/monitor
 import vindor_core/api/open_candidates as open_candidates_api
@@ -1609,4 +1610,106 @@ pub fn a_graph_without_text_neighbours_still_builds_without_the_signal_test() {
     )
   assert found.total == 0
   assert found.candidates == []
+}
+
+// --- while you describe your business -------------------------------------------
+
+fn look_at(ctx: router.Context, text: String) -> look.Look {
+  read(
+    ctx,
+    simulate.request(http.Post, "/api/look")
+      |> simulate.json_body(look.ask_body(text, ["541512"])),
+    look.look_decoder(),
+  )
+}
+
+/// Real words beat brochure words, the graph links only notices it shows, and
+/// nothing about the text is stored or logged, on the public copy too.
+pub fn a_description_is_looked_at_and_not_kept_test() {
+  let ctx = router.Context(..context("look"), readonly: True)
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let work = [
+    #("Roof repair at an elementary school", "Repair commercial roofs."),
+    #("Roof replacement, warehouse 4", "Replace two commercial roofs."),
+    #("Network design for a health clinic", "Design network and data systems."),
+    #("Data systems for a health office", "Data systems, network included."),
+  ]
+  list.each(["a", "b", "c", "d"], fn(copy) {
+    list.index_map(work, fn(w, i) {
+      let other = i % 2 == 0 && copy != "a"
+      db.put_contract(
+        conn,
+        Contract(
+          ..open_notice(),
+          id: "look-" <> copy <> int.to_string(i),
+          title: case other {
+            True -> "Lawn mowing, area " <> copy
+            False -> w.0
+          },
+          description: case other {
+            True -> "Mow grass and trim hedges."
+            False -> w.1
+          },
+        ),
+        "h",
+        "2026-12-01",
+      )
+    })
+  })
+  let _ = db.embed_missing(conn, ctx.model)
+  let _ = sqlight.close(conn)
+  let events = fn() {
+    let assert Ok(conn) = db.open(ctx.db_path)
+    let n = db.count(conn, "events") + db.count(conn, "jev_cache")
+    let _ = sqlight.close(conn)
+    n
+  }
+  let before = events()
+  let brochure =
+    look_at(ctx, "We are a passionate leader in innovative solutions.")
+  let real =
+    look_at(
+      ctx,
+      "We repair commercial roofs on schools, and design network and data systems for health offices.",
+    )
+  assert brochure.score == 0.0
+  assert brochure.words == []
+  assert real.score >. 0.35
+  assert list.length(real.nodes) == 12
+  let ids = list.map(real.nodes, fn(n) { n.id })
+  assert list.all(real.nodes, fn(n) {
+    list.length(n.alike) == 2
+    && list.all(n.alike, fn(id) { id != n.id && list.contains(ids, id) })
+  })
+  assert look_at(ctx, "   ") == look.Look(score: 0.0, words: [], nodes: [])
+  assert events() == before
+}
+
+/// The bar and the graph are about the notices Matches will show.
+pub fn the_look_and_the_matches_find_the_same_notices_test() {
+  let ctx = context("look-same")
+  let text = "Network cabling and help desk support for federal offices"
+  let sent =
+    matches.Profile("Any Name Roofing", text, ["541512"], [], [], True, False)
+  let found =
+    read(
+      ctx,
+      simulate.request(http.Post, "/api/matches?limit=12")
+        |> simulate.json_body(matches.profile_body(sent)),
+      matches.matches_decoder(),
+    )
+  let ids = fn(l) { list.sort(l, string.compare) }
+  assert ids(list.map(found.matches, fn(m) { m.contract.id }))
+    == ids(list.map(look_at(ctx, text).nodes, fn(n) { n.id }))
+}
+
+pub fn without_a_graph_the_companies_are_not_loaded_test() {
+  let ctx = context("look-companies")
+  assert read(
+      ctx,
+      simulate.request(http.Post, "/api/look/companies")
+        |> simulate.json_body(look.ask_body("janitorial", [])),
+      look.companies_decoder(),
+    )
+    == look.Companies(loaded: False, primes: [], winners: [])
 }
