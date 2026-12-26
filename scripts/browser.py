@@ -203,20 +203,25 @@ class Browser:
         return self.cmd("GET", "/source")
 
     def find(self, css=None, text=None, within=None):
-        """Every element that matches: a CSS selector, or a link, button or
-        label that says exactly `text`."""
-        if css is not None:
-            using, value = "css selector", css
-        else:
-            quoted = "concat('" + text.replace("'", "', \"'\", '") + "', '')"
-            value = (
-                ".//*[self::a or self::button or self::summary or self::label]"
-                "[normalize-space(.)=%s] | .//input[@type='submit'][@value=%s]"
-                % (quoted, quoted)
-            )
-            using = "xpath"
+        """Every element that matches: a CSS selector, a link, button or
+        label that says exactly `text`, or, with both given, a CSS match
+        narrowed to the ones that say exactly `text`."""
         path = "/elements" if within is None else "/element/%s/elements" % within
-        return [e[ELEMENT] for e in self.cmd("POST", path, {"using": using, "value": value})]
+        if css is not None:
+            found = [
+                e[ELEMENT]
+                for e in self.cmd("POST", path, {"using": "css selector", "value": css})
+            ]
+            if text is not None:
+                found = [e for e in found if self.text_of(e).strip() == text]
+            return found
+        quoted = "concat('" + text.replace("'", "', \"'\", '") + "', '')"
+        value = (
+            ".//*[self::a or self::button or self::summary or self::label]"
+            "[normalize-space(.)=%s] | .//input[@type='submit'][@value=%s]"
+            % (quoted, quoted)
+        )
+        return [e[ELEMENT] for e in self.cmd("POST", path, {"using": "xpath", "value": value})]
 
     def one(self, css=None, text=None, within=None):
         """The first match, waiting for it to appear."""
