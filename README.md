@@ -4,6 +4,8 @@ Vindor helps a small business find the government contracts it can win and the p
 them with. It is written in Gleam and is open source under the Apache-2.0 licence. Where it is
 going is in [docs/roadmap.md](docs/roadmap.md).
 
+New here to help? Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
 It does six things, and has a Monitor screen to watch the first three:
 
 1. **Matches.** You describe a business. [Jev](https://docs.typesafe.ai) decides which open
@@ -64,6 +66,7 @@ email to files in its data folder and sends nothing. Vindor's settings default t
 | `make vendor-ui` | Copy ui_system's source to `vindor-web/vendor/ui_system` (committed); run it after updating ui_system |
 | `make key` | Save the Jev key on the clipboard to `.env`, after checking it works |
 | `make eval` | Score the rules, and Jev, against the golden set |
+| `make eval-cases` | Update the test cases shown at `/docs/tests` from the last eval |
 | `make data` | Rebuild the contract list from SAM.gov's public file, then reset |
 | `make reset` | Delete the database: profile, vectors, Jev's cached answers and the event log |
 | `make pull` | Download today's SAM.gov file (about 240 MB) and list every open notice |

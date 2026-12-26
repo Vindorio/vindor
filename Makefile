@@ -26,7 +26,7 @@ DB = vindor-server/vindor.db
 # Where a checkout of ui_system is, for `make ui-css` and `make vendor-ui`.
 UI_SYSTEM ?= $(HOME)/github/_gleam/ui_system
 
-.PHONY: import-unsubscribes run dev model client ui-css vendor-ui test eval eval-names eval-guide key data reset pull ingest alert daily leads leads-go candidates-read candidates-read-go stats-data stats-suggest stats-timing stats-timing-go stats-timing-check replay backfill import-log picks numbers sources graph graph-vectors graph-neighbours graph-neighbours-fresh graph-check graph-pack browser-check
+.PHONY: import-unsubscribes run dev model client ui-css vendor-ui test eval eval-names eval-guide eval-cases key data reset pull ingest alert daily leads leads-go candidates-read candidates-read-go stats-data stats-suggest stats-timing stats-timing-go stats-timing-check replay backfill import-log picks numbers sources graph graph-vectors graph-neighbours graph-neighbours-fresh graph-check graph-pack browser-check
 
 run: $(MODEL) $(BUNDLE)
 	cd vindor-server && $(GLEAM) run
@@ -99,6 +99,11 @@ eval-names: $(MODEL)
 # what asking Jev would cost. Jev is asked only with JEV=1 and a key.
 eval-guide: $(MODEL)
 	cd vindor-server && $(GLEAM) run -m vindor/matching/eval/requirements
+
+# Rewrite the test cases the page shows (/docs/tests) from the golden set and
+# Jev's saved answers. Run it after `make eval`.
+eval-cases:
+	scripts/build-eval-cases.py
 
 # Save the Jev key that is on the clipboard to .env, then check it works.
 key:

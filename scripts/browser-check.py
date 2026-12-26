@@ -387,7 +387,7 @@ class Walk:
             "Data engineering and cloud hosting for state agencies, 9 people.",
         )
         self.b.type("#profile-naics", "541512")
-        self.b.click(text="Save and ask Jev")
+        self.b.click(text="Save and find matches")
         self.b.wait_for(self.public_matched())
         self.in_bar("Harbor Data Works")
         # Reload: the business comes back from the browser.
@@ -495,7 +495,7 @@ class Walk:
         self.change_profile()
         self.b.type(".shell-main input", "Browser Check Builders")
         self.b.type(".shell-main textarea", "General contractor, 12 people, tenant fit-outs and small renovations.")
-        self.b.click(text="Save and ask Jev")
+        self.b.click(text="Save and find matches")
         self.shows("Browser Check Builders")
         self.b.wait_for("Sample business", gone=True)
         self.b.click(text="Publish profile")
@@ -707,7 +707,7 @@ class Walk:
         self.change_profile()
         self.b.type(".shell-main input", name)
         self.b.type(".shell-main textarea", "Structural steel welding and field repairs, 8 people.")
-        self.b.click(text="Save and ask Jev")
+        self.b.click(text="Save and find matches")
         self.shows(name)
         self.b.click(text="Publish profile")
         self.shows("Published at://did:plc:")

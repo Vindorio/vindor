@@ -11,6 +11,8 @@
 //// - Stats: six procurement statistics problems (see `stats/page`).
 //// - Welcome: where a first sign-in lands, your new account (see `welcome`),
 ////   then your company (see `welcome_company`).
+//// - Docs and Test cases: how matches are decided, and how often they were
+////   right (see `help`).
 
 import alternatives/page as alternatives
 import gleam/bool
@@ -26,6 +28,7 @@ import gleam/result
 import gleam/string
 import gleam/uri as gleam_uri
 import going
+import help
 import local
 import lustre
 import lustre/attribute.{class}
@@ -127,6 +130,30 @@ fn from_draft(d: Draft) -> Profile {
   )
 }
 
+/// The boxes that must not be empty: with one of these missing, every match
+/// would be a guess.
+pub type Needed {
+  NeedsName
+  NeedsCapabilities
+  NeedsNaics
+}
+
+/// Which needed boxes are still empty, in the order the form shows them.
+pub fn missing(d: Draft) -> List(Needed) {
+  let p = from_draft(d)
+  [
+    #(NeedsName, p.name == ""),
+    #(NeedsCapabilities, p.capabilities == ""),
+    #(NeedsNaics, p.naics == []),
+  ]
+  |> list.filter_map(fn(pair) {
+    case pair.1 {
+      True -> Ok(pair.0)
+      False -> Error(Nil)
+    }
+  })
+}
+
 pub type Model {
   Model(
     /// The screen the URL names.
@@ -181,6 +208,10 @@ pub type Model {
     going: going.Model,
     /// The company form after the welcome card.
     company: welcome_company.Model,
+    /// Which test cases the Test cases page lists.
+    cases: help.Shown,
+    /// Save was pressed with a box empty: the form says which.
+    tried_save: Bool,
   )
 }
 
@@ -232,6 +263,8 @@ fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       account_note: signin_error(),
       going: going.init(),
       company: welcome_company.init(),
+      cases: help.Missed,
+      tried_save: False,
     ))
   #(
     model,
@@ -333,7 +366,11 @@ fn enter(model: Model) -> #(Model, Effect(Msg)) {
       let #(page, loading) = welcome_company.enter(model.company)
       #(Model(..model, company: page), effect.map(loading, CompanyMsg))
     }
-    route.Search | route.Welcome | route.NotFound(_) -> #(model, effect.none())
+    route.Search
+    | route.Welcome
+    | route.Docs
+    | route.TestCases
+    | route.NotFound(_) -> #(model, effect.none())
   }
 }
 
@@ -383,6 +420,7 @@ pub type Msg {
   ApiPublishedProfile(Result(String, rsvp.Error(String)))
   GoingMsg(going.Msg)
   CompanyMsg(welcome_company.Msg)
+  HelpMsg(help.Msg)
 }
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
@@ -407,6 +445,10 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     }
     ApiReturnedMe(Error(_)) -> #(
       Model(..model, me_checked: True),
+      effect.none(),
+    )
+    HelpMsg(help.UserPickedShown(shown)) -> #(
+      Model(..model, cases: shown),
       effect.none(),
     )
     GoingMsg(inner) -> {
@@ -660,7 +702,16 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         get_matches(),
       )
     }
-    UserClickedSave -> #(model, save_profile(from_draft(model.draft)))
+    // An empty box would only give bad matches, so nothing is saved until the
+    // three that decide them are filled in.
+    UserClickedSave ->
+      case missing(model.draft) {
+        [] -> #(
+          Model(..model, tried_save: False),
+          save_profile(from_draft(model.draft)),
+        )
+        _ -> #(Model(..model, tried_save: True), effect.none())
+      }
     UserEditedName(v) -> #(
       Model(..model, draft: Draft(..model.draft, name: v)),
       effect.none(),
@@ -893,6 +944,12 @@ fn view(model: Model) -> Element(Msg) {
         route.Stats(_) -> element.map(stats.view(model.stats), StatsMsg)
         route.Welcome -> welcome_view(model)
         route.WelcomeCompany -> welcome_company_view(model)
+        route.Docs -> help.docs_view(readonly: site.readonly())
+        route.TestCases ->
+          element.map(
+            help.cases_view(model.cases, readonly: site.readonly()),
+            HelpMsg,
+          )
         route.NotFound(path) -> not_found(path)
       },
       status_line(model),
@@ -1027,6 +1084,10 @@ fn sidebar(model: Model) -> List(Element(Msg)) {
           stats_link(route.Review, review, in_review),
         ],
       )
+    ]),
+    shell.group([], "Help", [
+      link(route.Docs, "Docs", model.route == route.Docs),
+      link(route.TestCases, "Test cases", model.route == route.TestCases),
     ]),
     shell.group([], "Tools", [
       // A plain page the server draws, so it opens outside the app.
@@ -1187,7 +1248,14 @@ fn matches_view(model: Model) -> Element(Msg) {
     profile_view(model),
     case model.editing && asking(model) {
       True -> element.none()
-      False -> notices_panel(model)
+      False ->
+        element.fragment([
+          help.guide(new_here: case model.profile {
+            Loaded(p) -> !p.own
+            _ -> False
+          }),
+          notices_panel(model),
+        ])
     },
   ])
 }
@@ -1310,7 +1378,8 @@ fn profile_view(model: Model) -> Element(Msg) {
     Loading, _ -> html.p([class("muted")], [html.text("Loading profile…")])
     NotAsked, _ -> element.none()
     Failed(why), _ -> failure(why)
-    Loaded(p), True -> profile_form(model.draft, p, asking(model))
+    Loaded(p), True ->
+      profile_form(model.draft, p, asking(model), model.tried_save)
     Loaded(p), False -> profile_bar(p, model.can_edit)
   }
 }
@@ -1348,14 +1417,33 @@ fn profile_bar(p: Profile, can_edit: Bool) -> Element(Msg) {
 
 /// The profile form. `asking`: the public copy asks a new visitor for their
 /// business, and offers the sample instead; there is nothing to cancel back to.
-fn profile_form(d: Draft, sample: Profile, asking: Bool) -> Element(Msg) {
-  let text_field = fn(id, label, value, placeholder, on_input) {
+fn profile_form(
+  d: Draft,
+  sample: Profile,
+  asking: Bool,
+  tried_save: Bool,
+) -> Element(Msg) {
+  let empty = missing(d)
+  // The message under a needed box, once Save was pressed with it empty.
+  let error = fn(needed, message) {
+    case tried_save && list.contains(empty, needed) {
+      True -> [html.text(message)]
+      False -> []
+    }
+  }
+  let required = fn(label) {
+    [
+      html.text(label <> " "),
+      html.span([class("needed")], [html.text("Required")]),
+    ]
+  }
+  let text_field = fn(id, label, help, error, value, placeholder, on_input) {
     field.wired(
       [],
       id:,
-      label: [html.text(label)],
-      help: [],
-      error: [],
+      label:,
+      help: [html.text(help)],
+      error:,
       control: fn(wiring) {
         input.input([
           attribute.value(value),
@@ -1398,13 +1486,26 @@ fn profile_form(d: Draft, sample: Profile, asking: Bool) -> Element(Msg) {
         ])
     },
     stack.stack([class("profile-form")], [
-      text_field("profile-name", "Name", d.name, "", UserEditedName),
+      text_field(
+        "profile-name",
+        required("Name"),
+        "Your business's name.",
+        error(NeedsName, "Add your business's name."),
+        d.name,
+        "",
+        UserEditedName,
+      ),
       field.wired(
         [],
         id: "profile-capabilities",
-        label: [html.text("What you do")],
-        help: [],
-        error: [],
+        label: required("What you do"),
+        help: [
+          html.text(
+            "Two or three sentences: the work you do, your size, and work like "
+            <> "it you've done before. The more you say, the better the matches.",
+          ),
+        ],
+        error: error(NeedsCapabilities, "Say what your business does."),
         control: fn(wiring) {
           textarea.textarea(
             [textarea.rows(3), event.on_input(UserEditedCapabilities), ..wiring],
@@ -1414,21 +1515,29 @@ fn profile_form(d: Draft, sample: Profile, asking: Bool) -> Element(Msg) {
       ),
       text_field(
         "profile-naics",
-        "NAICS codes",
+        required("NAICS codes"),
+        "The 6-digit codes for your kind of work. They're in your SAM.gov "
+          <> "registration, or look them up at census.gov/naics.",
+        error(NeedsNaics, "Add at least one NAICS code."),
         d.naics,
         "541512, 541519",
         UserEditedNaics,
       ),
       text_field(
         "profile-certs",
-        "Certifications",
+        [html.text("Certifications")],
+        "Type small if you're a small business. Leave this empty and we'll "
+          <> "say you can't bid on work set aside for small businesses.",
+        [],
         d.certifications,
         "small, wosb, sdvosb, 8a, hubzone",
         UserEditedCerts,
       ),
       text_field(
         "profile-states",
-        "States",
+        [html.text("States")],
+        "Where you can work.",
+        [],
         d.states,
         "VA, MD",
         UserEditedStates,
@@ -1438,9 +1547,13 @@ fn profile_form(d: Draft, sample: Profile, asking: Bool) -> Element(Msg) {
         [html.text("This would be our first federal contract")],
       ),
     ]),
+    case tried_save && empty != [] {
+      True -> failure("Not saved yet. Fill in every box marked Required.")
+      False -> element.none()
+    },
     cluster.cluster([class("profile-buttons"), cluster.tight()], [
       button.button([event.on_click(UserClickedSave)], [
-        html.text("Save and ask Jev"),
+        html.text("Save and find matches"),
       ]),
       case asking {
         True -> element.none()
@@ -1555,6 +1668,7 @@ fn match_card(
       html.span([class("muted small num")], [html.text("rank " <> pct(m.rank))]),
       track_button(c.id, state),
     ]),
+    help.card_notes(m),
     card.header([], [
       card.title([class("match-title")], [
         html.a([attribute.href("/notices/" <> c.id)], [
@@ -1616,6 +1730,7 @@ fn match_card(
       trigger: html.text("Notice excerpt"),
       content: html.p([class("small")], [html.text(c.excerpt <> "…")]),
     ),
+    help.card_limits(m),
     going,
     case numbers, m.evidence.terms {
       False, _ | True, [] -> element.none()

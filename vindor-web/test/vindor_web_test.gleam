@@ -44,6 +44,8 @@ pub fn route_round_trip_test() {
     route.Stats(route.Letting(ccsj: "0921-02-527", date: "2026-10-07")),
     route.Welcome,
     route.WelcomeCompany,
+    route.Docs,
+    route.TestCases,
     ..stats
   ]
   |> list.each(fn(r) {
@@ -477,4 +479,32 @@ pub fn the_owners_own_copy_never_asks_for_a_business_test() {
     own: True,
     trying_sample: False,
   )
+}
+
+/// The three boxes that decide the matches can't be saved empty. Spaces and
+/// commas alone count as empty.
+pub fn a_business_with_a_needed_box_empty_is_not_saved_test() {
+  let blank =
+    vindor_web.Draft(
+      name: "",
+      capabilities: "  ",
+      naics: " , ",
+      certifications: "",
+      states: "",
+      first_contract: False,
+    )
+  assert vindor_web.missing(blank)
+    == [
+      vindor_web.NeedsName,
+      vindor_web.NeedsCapabilities,
+      vindor_web.NeedsNaics,
+    ]
+  let filled =
+    vindor_web.Draft(
+      ..blank,
+      name: "Acme",
+      capabilities: "Network cabling",
+      naics: "238210",
+    )
+  assert vindor_web.missing(filled) == []
 }
