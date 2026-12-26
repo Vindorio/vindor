@@ -24,6 +24,10 @@ pub type Route {
   Welcome
   /// After the welcome card: your company, saved as a record you own.
   WelcomeCompany
+  /// How matches are decided, what is easy to misread, how to run Vindor.
+  Docs
+  /// The route test cases, and which of them Jev got right.
+  TestCases
   NotFound(path: String)
 }
 
@@ -106,6 +110,8 @@ pub fn parse(uri: Uri) -> Route {
     ["alternatives", id] -> Alternative(id:)
     ["welcome"] -> Welcome
     ["welcome", "company"] -> WelcomeCompany
+    ["docs"] -> Docs
+    ["docs", "tests"] -> TestCases
     ["stats"] -> Stats(Overview)
     ["stats", "open-source"] -> Stats(OpenSource)
     ["stats", "sources"] -> Stats(Sources)
@@ -140,6 +146,8 @@ pub fn to_path(route: Route) -> String {
     Stats(Letting(ccsj:, date:)) -> "/stats/lettings/" <> ccsj <> "/" <> date
     Welcome -> "/welcome"
     WelcomeCompany -> "/welcome/company"
+    Docs -> "/docs"
+    TestCases -> "/docs/tests"
     NotFound(path) -> path
   }
 }
