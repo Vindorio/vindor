@@ -29,7 +29,7 @@ changed profile, and waits for that to come back.
 
 Signed out, / is the overview page (on both servers): its heading, the
 buttons for how sign-in is set up, today's count and one notice in full; signed in, / goes to /matches, where the app is.
-That is 23 steps at the desktop width and 19 at the phone width.
+That is 23 steps at the desktop width and 20 at the phone width.
 
 A step fails when words that should be on the page are not, when the page
 logs an error, when it scrolls sideways, or when the top bar hides a tab.
@@ -376,7 +376,7 @@ class Walk:
         self.go("/stats/open-source")
         self.shows("Contracts the public could build in the open")
         self.b.click(".shell-sidebar .shell-link", text="SF software contracts")
-        self.shows("San Francisco software contracts")
+        self.shows("San Francisco city software contracts")
         self.page_is_sound()
 
     def public_copy(self):
@@ -783,7 +783,8 @@ class Walk:
         self.step("5 app: every tab draws", self.app_screens)
         self.step("6 alternatives: the list and an entry", self.alternatives)
         self.step("6b open source: the list and how it was counted", self.open_source)
-        self.step("6c public_copy: asks for your business, keeps it", self.public_copy)
+        self.step("6c sf contracts: SF software contracts in the sidebar", self.sf_contracts)
+        self.step("6d public_copy: asks for your business, keeps it", self.public_copy)
         self.step("7 sign in: as a made-up member", self.sign_in)
         self.step("8 going: post on a notice", self.going)
         self.step("9 take down: remove the post", self.take_down)
