@@ -20,6 +20,7 @@ import vindor/config
 import vindor/db
 import vindor/embed/vectors
 import vindor/matching/jev
+import vindor/matching/matcher
 import vindor/ops/refresh
 import vindor/web/router
 import vindor/web/unsubscribe
@@ -485,4 +486,36 @@ pub fn a_visitors_match_asks_jev_and_logs_no_name_test() {
   let assert [run, ..] = db.events_of(conn, "matches")
   assert !string.contains(run.summary <> run.detail, "Zebra")
   let _ = sqlight.close(conn)
+}
+
+// --- made-up partners ---------------------------------------------------------
+
+/// The public copy drops the made-up partners and their vectors, keeps real
+/// members, and asks Jev no partner question when there is nobody to pick.
+pub fn made_up_partners_can_be_left_out_test() {
+  let path = "build/no-sample-test.db"
+  let _ = simplifile.delete(path)
+  let assert Ok(priv) = wisp.priv_directory("vindor_server")
+  let assert Ok(model) = vectors.load(priv)
+  let assert Ok(conn) = db.open(path)
+  let assert Ok(Nil) = db.migrate(conn)
+  let assert Ok(#(_, 12)) = db.seed(conn, priv)
+  let _ = db.embed_missing(conn, model)
+  let assert [sample, ..] = db.partners(conn)
+  assert db.drop_sample_partners(conn) == 12
+  assert db.partners(conn) == []
+  assert db.missing_vectors(conn) == 0
+  assert db.scalar(
+      conn,
+      "select count(*) from vectors where kind = 'partner'",
+      [],
+    )
+    == 0
+  db.put_network_partner(conn, db.Partner(..sample, did: "did:plc:real"))
+  assert db.drop_sample_partners(conn) == 0
+  assert list.length(db.partners(conn)) == 1
+  let _ = sqlight.close(conn)
+  let asked = fn(ids) { list.map(matcher.questions(ids), fn(q) { q.0 }) }
+  assert !list.contains(asked([]), "partner")
+  assert list.contains(asked([#("p1", sample)]), "partner")
 }
