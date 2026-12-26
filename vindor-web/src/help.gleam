@@ -59,8 +59,21 @@ pub fn shown(which: Shown) -> List(Case) {
 /// Of the cases where we expected `route`: how many Jev matched, and how many
 /// there are.
 pub fn tally(route: String) -> #(Int, Int) {
+  tally_by(route, is_match)
+}
+
+/// The same for the simple rules, which decide on the public copy.
+pub fn rules_tally(route: String) -> #(Int, Int) {
+  tally_by(route, rules_match)
+}
+
+fn tally_by(route: String, matched: fn(Case) -> Bool) -> #(Int, Int) {
   let expected = list.filter(cases.all, fn(c) { c.expected == route })
-  #(list.count(expected, is_match), list.length(expected))
+  #(list.count(expected, matched), list.length(expected))
+}
+
+fn rules_match(c: Case) -> Bool {
+  c.expected == c.rules
 }
 
 /// How many times Jev picked `route`, whatever we expected.
@@ -140,7 +153,7 @@ fn why_not_prime() -> Element(msg) {
     html.summary([], [html.text("Why not prime?")]),
     html.div([class("help-note-body")], [
       html.p([], [
-        html.strong([], [html.text("Vindor leans toward \"team up\". ")]),
+        html.strong([], [html.text("Jev leans toward \"team up\". ")]),
         html.text(
           "In our "
           <> int.to_string(total())
@@ -156,7 +169,7 @@ fn why_not_prime() -> Element(msg) {
         ),
       ]),
       html.p([class("help-scores-title")], [
-        html.text("How often Vindor matched the answer we expected"),
+        html.text("How often Jev matched the answer we expected"),
       ]),
       html.dl(
         [class("help-scores")],
@@ -182,10 +195,16 @@ pub fn card_limits(m: Match) -> Element(msg) {
     html.p([class("help-limits-title")], [html.text("What Vindor couldn't see")]),
     html.p([], [
       html.text(
-        "Attachments, and anything past the first "
-        <> characters_read
-        <> " characters of the notice. If a requirement isn't mentioned here, "
-        <> "it may still exist.",
+        case m.source {
+          "jev" ->
+            "Attachments, and anything past the first "
+            <> characters_read
+            <> " characters of the notice."
+          _ ->
+            "Most of the notice. Simple rules decided this card from its NAICS "
+            <> "code, its set-aside and how close its wording is to yours."
+        }
+        <> " If a requirement isn't mentioned here, it may still exist.",
       ),
     ]),
     case m.contract.link {
@@ -214,7 +233,8 @@ pub fn card_limits(m: Match) -> Element(msg) {
 
 // --- the Docs page ------------------------------------------------------------
 
-pub fn docs_view() -> Element(msg) {
+/// `readonly`: this is the public copy, where Jev is never asked.
+pub fn docs_view(readonly readonly: Bool) -> Element(msg) {
   let #(prime_matched, prime_expected) = tally("prime")
   html.div([class("help-page")], [
     kit.page_head(
@@ -225,6 +245,7 @@ pub fn docs_view() -> Element(msg) {
       [],
     ),
     section("How a match is decided", [
+      who_decides(readonly),
       html.ol([class("help-steps")], [
         step(
           "Vindor finds the closest notices.",
@@ -246,7 +267,7 @@ pub fn docs_view() -> Element(msg) {
     ]),
     section("Easy to misread", [
       html.dl([class("help-misread")], [
-        html.dt([], [html.text("\"Team up\" shows up a lot")]),
+        html.dt([], [html.text("Jev says \"team up\" a lot")]),
         html.dd([], [
           html.text(
             "We expected \"bid as prime\" in "
@@ -330,6 +351,27 @@ pub fn docs_view() -> Element(msg) {
   ])
 }
 
+/// Who decides the matches on this copy: the public one never asks Jev.
+pub fn who_decides(readonly: Bool) -> Element(msg) {
+  let matched = list.count(cases.all, rules_match)
+  case readonly {
+    False -> element.none()
+    True ->
+      html.p([class("help-caution")], [
+        html.span([], [
+          html.strong([], [html.text("On this site, simple rules decide. ")]),
+          html.text(
+            "Jev, the AI model, only answers when you run Vindor yourself with "
+            <> "a key. The rules compare NAICS codes, set-asides and wording, "
+            <> "and matched our answer in "
+            <> of(#(matched, total()))
+            <> " tests.",
+          ),
+        ]),
+      ])
+  }
+}
+
 /// The five questions of `matcher.questions` on the server, in plain words.
 fn five_questions() -> Element(msg) {
   let question = fn(title: String, answers: String) {
@@ -370,12 +412,12 @@ fn five_questions() -> Element(msg) {
 
 // --- the Test cases page ------------------------------------------------------
 
-pub fn cases_view(which: Shown) -> Element(Msg) {
+pub fn cases_view(which: Shown, readonly readonly: Bool) -> Element(Msg) {
   let matched = list.length(shown(Matched))
   html.div([class("help-page")], [
     kit.page_head(
       "Help",
-      "Vindor matched our answer in "
+      "Jev matched our answer in "
         <> int.to_string(matched)
         <> " of "
         <> int.to_string(total())
@@ -385,6 +427,7 @@ pub fn cases_view(which: Shown) -> Element(Msg) {
         <> "Jev picked.",
       [],
     ),
+    who_decides(readonly),
     section("Where it gets it right, and where it doesn't", [
       html.div(
         [class("help-tallies")],
@@ -446,6 +489,7 @@ fn pick(current: Shown, which: Shown, label: String) -> Element(Msg) {
 
 fn tally_row(name: String) -> Element(msg) {
   let #(matched, expected) = tally(name)
+  let rules = rules_tally(name)
   let share = int.to_float(matched) /. int.to_float(int.max(expected, 1))
   html.div([class("help-tally")], [
     html.span([class("help-tally-name")], [
@@ -459,7 +503,7 @@ fn tally_row(name: String) -> Element(msg) {
     ]),
     html.span([], [
       html.strong([], [html.text(of(#(matched, expected)))]),
-      html.text(" matched"),
+      html.text(" matched by Jev, " <> of(rules) <> " by the rules"),
     ]),
   ])
 }
@@ -494,8 +538,11 @@ fn case_row(c: Case) -> Element(msg) {
           html.strong([], [html.text(expected)]),
         ]),
         html.span([], [
-          html.text("Vindor picked: "),
+          html.text("Jev picked: "),
           html.strong([], [html.text(route_name(c.picked))]),
+        ]),
+        html.span([class("muted")], [
+          html.text("Rules picked: " <> route_name(c.rules)),
         ]),
       ]),
     ]),
@@ -505,7 +552,7 @@ fn case_row(c: Case) -> Element(msg) {
         html.text(c.why),
       ]),
       html.p([], [
-        html.strong([], [html.text("Rank Vindor gave it: ")]),
+        html.strong([], [html.text("Rank from Jev's answers: ")]),
         html.text(int.to_string(c.rank) <> "%. " <> rank_note(c)),
       ]),
       html.p([], [

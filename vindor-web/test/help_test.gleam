@@ -26,15 +26,27 @@ pub fn the_tallies_add_up_test() {
 /// The page lists only the cases asked for, says who drafted the answers,
 /// and says what isn't built.
 pub fn the_test_cases_page_shows_its_misses_and_its_todos_test() {
-  let page = element.to_string(help.cases_view(help.Missed))
+  let page = element.to_string(help.cases_view(help.Missed, readonly: True))
   let rows = list.length(string.split(page, "class=\"help-case\"")) - 1
   assert rows == list.length(help.shown(help.Missed))
   assert string.contains(page, "Claude, an AI, drafted them")
   assert string.contains(page, "TODO: ")
 }
 
+/// The public copy never asks Jev, so its pages must not credit Jev with its
+/// matches.
+pub fn the_public_copy_says_that_rules_decide_test() {
+  let public = element.to_string(help.who_decides(True))
+  assert string.contains(public, "simple rules decide")
+  assert element.to_string(help.who_decides(False)) == ""
+  assert string.contains(
+    element.to_string(help.docs_view(readonly: True)),
+    "simple rules decide",
+  )
+}
+
 pub fn the_docs_page_links_to_the_test_cases_test() {
-  let page = element.to_string(help.docs_view())
+  let page = element.to_string(help.docs_view(readonly: True))
   assert string.contains(page, "href=\"/docs/tests\"")
   assert string.contains(page, "make test")
 }
