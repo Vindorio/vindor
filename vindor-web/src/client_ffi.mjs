@@ -44,3 +44,16 @@ export function storage_set(key, value) {
     return false;
   }
 }
+
+export const cos = Math.cos;
+export const sin = Math.sin;
+
+// On Android the keyboard covers whatever sits at the bottom of the page. This
+// asks the browser to shrink the page instead, so a bar at the bottom stays in
+// sight while you type. Browsers that don't know the setting ignore it.
+export function keyboard_shrinks_page() {
+  const meta = document.querySelector('meta[name="viewport"]');
+  if (meta && !meta.content.includes("interactive-widget")) {
+    meta.content += ", interactive-widget=resizes-content";
+  }
+}

@@ -458,6 +458,21 @@ read at the source) is listed on `/stats/review` with how it ended up:
   for a copy on your own computer. The public site leaves them out.
   The first one, Ridgeline IT Solutions, is your profile until you edit it.
 
+## Describing your business
+
+The pop-up behind "Write it with live feedback" (`vindor-web/src/describe.gleam`) checks the text
+each time you pause (`POST /api/look`). It asks Jev nothing, logs nothing and stores nothing.
+
+- **The bar** counts the words you typed that the 12 closest notices use, and rarer words count for
+  more (`vindor_core/describe.gleam`). It is not similarity: "a passionate leader in innovative
+  solutions" is similar to every notice, so similarity would reward it. Fewer than three matching
+  words never count in full.
+- **Your map** draws those same 12 notices. Closer to the middle is more similar; a line joins a
+  notice to the two here most like it.
+- **Companies** (`POST /api/look/companies`) come from the contract graph, and need it loaded.
+
+The search reads what you do and your NAICS codes, not your business's name.
+
 ## The public site
 
 The public copy runs on Railway from the `Dockerfile`, read-only. The image sets most of
@@ -853,6 +868,9 @@ searches found 95% and 90%. A search takes 0.1 to 0.4 seconds. To run the check 
 by the md5 of the description, and `/vectors/notice.jsonl` is every open notice's. The first
 line of each is the recipe that made them. [docs/vectors.md](docs/vectors.md) says how to
 download them and how to make the same ones from the public files and the open model.
+
+**The short way to host it:** `make graph-publish` packs the graph, puts it on this repo's GitHub
+releases and prints the `fly secrets set` command to run.
 
 **A host too small to build it fetches it.** `make graph-pack` writes `data/graph.db.gz`
 (381 MB) and prints its sha256. Put the file at any address the host can reach and set `VINDOR_GRAPH_URL`

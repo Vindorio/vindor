@@ -191,7 +191,7 @@ pub fn candidates(
   let partners =
     db.partners(conn)
     |> list.filter(fn(p) { p.did != profile.did && p.name != profile.name })
-  let profile_vector = vectors.encode_or_zero(model, db.partner_text(profile))
+  let profile_vector = vectors.encode_or_zero(model, db.profile_text(profile))
   let partner_vectors = db.vectors_of(conn, "partner")
 
   // Rank every open contract by similarity without loading its text: an
@@ -386,7 +386,7 @@ fn neighbours(
   let vector = vectors.encode_or_zero(model, db.contract_text(contract))
   let similarity =
     vectors.cosine(
-      vectors.encode_or_zero(model, db.partner_text(profile)),
+      vectors.encode_or_zero(model, db.profile_text(profile)),
       vector,
     )
   #(

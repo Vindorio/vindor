@@ -3,6 +3,8 @@
 //// GET  /api/status                      what's loaded, and whether Jev is live
 //// GET  /api/profile, PUT /api/profile   the business the matches are for
 //// GET  /api/matches?limit=12            contracts ranked by Jev
+//// POST /api/look                        how a description fits the closest notices (no Jev, stored nowhere)
+//// POST /api/look/companies              companies on public record for that work
 //// POST /api/matches?limit=12            the same, for a profile in the body (stored nowhere)
 //// GET  /api/search?q=…&kind=contract    vector search (kind: contract | partner)
 //// GET  /api/monitor?after=N             the Monitor tab: stats and new events
@@ -88,6 +90,7 @@ import vindor/graph
 import vindor/graph/http as graph_http
 import vindor/graph/published
 import vindor/matching/jev
+import vindor/matching/look
 import vindor/matching/matcher
 import vindor/matching/members
 import vindor/ops/health
@@ -99,6 +102,7 @@ import vindor/web/portal_moved
 import vindor/web/unsubscribe
 import vindor_core/api/alternatives as alternatives_api
 import vindor_core/api/company as company_api
+import vindor_core/api/look as look_api
 import vindor_core/api/open_candidates as open_candidates_api
 import vindor_core/api/pursuit as pursuit_api
 import vindor_core/candidates as core_candidates
@@ -344,6 +348,7 @@ fn public_write(req: Request, path: List(String), ctx: Context) -> Response {
   // Matching a profile the page sends needs no account and stores nothing.
   let anyone = case req.method, path {
     http.Post, ["matches"] -> True
+    http.Post, ["look"] | http.Post, ["look", "companies"] -> True
     _, _ -> False
   }
   case anyone || { members && option.is_some(ctx.atproto) }, same_origin(req) {
@@ -434,6 +439,8 @@ fn api(req: Request, path: List(String), ctx: Context) -> Response {
         }
         option.None -> error(404, "sign-in is off on this copy")
       }
+    http.Post, ["look"] -> look(req, conn, ctx)
+    http.Post, ["look", "companies"] -> look_companies(req, conn, ctx)
     http.Get, ["company"] ->
       case ctx.atproto {
         option.Some(auth) -> company.get(req, conn, auth, ctx.pds(auth))
@@ -809,6 +816,35 @@ fn matches(
     Error(Nil) -> error(409, "set a profile first")
     Ok(#(profile, own)) ->
       run_matches(req, conn, ctx, profile, own, ctx.jev_key())
+  }
+}
+
+/// How a description someone is typing fits the closest notices. No Jev, no
+/// log, nothing kept: it answers every pause in their typing.
+fn look(req: Request, conn: sqlight.Connection, ctx: Context) -> Response {
+  use body <- wisp.require_json(req)
+  case decode.run(body, look_api.ask_decoder()) {
+    Error(_) -> error(400, "send what the business does as `capabilities`")
+    Ok(#(text, naics)) ->
+      look.at(conn, ctx.model, text, naics, clock.today())
+      |> look_api.look_to_json
+      |> ok
+  }
+}
+
+/// Companies on public record for the work a description names.
+fn look_companies(
+  req: Request,
+  conn: sqlight.Connection,
+  ctx: Context,
+) -> Response {
+  use body <- wisp.require_json(req)
+  case decode.run(body, look_api.ask_decoder()) {
+    Error(_) -> error(400, "send what the business does as `capabilities`")
+    Ok(#(text, _)) ->
+      look.companies(conn, ctx.model, ctx.graph, text)
+      |> look_api.companies_to_json
+      |> ok
   }
 }
 
