@@ -702,6 +702,14 @@ pub fn partner_text(p: Partner) -> String {
   |> string.join(". ")
 }
 
+/// What is embedded for the business the matches are for: the work and its
+/// codes. Not its name, which says nothing about the work and would count as
+/// much as any other word.
+pub fn profile_text(p: Partner) -> String {
+  [p.capabilities, "NAICS " <> string.join(p.naics, " ")]
+  |> string.join(". ")
+}
+
 // --- Jev cache ----------------------------------------------------------------
 
 pub fn cached(conn: Connection, key: String) -> Result(String, Nil) {
@@ -1236,6 +1244,45 @@ pub fn contract_blobs(
       use vec <- decode.field(1, decode.bit_array)
       decode.success(#(id, vec))
     },
+  )
+  |> result.unwrap([])
+}
+
+/// The stored vectors of these contracts.
+pub fn contract_blobs_by_ids(
+  conn: Connection,
+  ids: List(String),
+) -> List(#(String, BitArray)) {
+  sqlight.query(
+    "select id, vec from vectors
+     where kind = 'contract' and recipe = ?1
+       and id in (select value from json_each(?2))",
+    on: conn,
+    with: [
+      sqlight.text(vectors.recipe),
+      sqlight.text(json.array(ids, json.string) |> json.to_string),
+    ],
+    expecting: {
+      use id <- decode.field(0, decode.string)
+      use vec <- decode.field(1, decode.bit_array)
+      decode.success(#(id, vec))
+    },
+  )
+  |> result.unwrap([])
+}
+
+/// Up to `most` open contracts, the same ones until the open list changes.
+/// Ids are random, so their order is as good as a shuffle.
+pub fn contract_sample(
+  conn: Connection,
+  today: String,
+  most: Int,
+) -> List(Contract) {
+  sqlight.query(
+    "select * from contracts c where " <> is_open <> " order by c.id limit ?",
+    on: conn,
+    with: [sqlight.text(today), sqlight.int(most)],
+    expecting: contract_row(),
   )
   |> result.unwrap([])
 }

@@ -26,7 +26,7 @@ DB = vindor-server/vindor.db
 # Where a checkout of ui_system is, for `make ui-css` and `make vendor-ui`.
 UI_SYSTEM ?= $(HOME)/github/_gleam/ui_system
 
-.PHONY: import-unsubscribes run dev model client ui-css vendor-ui test eval eval-names eval-guide eval-cases eval-local model-server-pull model-server-health key data reset pull ingest alert daily leads leads-go candidates-read candidates-read-go stats-data stats-suggest stats-timing stats-timing-go stats-timing-check replay backfill import-log picks numbers sources graph graph-vectors graph-neighbours graph-neighbours-fresh graph-check graph-pack browser-check
+.PHONY: import-unsubscribes run dev model client ui-css vendor-ui test eval eval-names eval-guide eval-cases eval-local model-server-pull model-server-health key data reset pull ingest alert daily leads leads-go candidates-read candidates-read-go stats-data stats-suggest stats-timing stats-timing-go stats-timing-check replay backfill import-log picks numbers sources graph graph-vectors graph-neighbours graph-neighbours-fresh graph-check graph-pack graph-publish browser-check
 
 run: $(MODEL) $(BUNDLE)
 	cd vindor-server && $(GLEAM) run
@@ -228,6 +228,11 @@ graph-pack:
 	mkdir -p data
 	gzip -c vindor-server/graph.db > data/graph.db.gz
 	@sha256sum data/graph.db.gz
+
+# Put the packed graph on this repo's GitHub releases, where the hosted copy can
+# fetch it, and print the settings to give the host. Needs gh, signed in.
+graph-publish: graph-pack
+	scripts/publish-graph.sh data/graph.db.gz
 
 # Load data/notices.jsonl into the database: new, changed and closed notices,
 # and the award notices in data/awards.jsonl.

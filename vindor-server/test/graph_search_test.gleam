@@ -23,6 +23,7 @@ import vindor/graph/companies
 import vindor/graph/embed
 import vindor/graph/published
 import vindor/graph/search.{type Ctx, Ctx}
+import vindor/matching/look
 import vindor/web/router
 import vindor_core/contract.{type Contract, Contract}
 import wisp
@@ -486,4 +487,19 @@ pub fn a_full_page_of_vectors_points_at_the_next_test() {
   assert list.length({ pages.0 }.lines) == 3
   assert list.length({ pages.1 }.lines) == 1
   assert { pages.1 }.next == None
+}
+
+/// The pop-up's companies are real ones from the graph, each with a UEI and
+/// a reason, and never an amount.
+pub fn a_description_finds_real_companies_test() {
+  let #(graph_path, app_path, model) = world("look")
+  let assert Ok(app) = db.open(app_path)
+  let found =
+    look.companies(app, model, graph_path, "janitorial cleaning of barracks")
+  let _ = sqlight.close(app)
+  assert found.loaded
+  assert found.winners != []
+  assert list.all(list.append(found.primes, found.winners), fn(c) {
+    c.uei != "" && c.reasons != [] && !string.contains(string.inspect(c), "$")
+  })
 }
