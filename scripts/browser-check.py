@@ -29,7 +29,10 @@ changed profile, and waits for that to come back.
 
 Signed out, / is the overview page (on both servers): its heading, the
 buttons for how sign-in is set up, today's count and one notice in full; signed in, / goes to /matches, where the app is.
-That is 22 steps at the desktop width and 19 at the phone width.
+
+In between, signed in, it also joins a project on the build wall
+(/build/empowersf) and posts an update.
+That is 23 steps at the desktop width and 20 at the phone width.
 
 A step fails when words that should be on the page are not, when the page
 logs an error, when it scrolls sideways, or when the top bar hides a tab.
@@ -494,6 +497,24 @@ class Walk:
         self.b.click(text="Publish profile")
         self.shows("Published at://")
 
+    def build_wall(self):
+        """Join a project on the build wall and post an update, as the
+        signed-in member. The build pages' own frame has no "@handle", so
+        go back to where we came from when done (as `pursuit` does)."""
+        self.signed_in()
+        back = self.b.url()
+        try:
+            self.go("/build/empowersf")
+            if self.b.find(text="I'm building this"):
+                self.b.click(text="I'm building this")
+            self.shows("You're building this.")
+            text = "Browser check (%d): forking the repo now." % self.width
+            self.b.type("textarea[name=text]", text)
+            self.b.click(text="Post update")
+            self.shows(text)
+        finally:
+            self.b.go(back)
+
     def sign_out(self):
         self.signed_in()
         self.b.click(text="Sign out")
@@ -775,6 +796,7 @@ class Walk:
         self.step("9 take down: remove the post", self.take_down)
         self.step("9b pursuit: track a notice, read its checklist, tick an item", self.pursuit)
         self.step("10 profile: save your own, publish it", self.profile)
+        self.step("10b build: join a project on the wall, post an update", self.build_wall)
         self.step("11 sign out", self.sign_out)
         self.step("11b landing: the overview page at /, signed out", self.landing)
         # The first width makes the account; the second signs in to it.
