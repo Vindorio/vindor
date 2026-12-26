@@ -1023,6 +1023,11 @@ fn sidebar(model: Model) -> List(Element(Msg)) {
             "Build in the open",
             screen == Some(route.OpenSource),
           ),
+          stats_link(
+            route.SfContracts,
+            "SF software contracts",
+            screen == Some(route.SfContracts),
+          ),
           stats_link(route.Sources, "Sources", screen == Some(route.Sources)),
           stats_link(route.Review, review, in_review),
         ],

@@ -26,6 +26,7 @@ import route.{type StatsRoute}
 import rsvp
 import site
 import stats/open_source
+import stats/sf_contracts
 import ui/chart
 import ui/kit
 import ui_system/alert
@@ -41,6 +42,7 @@ import ui_system/role
 import ui_system/table
 import ui_system/tag
 import vindor_core/api/open_candidates.{type Listing}
+import vindor_core/api/sf_contracts as sf_contracts_api
 import vindor_core/api/stats.{
   type Card, type Document, type Figure, type Index, type Review, type Source,
   type Unit, type Value,
@@ -58,6 +60,10 @@ pub type Model {
     open_source: Remote(Listing),
     /// What the open-source list is narrowed to.
     open_filters: open_source.Filters,
+    /// San Francisco city software contracts.
+    sf_contracts: Remote(sf_contracts_api.Listing),
+    /// What the San Francisco list is narrowed to.
+    sf_filters: sf_contracts.Filters,
     /// The review page shows one page's items, or all of them when "".
     filter: String,
     /// The group whose answer is on its way to the server, or "".
@@ -90,6 +96,15 @@ pub type Msg {
     open_source.Filters,
     Result(Listing, rsvp.Error(String)),
   )
+  /// The reader picked a department ("" for all) on the SF contracts list.
+  UserPickedSfDepartment(String)
+  /// The reader picked a signal code ("" for all) on the SF contracts list.
+  UserPickedSfSignal(String)
+  /// The SF contracts list, for the filters it was asked with.
+  ApiReturnedSfContracts(
+    sf_contracts.Filters,
+    Result(sf_contracts_api.Listing, rsvp.Error(String)),
+  )
 }
 
 pub fn init() -> Model {
@@ -101,6 +116,8 @@ pub fn init() -> Model {
     review: NotAsked,
     open_source: NotAsked,
     open_filters: open_source.no_filters,
+    sf_contracts: NotAsked,
+    sf_filters: sf_contracts.no_filters,
     filter: "",
     saving: "",
     not_saved: "",
@@ -160,6 +177,14 @@ pub fn enter(model: Model, screen: StatsRoute) -> #(Model, Effect(Msg)) {
         True -> #(
           Model(..model, open_source: Loading),
           fetch_open_source(model.open_filters),
+        )
+        False -> #(model, effect.none())
+      }
+    route.SfContracts ->
+      case wanted(model.sf_contracts) {
+        True -> #(
+          Model(..model, sf_contracts: Loading),
+          fetch_sf_contracts(model.sf_filters),
         )
         False -> #(model, effect.none())
       }
@@ -236,6 +261,17 @@ fn fetch_open_source(filters: open_source.Filters) -> Effect(Msg) {
   )
 }
 
+/// Ask for the San Francisco city contracts under `filters`.
+fn fetch_sf_contracts(filters: sf_contracts.Filters) -> Effect(Msg) {
+  rsvp.get(
+    sf_contracts.path(filters),
+    rsvp.expect_json(sf_contracts_api.listing_decoder(), ApiReturnedSfContracts(
+      filters,
+      _,
+    )),
+  )
+}
+
 fn settle(result: Result(a, rsvp.Error(String))) -> Remote(a) {
   case result {
     Ok(value) -> Loaded(value)
@@ -279,6 +315,19 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     ApiReturnedOpenSource(filters, result) ->
       case filters == model.open_filters {
         True -> #(Model(..model, open_source: settle(result)), effect.none())
+        False -> #(model, effect.none())
+      }
+    UserPickedSfDepartment(department) -> {
+      let filters = sf_contracts.Filters(..model.sf_filters, department:)
+      #(Model(..model, sf_filters: filters), fetch_sf_contracts(filters))
+    }
+    UserPickedSfSignal(signal) -> {
+      let filters = sf_contracts.Filters(..model.sf_filters, signal:)
+      #(Model(..model, sf_filters: filters), fetch_sf_contracts(filters))
+    }
+    ApiReturnedSfContracts(filters, result) ->
+      case filters == model.sf_filters {
+        True -> #(Model(..model, sf_contracts: settle(result)), effect.none())
         False -> #(model, effect.none())
       }
     UserGaveVerdict(id:, answer:) -> #(
@@ -418,6 +467,13 @@ pub fn view(model: Model) -> Element(Msg) {
           model.open_filters,
           on_agency: UserPickedOpenAgency,
           on_signal: UserPickedOpenSignal,
+        )
+      route.SfContracts ->
+        sf_contracts.view(
+          model.sf_contracts,
+          model.sf_filters,
+          on_department: UserPickedSfDepartment,
+          on_signal: UserPickedSfSignal,
         )
       route.Sources -> remote_view(model.sources, sources_page)
       route.Review ->

@@ -33,6 +33,8 @@ pub type StatsRoute {
   /// Live federal software contracts ranked by how much of an opening they
   /// leave for an open-source replacement.
   OpenSource
+  /// San Francisco city software contracts, live from DataSF.
+  SfContracts
   Sources
   Review
   /// One review item's own page: the rule and the rows it touched.
@@ -108,6 +110,7 @@ pub fn parse(uri: Uri) -> Route {
     ["welcome", "company"] -> WelcomeCompany
     ["stats"] -> Stats(Overview)
     ["stats", "open-source"] -> Stats(OpenSource)
+    ["stats", "sf-contracts"] -> Stats(SfContracts)
     ["stats", "sources"] -> Stats(Sources)
     ["stats", "review"] -> Stats(Review)
     ["stats", "review", id] -> Stats(ReviewItem(id:))
@@ -134,6 +137,7 @@ pub fn to_path(route: Route) -> String {
     Stats(Overview) -> "/stats"
     Stats(Problem(problem)) -> "/stats/" <> slug(problem)
     Stats(OpenSource) -> "/stats/open-source"
+    Stats(SfContracts) -> "/stats/sf-contracts"
     Stats(Sources) -> "/stats/sources"
     Stats(Review) -> "/stats/review"
     Stats(ReviewItem(id:)) -> "/stats/review/" <> id
