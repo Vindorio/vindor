@@ -85,12 +85,12 @@
 .landing ul.watch { color: var(--ui-muted); }
 .landing-grid { display: grid; gap: var(--ui-space-md); }
 .landing-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.landing-grid.six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.landing-grid.five { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 /* The cards are ui_system's; the page's own h3 and p margins come off them,
    since the card spaces its parts. */
 .landing .ui-card h3, .landing .ui-card p { margin: 0; }
 .landing a.ui-card { text-decoration: none; }
-.landing-grid.six .ui-card { --_pad: var(--ui-space-md); }
+.landing-grid.five .ui-card { --_pad: var(--ui-space-md); }
 .landing-table { border-collapse: collapse; max-width: 46rem; width: 100%; margin: var(--ui-space-md) 0; }
 .landing-table th, .landing-table td { text-align: left; vertical-align: top; padding: var(--ui-space-sm); border-top: 1px solid var(--ui-border); }
 .landing-table th { white-space: nowrap; width: 9rem; }
@@ -102,13 +102,13 @@
 .landing-foot { padding: var(--ui-space-lg) var(--ui-space-xl); font-size: var(--ui-text-sm); color: var(--ui-muted); }
 .landing-foot p { display: flex; flex-wrap: wrap; gap: var(--ui-space-xs) var(--ui-space-md); max-width: 68rem; margin: 0 auto; }
 @media (min-width: 1100px) {
-  .landing-grid.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .landing-grid.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
   .landing-inner { padding: var(--ui-space-xl) var(--ui-space-md); }
   .landing-bar { padding: var(--ui-space-xs) var(--ui-space-md); }
   .landing h1 { font-size: 1.7rem; }
-  .landing-points, .landing-grid.three, .landing-grid.six { grid-template-columns: minmax(0, 1fr); }
+  .landing-points, .landing-grid.three, .landing-grid.five { grid-template-columns: minmax(0, 1fr); }
   .landing-table th { width: auto; white-space: normal; }
   .landing-live p, .landing-foot { padding-left: var(--ui-space-md); padding-right: var(--ui-space-md); }
 }

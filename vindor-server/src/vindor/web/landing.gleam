@@ -397,7 +397,9 @@ fn on_vindor(signin: Bool) -> String {
     "",
     string.concat([
       h2("What's on vindor.io"),
-      "<div class=\"landing-grid six\">",
+      // Open alternatives is hidden for now (T450): no card for it, waiting
+      // on real entries (T468).
+      "<div class=\"landing-grid five\">",
       link_card("/matches", "Matches", "Prime, team or pass, with the partner."),
       link_card(
         "/search",
@@ -410,11 +412,6 @@ fn on_vindor(signin: Bool) -> String {
         "Notices a new bidder can win, with reasons.",
       ),
       link_card("/stats", "Stats", "Who wins what, with every formula shown."),
-      link_card(
-        "/alternatives",
-        "Open alternatives",
-        "Open-source tools agencies already pay for in other forms.",
-      ),
       case signin {
         True ->
           link_card(

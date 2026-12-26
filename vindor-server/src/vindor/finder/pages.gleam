@@ -788,10 +788,11 @@ fn sidebar(here: String) -> String {
   }
   string.concat([
     "<nav class=\"shell-sidebar\" aria-label=\"Sections\">\n",
+    // Open alternatives is hidden for now (T450): no link to it, waiting
+    // on real entries (T468).
     group("", "Find", [
       link("/matches", "Matches"),
       link("/search", "Search"),
-      link("/alternatives", "Open alternatives"),
     ]),
     group(" shell-group-stats", "Stats", [
       link("/stats", "Overview"),
