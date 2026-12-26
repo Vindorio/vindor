@@ -8,6 +8,10 @@
 //// - `VINDOR_HOST` overrides the interface either way.
 //// - `VINDOR_READONLY=1` is the public site: every write under `/api` is
 ////   refused and the client hides the buttons that would make one.
+//// - `VINDOR_JEV_DAILY` is how many paid questions Jev may be asked in one
+////   day (UTC). After that the rules decide until the next day. The public
+////   site gets 5,000 unless it is set; your own computer has no limit.
+////   `0` turns Jev off.
 ////
 //// Vindor's own network, rookery, where members' accounts live. Each
 //// defaults to a rookery on this computer (`make dev` starts one):
@@ -26,6 +30,7 @@
 
 import envoy
 import gleam/int
+import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 
@@ -80,6 +85,23 @@ pub fn host(env: Env) -> String {
 
 pub fn readonly(env: Env) -> Bool {
   flag(env, "VINDOR_READONLY")
+}
+
+/// Enough for about 400 businesses a day: one new business asks 12.
+pub const default_public_jev_daily = 5000
+
+/// The most questions Jev may be asked in a day, or `None` for no limit. A
+/// value that is not a whole number counts as unset, so on the public copy a
+/// typo falls back to the limit and never lifts it.
+pub fn jev_daily(env: Env) -> Option(Int) {
+  let set =
+    lookup(env, "VINDOR_JEV_DAILY")
+    |> result.try(fn(text) { int.parse(string.trim(text)) })
+  case set, readonly(env) {
+    Ok(most), _ -> Some(int.max(most, 0))
+    Error(Nil), True -> Some(default_public_jev_daily)
+    Error(Nil), False -> None
+  }
 }
 
 /// Whether the server runs pull, ingest and stats by itself once a day

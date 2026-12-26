@@ -898,12 +898,7 @@ fn post_matches(
         Visitor -> ""
       }
       let profile = db.Partner(..clean_profile(p), did:)
-      // Jev is paid per question, so only the owner's own copy may spend it.
-      let key = case who {
-        Owner -> ctx.jev_key()
-        Member(..) | Visitor -> option.None
-      }
-      run_matches(req, conn, ctx, profile, True, key)
+      run_matches(req, conn, ctx, profile, True, ctx.jev_key())
     }
   }
 }
@@ -1156,12 +1151,18 @@ fn since_ms(started: timestamp.Timestamp) -> Int {
 }
 
 /// The email the alert would send right now. Sends nothing.
+/// On the public copy the rules decide it: anyone can open this address, and
+/// it is the owner's email, not a visitor's answer worth paying for.
 fn alert_preview(ctx: Context) -> Response {
+  let key = case ctx.readonly {
+    True -> option.None
+    False -> ctx.jev_key()
+  }
   use conn <- sqlight.with_connection(ctx.db_path)
   alert.preview(
     conn,
     ctx.model,
-    ctx.jev_key(),
+    key,
     ctx.db_path,
     mailer.config(),
     clock.today(),

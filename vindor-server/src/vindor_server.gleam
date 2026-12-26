@@ -4,7 +4,7 @@
 ////
 //// Env: TYPESAFE_API_KEY (Jev; without it matches use simple rules),
 //// VINDOR_PORT (3000), VINDOR_DB (vindor.db, next to gleam.toml).
-//// Hosted: PORT (listen on 0.0.0.0), VINDOR_READONLY=1 (no writes, no Jev),
+//// Hosted: PORT (listen on 0.0.0.0), VINDOR_READONLY=1 (no writes),
 //// VINDOR_DAILY_REFRESH=1 (see `vindor/ops/refresh`), VINDOR_DAILY_ALERT=1
 //// (also send the owner's alert on that refresh; never on a read-only copy),
 //// VINDOR_OUTREACH_DATABASE_URL (for unsubscribe links). See `vindor/config`.
@@ -103,16 +103,23 @@ pub fn main() -> Nil {
       )
   }
 
-  // The public copy never asks Jev, whatever keys are set: every question
-  // costs money and nobody there can see the answer change.
-  let jev_key = case readonly {
-    True -> fn() { option.None }
-    False -> jev.env_key
-  }
+  // Every question costs money, so the public copy asks only so many a day.
+  let jev_daily = config.jev_daily(envoy.get)
+  let jev_key = fn() { jev.key_within(jev.env_key(), jev_daily, db_path) }
   case jev_key() {
-    option.Some(_) -> io.println("Jev: live (" <> "jev-latest" <> ")")
+    option.Some(_) ->
+      io.println(
+        "Jev: live (jev-latest), "
+        <> case jev_daily {
+          option.Some(most) -> int.to_string(most) <> " questions a day at most"
+          option.None -> "no daily limit"
+        },
+      )
     option.None ->
-      io.println("Jev: off, set TYPESAFE_API_KEY; matches use simple rules")
+      io.println(
+        "Jev: off, TYPESAFE_API_KEY is not set or today's limit is reached; "
+        <> "matches use simple rules",
+      )
   }
 
   db.log_event(
@@ -127,7 +134,7 @@ pub fn main() -> Nil {
       <> ", Jev "
       <> case jev_key() {
       option.Some(_) -> "live"
-      option.None -> "off (no key)"
+      option.None -> "off (no key, or today's limit is reached)"
     },
     detail: json.object([
       #("seeded_contracts", json.int(contracts)),

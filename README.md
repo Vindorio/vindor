@@ -469,7 +469,9 @@ once the new ones are set.
 | Setting | What it does |
 |---|---|
 | `PORT` | Set by the host. With it the server listens on `0.0.0.0` (`VINDOR_HOST` overrides) |
-| `VINDOR_READONLY=1` | Every `/api` request other than GET answers 403, the page hides every button that writes or asks Jev, and Jev is never asked, whatever key is set. The one exception, when sign-in is on: a signed-in member may save and publish their own profile |
+| `VINDOR_READONLY=1` | Every `/api` request other than GET answers 403, the page hides every button that writes. Matches ask Jev when `TYPESAFE_API_KEY` is set, up to `VINDOR_JEV_DAILY` questions a day. The one exception, when sign-in is on: a signed-in member may save and publish their own profile |
+| `TYPESAFE_API_KEY` | The Jev key. Without it the rules decide every match. Set it as a secret on the host, never in a file here |
+| `VINDOR_JEV_DAILY` | The most questions Jev is asked in a day (UTC), 5,000 on the public copy unless set; one new business asks 12, and an answer from the cache is free. After that the rules decide until the next day. `0` turns Jev off. A copy on your own computer has no limit unless you set one |
 | `VINDOR_DAILY_REFRESH=1` | At 06:15 New York time the server runs `scripts/pull-notices.sh`, the ingest and the Stats pull, each in its own process. A failure shows on the `refresh` health check and in the feed; it never stops the server. On an empty volume the first run starts at boot. `VINDOR_REFRESH_ON_BOOT=1` runs it at every boot |
 | `VINDOR_OUTREACH_DATABASE_URL` | The outreach sender's Postgres. `/unsubscribe/<token>` (GET, or POST for one-click) looks the token up as the old portal did and adds the address to `email_suppressions`. This only works with Vindor's own outreach database, which is not part of this repo; anyone else leaves it unset, and the page says to try again later |
 | `VINDOR_DB`, `VINDOR_STATS_DB`, `VINDOR_NOTICES`, `VINDOR_SCRIPTS` | Where the data and scripts are; the image points them at `/data` and `/app/scripts` |
@@ -482,7 +484,8 @@ docker run -p 8080:8080 -e PORT=8080 -e VINDOR_READONLY=1 -v vindor-data:/data v
 
 ## What leaves this computer
 
-Calls to `api.typesafe.ai`: your profile, one notice and four partner profiles per call.
+Calls to `api.typesafe.ai`: your profile, one notice and four partner profiles per call. On the
+public site that is the profile a visitor typed in; the event log leaves out its name.
 `make stats-suggest` also calls it, once for each group of matching names: the registered
 company name from USAspending (a public record) and nothing else. And,
 only when `RESEND_API_KEY` and `VINDOR_ALERT_TO` are both set, the alert email to

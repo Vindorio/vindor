@@ -52,6 +52,10 @@ create table if not exists vectors (
   primary key (kind, id));
 create table if not exists jev_cache (
   key text primary key, response text not null, created_at text not null default (datetime('now')));
+-- How many questions Jev was asked each day (UTC), for the daily limit. Kept
+-- apart from `events`, which drops its oldest rows on a busy day.
+create table if not exists jev_days (
+  day text primary key, questions integer not null);
 create table if not exists health (
   id integer primary key autoincrement,
   at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
@@ -926,6 +930,30 @@ pub fn events_of(conn: Connection, kind: String) -> List(Event) {
   sqlight.query("select " <> event_columns <> " from events where kind = ?
      order by id desc", on: conn, with: [sqlight.text(kind)], expecting: event_row())
   |> result.unwrap([])
+}
+
+/// Count one question sent to Jev today. An answer from the cache is free and
+/// is not counted.
+pub fn count_jev_question(conn: Connection) -> Nil {
+  let _ =
+    sqlight.exec(
+      "insert into jev_days (day, questions) values (date('now'), 1)
+       on conflict (day) do update set questions = questions + 1",
+      conn,
+    )
+  Nil
+}
+
+/// How many questions Jev was asked today (UTC). An error when the count
+/// cannot be read, so a limit can stop instead of guessing 0.
+pub fn jev_questions_today(conn: Connection) -> Result(Int, sqlight.Error) {
+  sqlight.query(
+    "select coalesce(sum(questions), 0) from jev_days where day = date('now')",
+    on: conn,
+    with: [],
+    expecting: decode.at([0], decode.int),
+  )
+  |> result.map(fn(rows) { list.first(rows) |> result.unwrap(0) })
 }
 
 /// Forget Jev's cached answers. Returns how many there were.

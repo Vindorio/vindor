@@ -5,6 +5,7 @@ import envoy
 import exception
 import gleam/dynamic/decode
 import gleam/http
+import gleam/json
 import gleam/list
 import gleam/option
 import gleam/string
@@ -12,11 +13,13 @@ import gleam/time/calendar.{Date}
 import gleam/time/duration
 import gleam/time/timestamp
 import pog
+import simplifile
 import sqlight
 import vindor/atproto/going
 import vindor/config
 import vindor/db
 import vindor/embed/vectors
+import vindor/matching/jev
 import vindor/ops/refresh
 import vindor/web/router
 import vindor/web/unsubscribe
@@ -420,4 +423,66 @@ pub fn old_portal_addresses_move_test() {
   // The welcome card a first sign-in lands on, and the company form after it.
   assert go(http.Get, "/welcome").1 == Error(Nil)
   assert go(http.Get, "/welcome/company").1 == Error(Nil)
+}
+
+// --- Jev on the public copy ---------------------------------------------------
+
+pub fn the_public_copy_has_a_daily_jev_limit_test() {
+  let public = #("VINDOR_READONLY", "1")
+  assert config.jev_daily(env([public])) == option.Some(5000)
+  assert config.jev_daily(env([public, #("VINDOR_JEV_DAILY", "20")]))
+    == option.Some(20)
+  // A typo must not lift the limit.
+  assert config.jev_daily(env([public, #("VINDOR_JEV_DAILY", "lots")]))
+    == option.Some(5000)
+  assert config.jev_daily(env([])) == option.None
+}
+
+pub fn jev_stops_at_the_daily_limit_test() {
+  let path = "build/jev-limit-test.db"
+  let _ = simplifile.delete(path)
+  let assert Ok(conn) = db.open(path)
+  let assert Ok(Nil) = db.migrate(conn)
+  let key = option.Some("a key")
+  let within = fn(most) { jev.key_within(key, option.Some(most), path) }
+  assert within(2) == key
+  db.count_jev_question(conn)
+  assert within(2) == key
+  db.count_jev_question(conn)
+  assert db.jev_questions_today(conn) == Ok(2)
+  assert within(2) == option.None
+  assert jev.key_within(key, option.None, path) == key
+  let _ = sqlight.close(conn)
+  // No table to count in: stop, don't guess.
+  assert jev.key_within(key, option.Some(9), "build/no-such-dir/x.db")
+    == option.None
+}
+
+/// A visitor's match asks Jev, counts the question, and leaves their name out
+/// of the log that the Monitor page shows everyone.
+pub fn a_visitors_match_asks_jev_and_logs_no_name_test() {
+  let ctx =
+    router.Context(..context(True), jev_key: fn() { option.Some("not a key") })
+  // Not an address, so no question leaves this computer.
+  envoy.set("VINDOR_JEV_ENDPOINT", "nowhere")
+  let assert Ok(conn) = db.open(test_db)
+  let assert Ok(before) = db.jev_questions_today(conn)
+  let res =
+    simulate.request(http.Post, "/api/matches?limit=1")
+    |> simulate.json_body(
+      json.object([
+        #("name", json.string("Zebra Quilting Co")),
+        #("capabilities", json.string("IT help desk and network support")),
+      ]),
+    )
+    |> router.handle(ctx)
+  envoy.unset("VINDOR_JEV_ENDPOINT")
+  assert res.status == 200
+  assert string.contains(simulate.read_body(res), "could not reach typesafe.ai")
+  assert db.jev_questions_today(conn) == Ok(before + 1)
+  let assert [asked, ..] = db.events_of(conn, "jev")
+  assert string.starts_with(asked.summary, "a sent profile × ")
+  let assert [run, ..] = db.events_of(conn, "matches")
+  assert !string.contains(run.summary <> run.detail, "Zebra")
+  let _ = sqlight.close(conn)
 }
