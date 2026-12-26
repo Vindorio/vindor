@@ -1,6 +1,10 @@
 # Procurement stats
 
-Status: in progress, epic T319 (thread `vgj-stats`). Written 2026-12-05.
+Status: **superseded 2026-12-25** by `docs/prd/held-back-software.md`. The six pages measured
+highway-construction bidding and said nothing about which software is held back. Pages 1, 2
+and 5 (TxDOT) and the review queue are deleted; the code behind 3, 4 and 6 becomes one award
+page under `/stats/open-source`. `T335`'s remaining work (the billed early/late run) is
+dropped. Written 2026-12-05; epics T319, T333 done 2026-12-22.
 
 ## Why
 Six statistics problems in government contracting can be worked with public data, but the

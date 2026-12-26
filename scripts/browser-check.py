@@ -29,7 +29,7 @@ changed profile, and waits for that to come back.
 
 Signed out, / is the overview page (on both servers): its heading, the
 buttons for how sign-in is set up, today's count and one notice in full; signed in, / goes to /matches, where the app is.
-That is 23 steps at the desktop width and 20 at the phone width.
+That is 22 steps at the desktop width and 19 at the phone width.
 
 A step fails when words that should be on the page are not, when the page
 logs an error, when it scrolls sideways, or when the top bar hides a tab.
@@ -338,22 +338,6 @@ class Walk:
             self.b.click(".shell-sidebar .shell-link[href='%s']" % {"Matches": "/matches"}.get(tab, "/" + tab.lower()))
             self.shows(words)
             self.page_is_sound()
-
-    def alternatives(self):
-        self.go("/alternatives")
-        self.shows("Open alternatives")
-        # The list loads after the page draws: wait for entries or the empty note.
-        deadline = time.time() + 10
-        while "No entries yet." not in self.b.text() and not self.b.find(".alternatives-title a"):
-            if time.time() > deadline:
-                raise BrowserError("the open alternatives list never loaded")
-            time.sleep(0.1)
-        self.page_is_sound()
-        if "No entries yet." in self.b.text():
-            raise Skip("no alternatives feed loaded")
-        self.b.click(".alternatives-title a")
-        self.arrives("/alternatives/")
-        self.shows("This entry on We Could've Built That", "Suggest a correction")
 
     def open_source(self):
         """Build in the open: the heading, then the list's "How it was
@@ -781,7 +765,6 @@ class Walk:
         self.step("3 company: a company from the contract graph", self.company_page)
         self.step("4 trade: one industry's notices", self.trade_page)
         self.step("5 app: every tab draws", self.app_screens)
-        self.step("6 alternatives: the list and an entry", self.alternatives)
         self.step("6b open source: the list and how it was counted", self.open_source)
         self.step("6c sf contracts: SF software contracts in the sidebar", self.sf_contracts)
         self.step("6d public_copy: asks for your business, keeps it", self.public_copy)

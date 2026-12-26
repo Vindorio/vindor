@@ -29,7 +29,7 @@ README, "Layout".
   is no single-test filter.
 - Build the page: `make client`. Run: `make` (http://127.0.0.1:3000).
 - In a real browser: `make browser-check` (needs `~/github/_gleam/rookery` and chromium;
-  about 3 minutes; 23 steps at desktop width and 20 at phone width, 43 in all). The pursuit step
+  about 3 minutes; 22 steps at desktop width and 19 at phone width, 41 in all). The pursuit step
   runs only with `VINDOR_READONLY=0 make browser-check`; on the public copy it is skipped.
 - Format: `mise exec -- gleam format src test` in the package you changed.
 

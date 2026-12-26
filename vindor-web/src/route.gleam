@@ -104,8 +104,9 @@ pub fn parse(uri: Uri) -> Route {
     ["search"] -> Search
     // Pursuits and Monitor are hidden for now (T380): their paths go to Matches.
     ["pursuits"] | ["pursuits", _] | ["monitor"] -> Matches
-    ["alternatives"] -> Alternatives
-    ["alternatives", id] -> Alternative(id:)
+    // Open alternatives is hidden for now (T450): its paths go to Matches,
+    // waiting on real entries (T468).
+    ["alternatives"] | ["alternatives", _] -> Matches
     ["welcome"] -> Welcome
     ["welcome", "company"] -> WelcomeCompany
     ["stats"] -> Stats(Overview)

@@ -982,10 +982,6 @@ fn sidebar(model: Model) -> List(Element(Msg)) {
     route.Stats(screen) -> Some(screen)
     _ -> None
   }
-  let in_alternatives = case model.route {
-    route.Alternatives | route.Alternative(_) -> True
-    _ -> False
-  }
   let in_review = case screen {
     Some(route.Review) | Some(route.ReviewItem(_)) -> True
     _ -> False
@@ -1004,9 +1000,10 @@ fn sidebar(model: Model) -> List(Element(Msg)) {
     shell.group([], "Find", [
       link(route.Matches, "Matches", model.route == route.Matches),
       link(route.Search, "Search", model.route == route.Search),
-      link(route.Alternatives, "Open alternatives", in_alternatives),
     ]),
     // Pursuits and Monitor are hidden for now (T380): no links to them.
+    // Open alternatives is hidden for now (T450): no link to it, waiting on
+    // real entries (T468).
     shell.group([class("shell-group-stats")], "Stats", [
       stats_link(route.Overview, "Overview", in_overview),
       ..list.append(
