@@ -496,12 +496,17 @@ pub fn questions(
       )
     })
     |> list.append([#("none", "No listed partner helps with this notice.")])
+  // With nobody to choose from there is no question to pay for.
+  let partner = case ids {
+    [] -> []
+    _ -> [#("partner", jev.Choice(partner_question, partner_options))]
+  }
   [
     #("fit", jev.Score(fit_question, fit_levels)),
     #("eligible", jev.Noul(eligible_question)),
     #("capacity", jev.Score(capacity_question, capacity_levels)),
     #("route", jev.Choice(route_question, route_options)),
-    #("partner", jev.Choice(partner_question, partner_options)),
+    ..partner
   ]
 }
 

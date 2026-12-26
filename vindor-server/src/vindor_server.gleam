@@ -63,6 +63,18 @@ pub fn main() -> Nil {
     <> int.to_string(partners)
     <> " partners",
   )
+  // The seed is for a copy on your own computer. Before the vectors are made.
+  case readonly {
+    True -> {
+      let dropped = db.drop_sample_partners(conn)
+      io.println(
+        "public copy: left out "
+        <> int.to_string(dropped)
+        <> " made-up partners",
+      )
+    }
+    False -> Nil
+  }
   must("load the NAICS index", naics.ensure(conn, priv))
   let indexed = finder_store.sync(conn, None)
   io.println("indexed " <> int.to_string(indexed) <> " notice titles")

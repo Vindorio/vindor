@@ -454,7 +454,8 @@ read at the source) is listed on `/stats/review` with how it ended up:
   A notice is open while SAM.gov lists it and its deadline has not passed. The sample's
   deadlines are real, so it thins out with time (the last closes in 2031): when Matches says
   "No open notices", `make data` fetches a new sample and `make pull` today's full list.
-- `vindor-server/priv/seed/partners.jsonl`: 12 made-up businesses.
+- `vindor-server/priv/seed/partners.jsonl`: 12 made-up businesses,
+  for a copy on your own computer. The public site leaves them out.
   The first one, Ridgeline IT Solutions, is your profile until you edit it.
 
 ## The public site
