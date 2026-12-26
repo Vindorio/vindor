@@ -762,8 +762,7 @@ pub fn layout(
   ])
 }
 
-/// The app's sections, as plain links. Stats lists only its Overview: the
-/// problem pages are named in the page's own code, not here.
+/// The app's sections, as plain links: the same four as the app's own sidebar.
 fn sidebar(here: String) -> String {
   let link = fn(href, text) {
     "<li><a class=\"shell-link\" href=\""
@@ -777,10 +776,8 @@ fn sidebar(here: String) -> String {
     <> text
     <> "</a></li>"
   }
-  let group = fn(extra_class, label, links) {
-    "<section class=\"shell-group"
-    <> extra_class
-    <> "\"><h2 class=\"shell-group-label\">"
+  let group = fn(label, links) {
+    "<section class=\"shell-group\"><h2 class=\"shell-group-label\">"
     <> label
     <> "</h2><ul>"
     <> string.concat(links)
@@ -788,16 +785,14 @@ fn sidebar(here: String) -> String {
   }
   string.concat([
     "<nav class=\"shell-sidebar\" aria-label=\"Sections\">\n",
-    // Open alternatives is hidden for now (T450): no link to it, waiting
-    // on real entries (T468).
-    group("", "Find", [
+    group("Find", [
       link("/matches", "Matches"),
       link("/search", "Search"),
     ]),
-    group(" shell-group-stats", "Stats", [
-      link("/stats", "Overview"),
+    group("Learn", [
+      link("/stats", "Stats"),
+      link("/docs", "Docs"),
     ]),
-    group("", "Tools", [link("/find", "First-timer finder")]),
     "</nav>\n",
   ])
 }
