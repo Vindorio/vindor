@@ -2,6 +2,7 @@
 #
 # Everything the app writes lives on the volume at /data (see the Dockerfile).
 # Secrets are set with `fly secrets set`, not here:
+#   TYPESAFE_API_KEY              the Jev key; without it the rules decide every match
 #   VINDOR_OUTREACH_DATABASE_URL  the outreach sender's Postgres (for /unsubscribe)
 #   VINDOR_SECRET_KEY             seals sign-ins (not needed while read-only)
 #   VINDOR_GRAPH_URL, VINDOR_GRAPH_SHA256  the contract graph, when it ships
