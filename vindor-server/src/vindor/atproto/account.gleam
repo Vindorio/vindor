@@ -224,6 +224,17 @@ fn callback(req: Request, conn: Connection, auth: Auth) -> Response {
 fn logout(req: Request, conn: Connection, auth: Auth) -> Response {
   case current(req, conn, auth) {
     Some(session) -> {
+      // Best effort: the local session row is deleted either way, so a
+      // server with no revocation endpoint, or one that refuses this,
+      // costs nothing here.
+      case oauth.revoke(session) {
+        Ok(Nil) -> Nil
+        Error(reason) ->
+          note.warning("auth", "revoke at the member's server failed", [
+            #("did", session.did),
+            #("reason", reason),
+          ])
+      }
       let _ = sessions.delete(conn, session.id)
       note.info("auth", "signed out", [#("did", session.did)])
     }

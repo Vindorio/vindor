@@ -132,6 +132,9 @@ type Server {
     authorization_endpoint: String,
     token_endpoint: String,
     par_endpoint: String,
+    /// RFC 7009, so sign-out can end the session at the PDS, not just here.
+    /// Not every server publishes one; sign-out works locally either way.
+    revocation_endpoint: Option(String),
   )
 }
 
@@ -285,6 +288,34 @@ fn account_of(
     did if did == sub ->
       Ok(identity.Identity(did:, handle: pending.handle, pds: pending.pds))
     _ -> Error(different_account)
+  }
+}
+
+/// Signing out: end the session at the member's own server, not only here,
+/// so a copied cookie or an old token can't still be used. Best effort: a
+/// server that doesn't publish a revocation endpoint, or that refuses the
+/// request, leaves the session there but costs nothing here, since the
+/// local session row is deleted either way (`account.logout`).
+pub fn revoke(session: Session) -> Result(Nil, String) {
+  use server <- result.try(discover(session.pds))
+  case server.revocation_endpoint {
+    None -> Ok(Nil)
+    Some(endpoint) -> {
+      use _ <- result.try(
+        post_form(
+          endpoint,
+          [
+            #("token", session.access_token),
+            #("token_type_hint", "access_token"),
+          ],
+          session.key,
+          session.auth_nonce,
+        )
+        |> result.replace_error("revocation request failed")
+        |> result.map(fn(_) { Nil }),
+      )
+      Ok(Nil)
+    }
   }
 }
 
@@ -520,11 +551,17 @@ fn discover_server(pds: String) -> Result(Server, String) {
         "pushed_authorization_request_endpoint",
         decode.string,
       )
+      use revocation_endpoint <- decode.optional_field(
+        "revocation_endpoint",
+        None,
+        decode.optional(decode.string),
+      )
       decode.success(Server(
         issuer:,
         authorization_endpoint:,
         token_endpoint:,
         par_endpoint:,
+        revocation_endpoint:,
       ))
     })
     |> result.replace_error(failed),
