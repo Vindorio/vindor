@@ -944,10 +944,10 @@ fn view(model: Model) -> Element(Msg) {
         route.Stats(_) -> element.map(stats.view(model.stats), StatsMsg)
         route.Welcome -> welcome_view(model)
         route.WelcomeCompany -> welcome_company_view(model)
-        route.Docs -> help.docs_view(readonly: site.readonly())
+        route.Docs -> help.docs_view(rules_decide: rules_decide(model))
         route.TestCases ->
           element.map(
-            help.cases_view(model.cases, readonly: site.readonly()),
+            help.cases_view(model.cases, rules_decide: rules_decide(model)),
             HelpMsg,
           )
         route.NotFound(path) -> not_found(path)
@@ -955,6 +955,15 @@ fn view(model: Model) -> Element(Msg) {
       status_line(model),
     ],
   )
+}
+
+/// Whether the server said Jev is off. Unknown until its status arrives, and
+/// then the help pages say nothing about it.
+fn rules_decide(model: Model) -> Bool {
+  case model.status {
+    Some(s) -> s.jev != "live"
+    None -> False
+  }
 }
 
 /// Whether the Open alternatives entry offers Follow, a sign-in link, or
@@ -1469,7 +1478,9 @@ fn profile_form(
           html.p([class("muted")], [
             html.text(
               "Vindor finds the open notices closest to what you do. "
-              <> "It keeps your business in this browser only.",
+              <> "Your business is saved in this browser only. To find "
+              <> "matches, it is sent to Jev, the AI model that reads each "
+              <> "notice.",
             ),
           ]),
           button.button(
@@ -2288,7 +2299,7 @@ fn jev_panel(j: JevStats) -> Element(Msg) {
           case j.state, j.answered_by {
             "live", "" -> "key set, no answers yet"
             "live", model -> "answered by " <> model
-            _, _ -> "no key: matches use the rules"
+            _, _ -> "no key, or today's limit is reached: matches use the rules"
           },
         ),
         tile(

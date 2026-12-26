@@ -280,6 +280,16 @@ pub fn run(
   found
 }
 
+/// What the log calls this business. The Monitor page shows the log to
+/// everyone, so only the owner's business is named: a profile someone else
+/// sent is matched and forgotten, and the log keeps no trace of who it was.
+pub fn in_the_log(profile: Profile) -> String {
+  case profile.did == db.local_did {
+    True -> profile.name
+    False -> "a sent profile"
+  }
+}
+
 /// One `matches` event per run: who decided, what was decided, and how
 /// often Jev and the rules chose the same route.
 fn log_run(
@@ -300,12 +310,7 @@ fn log_run(
   let agree = list.count(by_jev, fn(m) { route_of(m) == m.rules_route })
   let total = list.length(found)
   let jev_count = list.length(by_jev)
-  // Only the owner's business is named: a profile someone else sent is
-  // matched and forgotten, so the log keeps no trace of who it was.
-  let whose = case profile.did == db.local_did {
-    True -> profile.name
-    False -> "a sent profile"
-  }
+  let whose = in_the_log(profile)
   db.log_event(
     conn,
     kind: "matches",
@@ -328,7 +333,7 @@ fn log_run(
       <> int.to_string(how_many("pass"))
       <> " pass",
     detail: json.object([
-      #("business", json.string(profile.name)),
+      #("business", json.string(whose)),
       #("contracts", json.int(total)),
       #("by_jev", json.int(jev_count)),
       #("by_rules", json.int(total - jev_count)),
@@ -429,7 +434,7 @@ fn decide(
   let ids = partner_ids(partners)
   let rules = fn(why) { by_rules(profile, contract, similarity, partners, why) }
   case options.key {
-    None -> rules("TYPESAFE_API_KEY not set")
+    None -> rules("Jev is off")
     Some(key) -> {
       let asked = {
         use conn <- result.try(
@@ -440,7 +445,7 @@ fn decide(
           jev.ask(
             conn,
             key,
-            profile.name <> " × " <> string.slice(contract.title, 0, 48),
+            in_the_log(profile) <> " × " <> string.slice(contract.title, 0, 48),
             state(profile, contract, ids),
             questions(ids),
           )

@@ -233,8 +233,8 @@ pub fn card_limits(m: Match) -> Element(msg) {
 
 // --- the Docs page ------------------------------------------------------------
 
-/// `readonly`: this is the public copy, where Jev is never asked.
-pub fn docs_view(readonly readonly: Bool) -> Element(msg) {
+/// `rules_decide`: Jev is off on this copy right now.
+pub fn docs_view(rules_decide rules_decide: Bool) -> Element(msg) {
   let #(prime_matched, prime_expected) = tally("prime")
   html.div([class("help-page")], [
     kit.page_head(
@@ -245,7 +245,7 @@ pub fn docs_view(readonly readonly: Bool) -> Element(msg) {
       [],
     ),
     section("How a match is decided", [
-      who_decides(readonly),
+      who_decides(rules_decide),
       html.ol([class("help-steps")], [
         step(
           "Vindor finds the closest notices.",
@@ -351,18 +351,19 @@ pub fn docs_view(readonly readonly: Bool) -> Element(msg) {
   ])
 }
 
-/// Who decides the matches on this copy: the public one never asks Jev.
-pub fn who_decides(readonly: Bool) -> Element(msg) {
+/// Says so when the rules decide the matches: this copy has no Jev key, or
+/// today's limit on Jev's questions is reached. Nothing while Jev is on.
+pub fn who_decides(rules_decide: Bool) -> Element(msg) {
   let matched = list.count(cases.all, rules_match)
-  case readonly {
+  case rules_decide {
     False -> element.none()
     True ->
       html.p([class("help-caution")], [
         html.span([], [
-          html.strong([], [html.text("On this site, simple rules decide. ")]),
+          html.strong([], [html.text("Right now, simple rules decide. ")]),
           html.text(
-            "Jev, the AI model, only answers when you run Vindor yourself with "
-            <> "a key. The rules compare NAICS codes, set-asides and wording, "
+            "Jev, the AI model, is off: this copy has no key, or it reached "
+            <> "today's limit. The rules compare NAICS codes, set-asides and wording, "
             <> "and matched our answer in "
             <> of(#(matched, total()))
             <> " tests.",
@@ -412,7 +413,10 @@ fn five_questions() -> Element(msg) {
 
 // --- the Test cases page ------------------------------------------------------
 
-pub fn cases_view(which: Shown, readonly readonly: Bool) -> Element(Msg) {
+pub fn cases_view(
+  which: Shown,
+  rules_decide rules_decide: Bool,
+) -> Element(Msg) {
   let matched = list.length(shown(Matched))
   html.div([class("help-page")], [
     kit.page_head(
@@ -427,7 +431,7 @@ pub fn cases_view(which: Shown, readonly readonly: Bool) -> Element(Msg) {
         <> "Jev picked.",
       [],
     ),
-    who_decides(readonly),
+    who_decides(rules_decide),
     section("Where it gets it right, and where it doesn't", [
       html.div(
         [class("help-tallies")],
