@@ -42,6 +42,8 @@ pub fn route_round_trip_test() {
     route.Stats(route.Letting(ccsj: "0921-02-527", date: "2026-10-07")),
     route.Welcome,
     route.WelcomeCompany,
+    route.Docs,
+    route.TestCases,
     ..stats
   ]
   |> list.each(fn(r) {

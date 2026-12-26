@@ -11,6 +11,8 @@
 //// - Stats: six procurement statistics problems (see `stats/page`).
 //// - Welcome: where a first sign-in lands, your new account (see `welcome`),
 ////   then your company (see `welcome_company`).
+//// - Docs and Test cases: how matches are decided, and how often they were
+////   right (see `help`).
 
 import alternatives/page as alternatives
 import gleam/bool
@@ -26,6 +28,7 @@ import gleam/result
 import gleam/string
 import gleam/uri as gleam_uri
 import going
+import help
 import local
 import lustre
 import lustre/attribute.{class}
@@ -181,6 +184,8 @@ pub type Model {
     going: going.Model,
     /// The company form after the welcome card.
     company: welcome_company.Model,
+    /// Which test cases the Test cases page lists.
+    cases: help.Shown,
   )
 }
 
@@ -232,6 +237,7 @@ fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       account_note: signin_error(),
       going: going.init(),
       company: welcome_company.init(),
+      cases: help.Missed,
     ))
   #(
     model,
@@ -333,7 +339,11 @@ fn enter(model: Model) -> #(Model, Effect(Msg)) {
       let #(page, loading) = welcome_company.enter(model.company)
       #(Model(..model, company: page), effect.map(loading, CompanyMsg))
     }
-    route.Search | route.Welcome | route.NotFound(_) -> #(model, effect.none())
+    route.Search
+    | route.Welcome
+    | route.Docs
+    | route.TestCases
+    | route.NotFound(_) -> #(model, effect.none())
   }
 }
 
@@ -383,6 +393,7 @@ pub type Msg {
   ApiPublishedProfile(Result(String, rsvp.Error(String)))
   GoingMsg(going.Msg)
   CompanyMsg(welcome_company.Msg)
+  HelpMsg(help.Msg)
 }
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
@@ -407,6 +418,10 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     }
     ApiReturnedMe(Error(_)) -> #(
       Model(..model, me_checked: True),
+      effect.none(),
+    )
+    HelpMsg(help.UserPickedShown(shown)) -> #(
+      Model(..model, cases: shown),
       effect.none(),
     )
     GoingMsg(inner) -> {
@@ -893,6 +908,8 @@ fn view(model: Model) -> Element(Msg) {
         route.Stats(_) -> element.map(stats.view(model.stats), StatsMsg)
         route.Welcome -> welcome_view(model)
         route.WelcomeCompany -> welcome_company_view(model)
+        route.Docs -> help.docs_view()
+        route.TestCases -> element.map(help.cases_view(model.cases), HelpMsg)
         route.NotFound(path) -> not_found(path)
       },
       status_line(model),
@@ -1029,6 +1046,10 @@ fn sidebar(model: Model) -> List(Element(Msg)) {
           stats_link(route.Review, review, in_review),
         ],
       )
+    ]),
+    shell.group([], "Help", [
+      link(route.Docs, "Docs", model.route == route.Docs),
+      link(route.TestCases, "Test cases", model.route == route.TestCases),
     ]),
     shell.group([], "Tools", [
       // A plain page the server draws, so it opens outside the app.
@@ -1189,7 +1210,14 @@ fn matches_view(model: Model) -> Element(Msg) {
     profile_view(model),
     case model.editing && asking(model) {
       True -> element.none()
-      False -> notices_panel(model)
+      False ->
+        element.fragment([
+          help.guide(new_here: case model.profile {
+            Loaded(p) -> !p.own
+            _ -> False
+          }),
+          notices_panel(model),
+        ])
     },
   ])
 }
@@ -1557,6 +1585,7 @@ fn match_card(
       html.span([class("muted small num")], [html.text("rank " <> pct(m.rank))]),
       track_button(c.id, state),
     ]),
+    help.card_notes(m),
     card.header([], [
       card.title([class("match-title")], [
         html.a([attribute.href("/notices/" <> c.id)], [
@@ -1618,6 +1647,7 @@ fn match_card(
       trigger: html.text("Notice excerpt"),
       content: html.p([class("small")], [html.text(c.excerpt <> "…")]),
     ),
+    help.card_limits(m),
     going,
     case numbers, m.evidence.terms {
       False, _ | True, [] -> element.none()

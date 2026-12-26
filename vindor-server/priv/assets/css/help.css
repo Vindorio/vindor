@@ -1,0 +1,91 @@
+/* Help (help.gleam): the notes on a match card, the Docs page and the Test
+   cases page. Notes open with a plain <details>. Colours are --ui-* tokens. */
+
+.help-page { max-width: 860px; font-size: var(--ui-text-md); line-height: var(--ui-leading-relaxed); color: var(--ui-ink-2); }
+.help-page strong, .help-note strong, .help-guide strong { color: var(--ui-ink); }
+.help-section { display: flex; flex-direction: column; gap: var(--ui-space-md); margin: 0 0 var(--ui-space-5xl); }
+.help-section > * { margin: 0; }
+.help-section > .section-title { font-size: var(--ui-text-2xl); }
+
+/* Every summary is a full-height target for a thumb. */
+.help-note > summary, .help-guide > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: var(--ui-space-xs); }
+.help-note > summary { width: fit-content; color: var(--ui-link); font-size: var(--ui-text-sm); font-weight: var(--ui-weight-medium); text-decoration: underline; text-underline-offset: 2px; }
+.help-note > summary::-webkit-details-marker, .help-guide > summary::-webkit-details-marker { display: none; }
+.help-note > summary, .help-guide > summary { list-style: none; }
+.help-note-body {
+  display: flex; flex-direction: column; gap: var(--ui-space-sm);
+  margin: 0 0 var(--ui-space-sm); padding: var(--ui-space-md) var(--ui-space-lg);
+  border: 1px solid var(--ui-border); background: var(--ui-surface-2);
+  color: var(--ui-ink-2); font-size: var(--ui-text-sm); line-height: var(--ui-leading-relaxed);
+}
+.help-note-body > * { margin: 0; }
+.help-note-warn > .help-note-body { border-color: var(--ui-warning-200); background: var(--ui-warning-25); }
+
+/* --- On Matches --- */
+
+.help-guide { margin-bottom: var(--ui-space-lg); padding: 0 var(--ui-space-lg); border: 1px solid var(--ui-primary-200); background: var(--ui-primary-25); color: var(--ui-ink-2); }
+.help-guide > summary { justify-content: space-between; color: var(--ui-primary-900); font-weight: var(--ui-weight-semibold); }
+.help-guide > summary::after { content: "Show"; color: var(--ui-link); font-size: var(--ui-text-sm); font-weight: var(--ui-weight-medium); }
+.help-guide[open] > summary::after { content: "Hide"; }
+.help-guide ol { display: grid; gap: var(--ui-space-xs); margin: 0; padding-left: 20px; }
+.help-guide p { margin: var(--ui-space-md) 0; }
+
+/* The two notes sit side by side when closed; an open one takes the row. */
+.help-notes { display: flex; flex-wrap: wrap; gap: 0 var(--ui-space-xl); }
+.help-notes > [open] { flex: 1 0 100%; }
+.help-scores-title { font-weight: var(--ui-weight-semibold); color: var(--ui-ink); }
+.help-scores { display: grid; grid-template-columns: minmax(0, 14rem) auto; gap: var(--ui-space-xs) var(--ui-space-lg); justify-content: start; }
+.help-scores dd { margin: 0; font-weight: var(--ui-weight-semibold); color: var(--ui-ink); font-variant-numeric: tabular-nums; }
+.help-limits { padding-top: var(--ui-space-md); border-top: 1px solid var(--ui-border); font-size: var(--ui-text-sm); color: var(--ui-ink-2); }
+.help-limits > p { margin: 0 0 var(--ui-space-xs); }
+.help-limits-title { font-weight: var(--ui-weight-semibold); color: var(--ui-ink); }
+
+/* --- Docs --- */
+
+.help-steps { display: grid; gap: var(--ui-space-sm); max-width: 66ch; padding-left: 22px; }
+.help-misread { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); border-top: 1px solid var(--ui-border); }
+.help-misread > * { margin: 0; padding: var(--ui-space-md) 0; border-bottom: 1px solid var(--ui-border); }
+.help-misread dt { padding-right: var(--ui-space-xl); }
+.help-misread dt, .help-questions dt { font-weight: var(--ui-weight-semibold); color: var(--ui-ink); }
+.help-questions { gap: 0; }
+.help-questions dd { margin: 0 0 var(--ui-space-md); }
+.help-questions dd:last-child { margin-bottom: 0; }
+.help-code { padding: var(--ui-space-lg); overflow-x: auto; background: var(--ui-base-975); color: var(--ui-base-50); font-family: var(--ui-font-mono); font-size: var(--ui-text-sm); line-height: 1.7; }
+
+/* --- Test cases --- */
+
+.help-tallies { border-top: 1px solid var(--ui-border); }
+.help-tally { display: grid; grid-template-columns: 14rem 200px 1fr; align-items: center; gap: var(--ui-space-xs) var(--ui-space-lg); padding: var(--ui-space-md) 0; border-bottom: 1px solid var(--ui-border); }
+.help-tally-name { font-weight: var(--ui-weight-semibold); color: var(--ui-ink); }
+.help-bar { display: block; height: 10px; background: var(--ui-base-100); }
+.help-bar > span { display: block; height: 100%; background: var(--ui-primary-500); }
+.help-caution { display: grid; gap: var(--ui-space-sm); margin-bottom: var(--ui-space-5xl); padding: var(--ui-space-md) var(--ui-space-lg); border: 1px solid var(--ui-warning-200); background: var(--ui-warning-25); }
+.help-caution > p { margin: 0; }
+.help-filter { display: flex; flex-wrap: wrap; gap: var(--ui-space-sm); }
+.help-page .seg-item { min-height: 44px; padding: 0 var(--ui-space-lg); }
+.help-cases { border-top: 1px solid var(--ui-border); }
+.help-case { border-bottom: 1px solid var(--ui-border); }
+.help-case > summary { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) 13rem 3rem; gap: var(--ui-space-xs) var(--ui-space-lg); padding: var(--ui-space-md) 0; cursor: pointer; list-style: none; }
+.help-case > summary::-webkit-details-marker { display: none; }
+.help-case > summary::after { content: "Why?"; color: var(--ui-link); font-size: var(--ui-text-sm); font-weight: var(--ui-weight-medium); }
+.help-case[open] > summary::after { content: "Hide"; }
+.help-mark { font-size: var(--ui-text-sm); font-weight: var(--ui-weight-bold); }
+.help-mark-ok { color: var(--ui-success-700); }
+.help-mark-no { color: var(--ui-danger-700); }
+.help-case-what, .help-case-routes { display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+
+/* What isn't built yet, said out loud. */
+.help-todo { padding: var(--ui-space-sm) var(--ui-space-md); background: var(--ui-base-975); color: var(--ui-base-50); font-size: var(--ui-text-sm); line-height: var(--ui-leading-relaxed); }
+.help-todo strong, .help-page .help-todo strong, .help-note .help-todo strong { color: var(--ui-warning-300); font-family: var(--ui-font-mono); }
+.help-todo a:not([class*="ui-"]) { color: var(--ui-primary-200); }
+
+@media (max-width: 600px) {
+  .help-misread { grid-template-columns: minmax(0, 1fr); }
+  .help-misread dt { padding-bottom: 0; border-bottom: 0; }
+  .help-misread dd { padding-top: var(--ui-space-2xs); }
+  .help-tally { grid-template-columns: minmax(0, 1fr); }
+  .help-case > summary { grid-template-columns: 4.5rem minmax(0, 1fr); }
+  .help-case-what { grid-column: 1 / -1; grid-row: 2; }
+  .help-case-routes { grid-column: 1 / -1; }
+  .help-case > summary::after { grid-column: 2; grid-row: 1; justify-self: end; }
+}
