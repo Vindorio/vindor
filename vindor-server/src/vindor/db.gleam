@@ -502,6 +502,22 @@ pub fn drop_network_partner(conn: Connection, did: String) -> Nil {
   drop_partner_vector(conn, did)
 }
 
+/// Take the made-up sample out, vectors and all, and say how many went. The
+/// public copy does this: a visitor must never be told to team up with a
+/// business that does not exist.
+pub fn drop_sample_partners(conn: Connection) -> Int {
+  let sample =
+    sqlight.query(
+      "delete from partners where source = 'seed' returning did",
+      on: conn,
+      with: [],
+      expecting: decode.at([0], decode.string),
+    )
+    |> result.unwrap([])
+  list.each(sample, drop_partner_vector(conn, _))
+  list.length(sample)
+}
+
 fn drop_partner_vector(conn: Connection, did: String) -> Nil {
   let _ =
     sqlight.query(
