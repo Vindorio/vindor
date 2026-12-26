@@ -1,6 +1,6 @@
 # Roadmap
 
-**Last updated:** 2026-12-25
+**Last updated:** 2026-12-26
 
 The one page that says where Vindor is going and what is being worked on. Each piece of work has
 a PRD in `docs/prd/`. Ids like `T370` are epics on the owner's task board.
@@ -28,7 +28,7 @@ moves here in three stages. When stage C is done the old repo is archived.
 | Stage | What | PRD | Epic | State |
 |---|---|---|---|---|
 | A | The protocol client: sign in, write a record, read it back | `docs/prd/atproto.md` | `T369` | Done 2026-12-22 (the real-account round trip moved to `T378`) |
-| A | One repo, named Vindor, open source under Apache-2.0 | this page | `T370` | Code, licence and history are ready. **Going public is on hold** (owner, 2026-12-11). Stage B does not wait for it |
+| A | One repo, named Vindor, open source under Apache-2.0 | this page | `T370` | **Done, 2026-12-26** (owner): `Vindorio/vindor-gleam` (private) replaced the content of `Vindorio/vindor` (public), which is now the one repo. The 2026-12-11 hold was timing, not a reservation about the content. Stage B did not wait for it |
 | B | Members sign in on the public site and find each other | `docs/prd/members.md` | `T371` | Done 2026-12-22. Built, all five steps (a profile per member; network records read into tables, with replay; "I'm going for this" posts, and partners who are real members; backfill from the network and import of an older log; a public page per notice, a reader health check and watchdog, the model2vec golden test). The relays list no account with Vindor records, so no old member needs bringing over. Not yet turned on for the public site, and not yet tried with a real account |
 | C1 | The first-timer finder runs here | `docs/prd/finder-and-graph.md` | `T372` | Done 2026-12-22. Built 2026-12-11 on local `main`, not deployed: first-timer scoring without prices; award notices (who won, no amounts) in the daily ingest; the `/find`, `/notices/<id>` and `/trades/<naics>` pages with robots.txt and sitemaps; post drafts and a count of which posted links bring members; the three public queries with CORS |
 | C2 | The contract graph runs here, and the old repo retires | `docs/prd/finder-and-graph.md` | `T373` | Started 2026-12-11. All the code is done, on local `main`: the graph has its own file (`graph.db`, 897 MB with vectors, 381 MB packed, no dollar columns), built by `make graph` and `make graph-vectors` on the owner's computer and fetched by the host; the six `io.vindor.gov.*` queries, the company page and "who does this kind of work" on a notice read it; the vectors are published at `/vectors/` with a how-to (`docs/vectors.md`); the old site's addresses redirect. **Left, each on the owner's yes:** ship the graph file (it fits the 2 GB volume as it is; the volume does not grow), give this app an address (`vindor-site` answers only at its railway.app address; `find.vindor.io` has no DNS record), turn off the four old services, archive the old repo |
