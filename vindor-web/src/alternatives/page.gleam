@@ -452,9 +452,10 @@ pub fn entry_body(model: Model, shown: Shown, signin: Signin) -> Element(Msg) {
   stack.of(html.div, [class("alternatives-entry"), stack.relaxed()], [
     record_panel(entry.record, entry.sources),
     alternatives_panel(entry.alternatives, entry.sources),
-    case entry.company {
-      Some(_) -> awards_panel(shown.awards)
-      None -> element.none()
+    case entry.company, shown.named {
+      Some(_), _ -> awards_panel(shown.awards)
+      None, [] -> element.none()
+      None, named -> named_panel(named)
     },
     join_panel(model, shown, signin),
     sources_panel(entry.sources, entry.last_checked),
@@ -567,38 +568,45 @@ fn awards_panel(awards: List(Award)) -> Element(Msg) {
           html.text("No live federal contracts found for this company's UEI."),
         ])
       _ ->
-        html.ul(
-          [class("alternatives-contracts")],
-          list.map(awards, fn(award) {
-            let ends = case award.current_end, award.potential_end {
-              Some(date), _ | None, Some(date) -> Some("Ends " <> date)
-              None, None -> None
-            }
-            let facts =
-              [
-                award.office,
-                option.map(award.naics, fn(code) { "NAICS " <> code }),
-                ends,
-              ]
-              |> option.values
-            html.li([class("alternatives-contract")], [
-              html.p([class("alternatives-contract-head")], [
-                html.span([class("alternatives-piid")], [html.text(award.piid)]),
-                case award.rebid_window {
-                  True -> kit.chip("Ends in 6 to 18 months")
-                  False -> element.none()
-                },
-              ]),
-              case facts {
-                [] -> element.none()
-                _ ->
-                  html.p([class("alternatives-meta")], [
-                    html.text(string.join(facts, " · ")),
-                  ])
-              },
-            ])
-          }),
-        )
+        html.ul([class("alternatives-contracts")], list.map(awards, award_item))
+    },
+  ])
+}
+
+/// Live awards whose own description names one of the entry's systems, for an
+/// entry whose sources name no company. Nothing here says who holds them.
+fn named_panel(named: List(Award)) -> Element(Msg) {
+  kit.panel("Awards whose description names this system", [
+    quiet(
+      "Found because the award's own description names this system. This does not say the holder is responsible for anything in the record above.",
+    ),
+    html.ul([class("alternatives-contracts")], list.map(named, award_item)),
+  ])
+}
+
+/// One award: its PIID, the rebid chip, and the office, NAICS and end date.
+fn award_item(award: Award) -> Element(Msg) {
+  let ends = case award.current_end, award.potential_end {
+    Some(date), _ | None, Some(date) -> Some("Ends " <> date)
+    None, None -> None
+  }
+  let facts =
+    [award.office, option.map(award.naics, fn(code) { "NAICS " <> code }), ends]
+    |> option.values
+  html.li([class("alternatives-contract")], [
+    html.p([class("alternatives-contract-head")], [
+      html.span([class("alternatives-piid")], [html.text(award.piid)]),
+      case award.rebid_window {
+        True -> kit.chip("Ends in 6 to 18 months")
+        False -> element.none()
+      },
+    ]),
+    case facts {
+      [] -> element.none()
+      _ ->
+        html.p([class("alternatives-meta")], [
+          html.text(string.join(facts, " · ")),
+        ])
     },
   ])
 }

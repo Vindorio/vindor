@@ -39,6 +39,8 @@
 //// POST, DELETE /api/alternatives/<id>/team     offer to team up on it, or withdraw the offer
 //// GET  /api/open-candidates?agency=&entry=&signal=&limit=&offset=   live federal software
 ////                                       contracts the public could build in the open: see `vindor/candidates`
+//// GET  /api/sf-contracts?department=&signal=&limit=&offset=   live San Francisco city
+////                                       software contracts: see `vindor/sf_contracts`
 //// POST /api/stats/verdict/<id>/<answer> an answer about names that match
 //// GET or POST /unsubscribe/<token>      an email's unsubscribe link: see `vindor/web/unsubscribe`
 //// /oauth/…, GET /api/me, POST /api/me/profile, GET /api/records, GET /api/members
@@ -93,6 +95,7 @@ import vindor/matching/members
 import vindor/ops/health
 import vindor/ops/monitor
 import vindor/pursuit
+import vindor/sf_contracts
 import vindor/stats/api as stats_api
 import vindor/web/landing
 import vindor/web/portal_moved
@@ -101,6 +104,7 @@ import vindor_core/api/alternatives as alternatives_api
 import vindor_core/api/company as company_api
 import vindor_core/api/open_candidates as open_candidates_api
 import vindor_core/api/pursuit as pursuit_api
+import vindor_core/api/sf_contracts as sf_contracts_api
 import vindor_core/candidates as core_candidates
 import vindor_core/clock
 import wisp.{type Request, type Response}
@@ -223,6 +227,7 @@ pub fn handle(req: Request, ctx: Context) -> Response {
         option.None -> wisp.not_found()
       }
     ["api", "open-candidates"] -> open_candidates(req, ctx)
+    ["api", "sf-contracts"] -> sf_contracts_route(req, ctx)
     ["api", ..rest] if ctx.readonly && req.method != http.Get ->
       public_write(req, rest, ctx)
     ["health"] -> health_now(ctx)
@@ -611,6 +616,69 @@ fn open_candidates(req: Request, ctx: Context) -> Response {
   }
   |> wisp.set_header("access-control-allow-origin", "*")
 }
+
+/// GET /api/sf-contracts: live San Francisco city software contracts
+/// (`vindor/sf_contracts`). `department` and `signal` narrow the list;
+/// `signal` must be one of the codes `vindor_core/sf_contracts` gives out.
+/// `limit` is 1 to 200, 50 unless asked; `offset` is 0 or more.
+fn sf_contracts_route(req: Request, ctx: Context) -> Response {
+  case req.method {
+    http.Get -> {
+      let query = wisp.get_query(req)
+      let given = fn(key) {
+        case list.key_find(query, key) |> result.map(string.trim) {
+          Ok("") | Error(Nil) -> option.None
+          Ok(value) -> option.Some(value)
+        }
+      }
+      let number = fn(key, default) {
+        given(key)
+        |> option.to_result(Nil)
+        |> result.try(int.parse)
+        |> result.unwrap(default)
+      }
+      let signal = case given("signal") {
+        option.None -> Ok(option.None)
+        option.Some(code) ->
+          case list.contains(sf_signal_codes, code) {
+            True -> Ok(option.Some(code))
+            False -> Error(Nil)
+          }
+      }
+      case signal {
+        Error(Nil) ->
+          error(400, "signal is one of " <> string.join(sf_signal_codes, ", "))
+        Ok(signal) -> {
+          use conn <- sqlight.with_connection(ctx.db_path)
+          sf_contracts.listing(
+            conn,
+            clock.today(),
+            given("department"),
+            signal,
+            int.clamp(number("limit", 50), 1, 200),
+            int.max(number("offset", 0), 0),
+          )
+          |> result.map(sf_contracts_api.listing_to_json)
+          |> result.map(ok)
+          |> result.unwrap(error(500, "could not read sf contracts"))
+        }
+      }
+    }
+    http.Options ->
+      wisp.response(204)
+      |> wisp.set_header("access-control-allow-methods", "GET, OPTIONS")
+      |> wisp.set_header("access-control-max-age", "86400")
+    _ -> {
+      drain(req)
+      wisp.method_not_allowed([http.Get])
+    }
+  }
+  |> wisp.set_header("access-control-allow-origin", "*")
+}
+
+/// The signal codes `vindor_core/sf_contracts` gives out, in the order a
+/// bad request lists them.
+const sf_signal_codes = ["sole-source", "rebid-soon", "several-departments"]
 
 /// GET /: the overview page (`vindor/web/landing`). Someone signed in has
 /// seen it already and goes straight to their matches.

@@ -371,6 +371,15 @@ pub fn an_agency_system_has_no_live_contracts_panel_test() {
   assert string.contains(html, "None yet.")
 }
 
+pub fn an_agency_entry_shows_awards_found_by_the_awards_own_words_test() {
+  let shown = full_entry(None, False)
+  let html =
+    rendered(alternatives_api.Shown(..shown, awards: [], named: [award(True)]))
+  assert string.contains(html, "names this system")
+  assert string.contains(html, "P1")
+  assert !string.contains(html, "Live contracts")
+}
+
 fn sample_profile(own: Bool) -> Profile {
   Profile(
     name: "Acme Paving",

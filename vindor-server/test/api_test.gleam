@@ -29,6 +29,7 @@ import vindor/graph/neighbours
 import vindor/matching/jev
 import vindor/matching/matcher
 import vindor/ops/ingest
+import vindor/sf_contracts
 import vindor/stats/api as stats_api
 import vindor/stats/pages as stats_pages
 import vindor/stats/store as stats_store
@@ -41,6 +42,7 @@ import vindor_core/api/matches
 import vindor_core/api/monitor
 import vindor_core/api/open_candidates as open_candidates_api
 import vindor_core/api/pursuit
+import vindor_core/api/sf_contracts as sf_contracts_api
 import vindor_core/api/stats
 import vindor_core/candidates as core_candidates
 import vindor_core/contract.{Contract}
@@ -1678,4 +1680,86 @@ pub fn a_graph_without_text_neighbours_still_builds_without_the_signal_test() {
     )
   assert found.total == 0
   assert found.candidates == []
+}
+
+fn sf_row(
+  contract_no: String,
+  title: String,
+  department: String,
+  prime_contractor: String,
+  supplier: String,
+  constituent: String,
+  software: Bool,
+) -> sf_contracts.Row {
+  sf_contracts.Row(
+    contract_no:,
+    title:,
+    term_start: "2024-01-01",
+    term_end: "2027-01-01",
+    contract_type: "",
+    authority: "General",
+    department_code: "DPW",
+    department:,
+    prime_contractor:,
+    supplier:,
+    lbe_status: "",
+    constituent:,
+    scope: "",
+    sole_source: False,
+    software:,
+  )
+}
+
+pub fn sf_contracts_read_back_test() {
+  let ctx = context("sf-contracts")
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let rows = [
+    sf_row(
+      "SF-1",
+      "Case management software system",
+      "Public Works",
+      "Acme Software Inc",
+      "Acme Software Inc",
+      "Prime Contractor",
+      True,
+    ),
+    sf_row(
+      "SF-1",
+      "Case management software system",
+      "Public Works",
+      "Acme Software Inc",
+      "Beta Sub LLC",
+      "Subcontractor",
+      True,
+    ),
+    sf_row(
+      "SF-2",
+      "Janitorial services agreement",
+      "General Services",
+      "Clean Co",
+      "Clean Co",
+      "Prime Contractor",
+      False,
+    ),
+  ]
+  let assert Ok(Nil) = sf_contracts.store(conn, rows, "2026-12-20")
+  let _ = sqlight.close(conn)
+  let found =
+    read(
+      ctx,
+      get("/api/sf-contracts?limit=12"),
+      sf_contracts_api.listing_decoder(),
+    )
+  assert found.as_of == "2026-12-20"
+  assert found.total == 1
+  let assert [contract] = found.contracts
+  assert contract.contract_no == "SF-1"
+  assert contract.team == ["Beta Sub LLC"]
+  assert !list.any(found.contracts, fn(c) { c.contract_no == "SF-2" })
+}
+
+pub fn an_unknown_sf_signal_is_a_bad_request_test() {
+  let ctx = context("sf-contracts-bad-signal")
+  let res = router.handle(get("/api/sf-contracts?signal=cheap"), ctx)
+  assert res.status == 400
 }
