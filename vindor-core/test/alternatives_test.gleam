@@ -5,6 +5,7 @@
 import gleam/json
 import gleam/option.{None, Some}
 import gleam/string
+import vindor_core/alternatives as phrases
 import vindor_core/api/alternatives.{
   type Entry, Alternative, Award, Claim, Company, Entry, Event, Listing,
   NewEvent, News, NewsList, RebidWindow, Shown, Source, System,
@@ -100,6 +101,7 @@ fn sample_shown() -> alternatives.Shown {
         rebid_window: True,
       ),
     ],
+    named: [],
     followers: 3,
     teammates: ["alice.example"],
     mine: ["follow"],
@@ -247,4 +249,35 @@ pub fn news_of_an_unknown_kind_fails_to_decode_test() {
   let body =
     "{\"entry\":\"e\",\"url\":\"u\",\"title\":\"t\",\"key\":\"k\",\"found\":\"2026-12-22\",\"kind\":\"other\"}"
   let assert Error(_) = json.parse(body, alternatives.news_decoder())
+}
+
+pub fn a_product_with_an_acronym_searches_both_the_name_and_the_acronym_test() {
+  let phrases =
+    phrases.system_phrases(
+      "Automated Fluid Minerals Support System 2 (AFMSS 2)",
+    )
+  assert phrases
+    == [
+      "\"Automated Fluid Minerals Support System 2\"",
+      "\"AFMSS 2\"",
+    ]
+}
+
+pub fn a_one_word_product_under_four_letters_is_not_searched_test() {
+  let phrases = phrases.system_phrases("IT")
+  assert phrases == []
+}
+
+pub fn a_quote_inside_a_product_name_does_not_break_the_search_test() {
+  let phrases = phrases.system_phrases("System for \"Data\" Processing")
+  assert phrases == ["\"System for \"\"Data\"\" Processing\""]
+}
+
+pub fn a_shown_entry_without_named_awards_still_decodes_test() {
+  let body =
+    alternatives.shown_to_json(sample_shown())
+    |> json.to_string
+    |> string.replace(",\"named\":[]", "")
+  let assert Ok(decoded) = json.parse(body, alternatives.shown_decoder())
+  assert decoded.named == []
 }

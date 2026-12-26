@@ -8,7 +8,7 @@
 import gleam/dynamic/decode
 import gleam/json.{type Json}
 import gleam/list
-import gleam/option.{type Option, None}
+import gleam/option.{type Option, None, Some}
 
 // --- the feed ------------------------------------------------------------------
 
@@ -308,6 +308,7 @@ pub type Shown {
   Shown(
     entry: Entry,
     awards: List(Award),
+    named: List(Award),
     /// How many members follow the entry.
     followers: Int,
     teammates: List(String),
@@ -342,6 +343,7 @@ pub fn shown_to_json(shown: Shown) -> Json {
   json.object([
     #("entry", entry_to_json(shown.entry)),
     #("awards", json.array(shown.awards, award_to_json)),
+    #("named", json.array(shown.named, award_to_json)),
     #("followers", json.int(shown.followers)),
     #("teammates", strings(shown.teammates)),
     #("mine", strings(shown.mine)),
@@ -377,10 +379,15 @@ fn award_decoder() -> decode.Decoder(Award) {
 pub fn shown_decoder() -> decode.Decoder(Shown) {
   use entry <- decode.field("entry", entry_decoder())
   use awards <- decode.field("awards", decode.list(award_decoder()))
+  use named_opt <- optional("named", decode.list(award_decoder()))
   use followers <- decode.field("followers", decode.int)
   use teammates <- decode.field("teammates", decode.list(decode.string))
   use mine <- decode.field("mine", decode.list(decode.string))
-  decode.success(Shown(entry:, awards:, followers:, teammates:, mine:))
+  let named = case named_opt {
+    Some(n) -> n
+    None -> []
+  }
+  decode.success(Shown(entry:, awards:, named:, followers:, teammates:, mine:))
 }
 
 pub fn listing_decoder() -> decode.Decoder(Listing) {
