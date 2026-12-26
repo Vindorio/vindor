@@ -82,12 +82,12 @@ pub fn signal_choices() -> List(#(String, String)) {
   ]
 }
 
-/// WCBT's open alternatives list.
-pub const wcbt_list_url = "https://wecouldhavebuiltthat.github.io/alternatives/"
+/// We Could've Built That's home page.
+pub const wcbt_url = "https://wecouldhavebuiltthat.github.io/"
 
 /// The entry's own page on WCBT, for the cited-record chip's link.
 pub fn wcbt_entry_url(entry_id: String) -> String {
-  wcbt_list_url <> entry_id <> "/"
+  wcbt_url <> "alternatives/" <> entry_id <> "/"
 }
 
 /// The screen. `on_agency` and `on_signal` take the value a reader picked.
@@ -108,7 +108,7 @@ pub fn view(
       html.text("Some incumbents have a cited record on "),
       html.a(
         [
-          attribute.href(wcbt_list_url),
+          attribute.href(wcbt_url),
           attribute.target("_blank"),
           attribute.rel("noopener noreferrer"),
         ],
