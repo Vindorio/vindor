@@ -646,7 +646,8 @@ scripts/browser.py shot http://127.0.0.1:3000/find find.png   # one picture of a
 ```
 
 What it cannot check: the hosted rookery, and the public PLC directory. Locally rookery keeps
-identities in a stand-in directory of its own.
+identities in a stand-in directory of its own. The check no longer visits `/stats` via the homepage,
+as that link has been removed from the landing page.
 
 One step works around rookery: its sign-in page sends `Referrer-Policy: no-referrer`, so a
 browser posts its forms with `Origin: null`, and rookery refuses that. The check sets the page's

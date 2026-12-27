@@ -522,23 +522,25 @@ class Walk:
 
     def landing_page(self, site, signin):
         h1 = self.b.text_of(self.b.one("h1"))
-        if "SAM.gov tells you a contract exists. Vindor tells you whether to bid, team up or pass." not in h1:
+        if "The people can work for the people." not in h1:
             raise BrowserError("the overview page's heading is %r" % h1)
         hero = self.b.one(".landing-hero")
+        self.b.one(text="Read the docs", within=hero)
+        self.b.one(text="See today's matches", within=hero)
+        account = self.b.one("#account")
         if signin:
             self.b.one(".landing-bar .landing-signin button")
             link = self.b.text_of(self.b.one(".landing-bar a[href^='/oauth/login']"))
             if link != "Sign in":
                 raise BrowserError("the overview page's bar says %r, not Sign in" % link)
-            self.b.one(text="Create your company's account", within=hero)
-            self.b.one(text="See today's matches", within=hero)
+            self.b.one(".landing-signin button", within=account)
             self.lacks("Company accounts open on vindor.io soon.")
         else:
-            self.b.one(text="See today's matches", within=hero)
-            self.b.one(text="Find contracts you can win", within=hero)
             self.shows("Company accounts open on vindor.io soon.")
             if self.b.find(".landing-signin"):
                 raise BrowserError("sign-in is off, yet %s/ offers a new account" % site)
+        if self.b.find("a[href^='/stats']"):
+            raise BrowserError("the overview page still links to /stats")
         if self.width < 600:
             sizes = self.b.js(
                 "return [document.documentElement.scrollWidth, document.documentElement.clientWidth]"
