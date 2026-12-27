@@ -41,6 +41,7 @@ import lustre/element/html
 import lustre/element/keyed
 import lustre/event
 import modem
+import notifications
 import pursuit/page as pursuit
 import remote.{type Remote, Failed, Loaded, Loading, NotAsked, describe}
 import route.{type Route}
@@ -216,6 +217,8 @@ pub type Model {
     company: welcome_company.Model,
     /// Which test cases the Test cases page lists.
     cases: help.Shown,
+    /// Interest in your posts, team invites and confirmations.
+    notifications: notifications.Model,
     /// Save was pressed with a box empty: the form says which.
     tried_save: Bool,
     /// The pop-up that helps write what the business does.
@@ -273,6 +276,7 @@ fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       teams: teams.init(),
       company: welcome_company.init(),
       cases: help.Missed,
+      notifications: notifications.init(),
       tried_save: False,
       writer: writer.init(),
     ))
@@ -382,6 +386,13 @@ fn enter(model: Model) -> #(Model, Effect(Msg)) {
       let #(page, loading) = welcome_company.enter(model.company)
       #(Model(..model, company: page), effect.map(loading, CompanyMsg))
     }
+    // A direct visit, signed in already: load it now. Reached before
+    // `/api/me` answers, it loads once `ApiReturnedMe` does instead.
+    route.Notifications ->
+      case model.me {
+        Some(_) -> #(model, effect.map(notifications.load(), NotificationsMsg))
+        None -> #(model, effect.none())
+      }
     route.Search | route.Welcome | route.TestCases | route.NotFound(_) -> #(
       model,
       effect.none(),
@@ -436,6 +447,7 @@ pub type Msg {
   GoingMsg(going.Msg)
   TeamsMsg(teams.Msg)
   CompanyMsg(welcome_company.Msg)
+  NotificationsMsg(notifications.Msg)
   HelpMsg(help.Msg)
   WriterMsg(writer.Msg)
 }
@@ -458,7 +470,11 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           effect.map(alternatives.load_news(), AlternativesMsg)
         _, _ -> effect.none()
       }
-      #(model, news)
+      let badge = case account.me {
+        Some(_) -> effect.map(notifications.load(), NotificationsMsg)
+        None -> effect.none()
+      }
+      #(model, effect.batch([news, badge]))
     }
     ApiReturnedMe(Error(_)) -> #(
       Model(..model, me_checked: True),
@@ -477,6 +493,10 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       Model(..model, cases: shown),
       effect.none(),
     )
+    NotificationsMsg(inner) -> {
+      let #(page, then) = notifications.update(model.notifications, inner)
+      #(Model(..model, notifications: page), effect.map(then, NotificationsMsg))
+    }
     GoingMsg(inner) -> {
       let #(page, then) = going.update(model.going, inner)
       #(Model(..model, going: page), effect.map(then, GoingMsg))
@@ -996,6 +1016,10 @@ fn app_view(model: Model) -> Element(Msg) {
         route.Stats(_) -> element.map(stats.view(model.stats), StatsMsg)
         route.Welcome -> welcome_view(model)
         route.WelcomeCompany -> welcome_company_view(model)
+        route.Notifications ->
+          signed_in_only(model, fn(_me) {
+            notifications.view(model.notifications)
+          })
         // The server's page is what shows: a browser navigation to /docs
         // happens before this draws again.
         route.Docs -> element.none()
@@ -1132,6 +1156,7 @@ fn account(model: Model) -> List(Element(Msg)) {
           html.text("@" <> me.handle),
         ]),
       ]),
+      notifications_link(model),
       button.button(
         [
           button.outline(),
@@ -1145,6 +1170,26 @@ fn account(model: Model) -> List(Element(Msg)) {
       ]),
     ]
     None -> [signin_buttons(model)]
+  }
+}
+
+/// A link to Notifications, beside the account badge, with a count badge
+/// when there are any. Nothing shown before the first fetch answers, or
+/// when it comes back empty.
+fn notifications_link(model: Model) -> Element(Msg) {
+  case notifications.count(model.notifications) {
+    0 -> element.none()
+    n ->
+      html.a(
+        [
+          class("notifications-link"),
+          attribute.href(route.to_path(route.Notifications)),
+        ],
+        [
+          html.text("Notifications "),
+          badge.badge([role.accent()], [html.text(int.to_string(n))]),
+        ],
+      )
   }
 }
 

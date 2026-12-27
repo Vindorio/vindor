@@ -9,6 +9,7 @@ import gleeunit
 import going
 import local
 import lustre/element
+import notifications
 import pursuit/page
 import remote
 import route
@@ -19,6 +20,7 @@ import vindor_core/api/going as going_api
 import vindor_core/api/matches.{
   type Profile, Profile, profile_body, profile_decoder,
 }
+import vindor_core/api/notifications as notifications_api
 import vindor_core/api/pursuit as pursuit_api
 import vindor_core/api/teams as teams_api
 import vindor_web
@@ -50,6 +52,7 @@ pub fn route_round_trip_test() {
     route.WelcomeCompany,
     route.Docs,
     route.TestCases,
+    route.Notifications,
     ..stats
   ]
   |> list.each(fn(r) {
@@ -743,4 +746,53 @@ pub fn teams_view_shows_every_roster_state_test() {
     )
   assert string.contains(form_view, "Team name")
   assert string.contains(form_view, "As the prime")
+}
+
+// --- notifications ---------------------------------------------------------------
+
+fn a_notification(reason: String) -> notifications_api.Notification {
+  notifications_api.Notification(
+    reason:,
+    uri: "at://did:plc:alice/io.vindor.teaming.lookingFor/3ka",
+    author: "did:plc:bob",
+    indexed_at: "2026-12-11T12:00:00Z",
+  )
+}
+
+/// Before the first fetch answers, nothing shows; empty and loaded, a
+/// plain message; loaded with items, one line per notification.
+pub fn notifications_view_reflects_the_list_test() {
+  assert element.to_string(notifications.view(notifications.init())) == ""
+
+  let empty =
+    element.to_string(
+      notifications.view(notifications.Model(items: [], loaded: True)),
+    )
+  assert string.contains(empty, "No notifications yet")
+
+  let loaded =
+    element.to_string(
+      notifications.view(notifications.Model(
+        items: [a_notification("interest"), a_notification("teamInvite")],
+        loaded: True,
+      )),
+    )
+  assert string.contains(loaded, "raised a hand")
+  assert string.contains(loaded, "listed on a team")
+}
+
+/// The header's badge counts every notification: all of them are "unread"
+/// (no state kept to say otherwise, see `notifications`'s module header).
+pub fn notifications_count_is_every_item_test() {
+  assert notifications.count(notifications.init()) == 0
+  let three =
+    notifications.Model(
+      items: [
+        a_notification("interest"),
+        a_notification("teamInvite"),
+        a_notification("membershipConfirmed"),
+      ],
+      loaded: True,
+    )
+  assert notifications.count(three) == 3
 }

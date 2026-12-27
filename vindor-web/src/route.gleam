@@ -26,6 +26,9 @@ pub type Route {
   WelcomeCompany
   /// The docs: a server-rendered Markdown page at this same address.
   Docs
+  /// Interest in your posts, team invites and confirmations: see
+  /// `notifications`.
+  Notifications
   /// The route test cases, and which of them Jev got right.
   TestCases
   NotFound(path: String)
@@ -115,6 +118,7 @@ pub fn parse(uri: Uri) -> Route {
     ["welcome", "company"] -> WelcomeCompany
     ["docs"] -> Docs
     ["docs", "tests"] -> TestCases
+    ["notifications"] -> Notifications
     ["stats"] -> Stats(Overview)
     ["stats", "open-source"] -> Stats(OpenSource)
     ["stats", "sf-contracts"] -> Stats(SfContracts)
@@ -153,6 +157,7 @@ pub fn to_path(route: Route) -> String {
     WelcomeCompany -> "/welcome/company"
     Docs -> "/docs"
     TestCases -> "/docs/tests"
+    Notifications -> "/notifications"
     NotFound(path) -> path
   }
 }

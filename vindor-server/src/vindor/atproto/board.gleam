@@ -875,6 +875,77 @@ pub fn own_follows(
   |> result.unwrap([])
 }
 
+/// Interest in the member's own posts, team invitations, and
+/// confirmations, as `io.vindor.teaming.listNotifications` sends them.
+/// `reason` is "interest", "teamInvite" or "membershipConfirmed"; `uri` is
+/// the subject at-uri; `author` is who raised it. `active_only` applies to
+/// the author.
+pub type Notification {
+  Notification(reason: String, uri: String, author: String, time_us: Int)
+}
+
+/// Every notification for one account, newest first.
+///
+/// - **interest**: someone else raised a hand (`net_interests`) on one of
+///   this account's `net_looking_for` posts.
+/// - **teamInvite**: a team (`net_teams`) lists this account
+///   (`net_team_members`) with no confirming `net_memberships` row yet.
+/// - **membershipConfirmed**: a `net_memberships` record exists for a team
+///   this account leads.
+pub fn notifications_for(
+  conn: Connection,
+  did: String,
+  limit: Int,
+) -> List(Notification) {
+  sqlight.query("select reason, uri, author, time_us from (
+       select 'interest' as reason, i.subject as uri, i.did as author,
+         r.time_us as time_us, r.rowid as seen
+       from net_interests i
+       join net_looking_for l on l.uri = i.subject
+       join records r on r.uri = i.uri
+       left join net_accounts a on a.did = i.did
+       where l.did = ? and i.did != ? and" <> active_only <> "
+       union all
+       select 'teamInvite' as reason, m.team_uri as uri, t.did as author,
+         r.time_us as time_us, r.rowid as seen
+       from net_team_members m
+       join net_teams t on t.uri = m.team_uri
+       join records r on r.uri = t.uri
+       left join net_memberships ms
+         on ms.team_uri = m.team_uri and ms.did = m.did
+       left join net_accounts a on a.did = t.did
+       where m.did = ? and ms.uri is null and" <> active_only <> "
+       union all
+       select 'membershipConfirmed' as reason, ms.team_uri as uri,
+         ms.did as author, r.time_us as time_us, r.rowid as seen
+       from net_memberships ms
+       join net_teams t on t.uri = ms.team_uri
+       join net_team_members m
+         on m.team_uri = ms.team_uri and m.did = ms.did
+       join records r on r.uri = ms.uri
+       left join net_accounts a on a.did = ms.did
+       where t.did = ? and" <> active_only <> "
+     )
+     -- `time_us` is 0 for a record this server just wrote itself, until
+     -- Jetstream's own event for it arrives and fills in the real time
+     -- (`log.wrote`'s doc); `seen` (the row's place in `records`, which
+     -- only grows) orders those sensibly meanwhile.
+     order by time_us desc, seen desc limit ?", on: conn, with: [
+    sqlight.text(did),
+    sqlight.text(did),
+    sqlight.text(did),
+    sqlight.text(did),
+    sqlight.int(limit),
+  ], expecting: {
+    use reason <- decode.field(0, decode.string)
+    use uri <- decode.field(1, decode.string)
+    use author <- decode.field(2, decode.string)
+    use time_us <- decode.field(3, decode.int)
+    decode.success(Notification(reason:, uri:, author:, time_us:))
+  })
+  |> result.unwrap([])
+}
+
 // --- the build wall --------------------------------------------------------------
 
 /// Someone building a project: handle, when known.

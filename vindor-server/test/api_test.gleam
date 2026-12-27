@@ -42,6 +42,7 @@ import vindor_core/api/going as going_api
 import vindor_core/api/look
 import vindor_core/api/matches
 import vindor_core/api/monitor
+import vindor_core/api/notifications as notifications_api
 import vindor_core/api/open_candidates as open_candidates_api
 import vindor_core/api/pursuit
 import vindor_core/api/sf_contracts as sf_contracts_api
@@ -822,6 +823,125 @@ pub fn forming_and_joining_a_team_moves_through_every_state_test() {
   assert deleted.status == 200
   assert my_teams(get("/api/me/teams") |> as_alice) == []
   assert my_teams(get("/api/notices/" <> notice <> "/teams")) == []
+}
+
+/// Bob raises interest on alice's post: alice sees one `interest`. Alice
+/// forms a team listing bob: bob sees one `teamInvite`. Bob accepts: alice
+/// sees a `membershipConfirmed` beside the interest she already had. Not
+/// signed in is refused with 401.
+pub fn notifications_follow_interest_invites_and_confirmations_test() {
+  let ctx = context("notifications")
+  let assert Some(auth) = ctx.atproto
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(Nil) =
+    stand_in.sign_in(
+      conn,
+      auth,
+      "session-alice",
+      "did:plc:alice",
+      "alice.example",
+    )
+  let assert Ok(Nil) =
+    stand_in.sign_in(conn, auth, "session-bob", "did:plc:bob", "bob.example")
+  seed_profile(conn, "did:plc:alice", "Alice Cabling LLC")
+  seed_profile(conn, "did:plc:bob", "Bob Wireless Inc")
+  let _ = sqlight.close(conn)
+
+  let as_alice = fn(req) {
+    simulate.cookie(req, "vindor_session", "session-alice", wisp.Signed)
+  }
+  let as_bob = fn(req) {
+    simulate.cookie(req, "vindor_session", "session-bob", wisp.Signed)
+  }
+  let notices_for = fn(req) {
+    read(ctx, req, notifications_api.notifications_decoder())
+  }
+
+  // Not signed in.
+  let res = router.handle(get("/api/notifications"), ctx)
+  assert res.status == 401
+
+  // Alice posts, bob raises a hand on it.
+  let posted =
+    router.handle(
+      simulate.request(http.Post, "/api/notices/" <> notice <> "/going")
+        |> simulate.json_body(
+          json.object([
+            #("offering", json.string("prime")),
+            #("summary", json.string("Leading this bid.")),
+          ]),
+        )
+        |> as_alice,
+      ctx,
+    )
+  assert posted.status == 200
+  let assert [post] =
+    read(ctx, get("/api/going") |> as_alice, going_api.posts_decoder())
+  let post_uri = post.uri
+  let assert [_, _, post_did, _, post_rkey] = string.split(post_uri, "/")
+
+  let raised =
+    router.handle(
+      simulate.request(
+        http.Post,
+        "/api/going/" <> post_did <> "/" <> post_rkey <> "/interest",
+      )
+        |> simulate.json_body(json.object([#("offering", json.string("sub"))]))
+        |> as_bob,
+      ctx,
+    )
+  assert raised.status == 200
+
+  let assert [n] = notices_for(get("/api/notifications") |> as_alice)
+  assert #(n.reason, n.uri, n.author) == #("interest", post_uri, "did:plc:bob")
+  assert notices_for(get("/api/notifications") |> as_bob) == []
+
+  // Alice forms a team listing bob.
+  let formed =
+    router.handle(
+      simulate.request(http.Post, "/api/notices/" <> notice <> "/teams")
+        |> simulate.json_body(
+          json.object([
+            #("name", json.string("Fiber for Fort Hood")),
+            #(
+              "members",
+              json.preprocessed_array([
+                json.object([
+                  #("did", json.string("did:plc:bob")),
+                  #("role", json.string("sub")),
+                ]),
+              ]),
+            ),
+          ]),
+        )
+        |> as_alice,
+      ctx,
+    )
+  assert formed.status == 200
+  let assert Ok(team_uri) =
+    json.parse(simulate.read_body(formed), decode.at(["uri"], decode.string))
+  let assert [_, _, team_did, _, team_rkey] = string.split(team_uri, "/")
+  let team_path = "/api/teams/" <> team_did <> "/" <> team_rkey
+
+  let assert [n] = notices_for(get("/api/notifications") |> as_bob)
+  assert #(n.reason, n.uri, n.author)
+    == #("teamInvite", team_uri, "did:plc:alice")
+
+  // Bob accepts.
+  let accepted =
+    router.handle(
+      simulate.request(http.Post, team_path <> "/membership") |> as_bob,
+      ctx,
+    )
+  assert accepted.status == 200
+
+  assert notices_for(get("/api/notifications") |> as_bob) == []
+  let alice_notices = notices_for(get("/api/notifications") |> as_alice)
+  assert list.map(alice_notices, fn(n) { #(n.reason, n.uri, n.author) })
+    == [
+      #("membershipConfirmed", team_uri, "did:plc:bob"),
+      #("interest", post_uri, "did:plc:bob"),
+    ]
 }
 
 /// /api/me read with the page's decoder, for a visitor to the public copy
