@@ -99,3 +99,26 @@ lustre-ui-toggle-group {
   --ui-accent: var(--ui-primary-500);
   --ui-accent-ink: var(--ui-primary-700);
 }
+
+/* --- The site banner --------------------------------------------------------- */
+
+/* Across the top of every page, the app's and the server's alike: Vindor is
+   live, and still being built. Drawn by `vindor_web.site_banner` and
+   `vindor/finder/pages.site_banner`. */
+.site-banner {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center;
+  gap: var(--ui-space-xs) var(--ui-space-lg);
+  padding: var(--ui-space-sm) var(--ui-space-xl);
+  background: var(--ui-warning-300);
+  color: var(--ui-warning-900);
+  border-bottom: 1px solid var(--ui-warning-600);
+  font-size: var(--ui-text-sm);
+  line-height: var(--ui-leading-normal, 1.5);
+  text-align: center;
+}
+.site-banner p { margin: 0; max-width: none; }
+.site-banner-links { display: flex; flex-wrap: wrap; gap: var(--ui-space-md); justify-content: center; }
+.site-banner a { color: inherit; font-weight: 600; text-decoration: underline; }
+@media (max-width: 700px) {
+  .site-banner { padding: var(--ui-space-sm) var(--ui-space-md); }
+}
