@@ -763,6 +763,17 @@ fn overview(model: Model) -> Element(Msg) {
               ),
             ]),
           ]),
+          card.card([card.interactive(), card.soft()], [
+            card.header([], [
+              card.eyebrow([], [html.text("San Francisco")]),
+              title_link("/stats/sf-contracts", "Local software contracts"),
+            ]),
+            card.content([], [
+              html.text(
+                "San Francisco city supplier contracts, filtered to software work, with signals for sole-source awards, rebids coming up, and suppliers holding contracts at several departments.",
+              ),
+            ]),
+          ]),
         ]),
       ])
     }),
