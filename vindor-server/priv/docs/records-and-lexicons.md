@@ -36,15 +36,13 @@ data that stays open no matter which app wrote it. In practice, for Vindor, that
 - **`interest`** — "I'm in": raising a hand on someone else's `lookingFor` post, with the role
   you'd take and an optional note. Written and read the same way as `lookingFor`: the page
   shows who has raised a hand on each post, and the button to raise or withdraw your own.
-
-> **Being built.** These exist as lexicons and the matching server code reads some of them, but
-> there's no page on vindor.io yet where you form or confirm a team.
-
 - **`team`** — a team, declared by its lead, naming who's on it and whether it's forming,
   submitted, won, lost or disbanded.
 - **`membership`** — the other half of joining a team: your own record saying you accept your
   place on it. A team's member list isn't real until the member's own `membership` record
-  confirms it — the lead can't just claim you.
+  confirms it — the lead can't just claim you. The page shows each listed member as "invited"
+  until their own `membership` record lands, then "confirmed"; the lead can move the team
+  through its statuses, and a listed member can accept their place or leave.
 
 ## Open alternatives: `io.vindor.alternatives.follow`
 

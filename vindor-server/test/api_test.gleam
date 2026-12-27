@@ -20,6 +20,7 @@ import vindor/alternatives/news
 import vindor/atproto/account
 import vindor/atproto/board
 import vindor/atproto/going
+import vindor/atproto/log
 import vindor/atproto/repo
 import vindor/candidates
 import vindor/db
@@ -45,6 +46,9 @@ import vindor_core/api/open_candidates as open_candidates_api
 import vindor_core/api/pursuit
 import vindor_core/api/sf_contracts as sf_contracts_api
 import vindor_core/api/stats
+import vindor_core/api/teams as teams_api
+import vindor_core/atproto/jetstream
+import vindor_core/atproto/teaming
 import vindor_core/candidates as core_candidates
 import vindor_core/contract.{Contract}
 import vindor_core/stats/catalog
@@ -641,6 +645,183 @@ pub fn an_interest_is_raised_and_withdrawn_test() {
   assert withdrawn.status == 200
   let assert [post] = going_posts(get("/api/going") |> as_alice)
   assert post.interested == []
+}
+
+/// A valid `io.vindor.teaming.profile` record straight into the log, the
+/// way `board_test` does: `board.member` must find one before a team may
+/// list that did, and nothing here is testing profile publishing itself.
+fn seed_profile(conn: sqlight.Connection, did: String, name: String) -> Nil {
+  let raw =
+    json.to_string(
+      json.object([
+        #("did", json.string(did)),
+        #("time_us", json.int(1)),
+        #("kind", json.string("commit")),
+        #(
+          "commit",
+          json.object([
+            #("rev", json.string("3l")),
+            #("operation", json.string("create")),
+            #("collection", json.string(teaming.nsid_profile)),
+            #("rkey", json.string("self")),
+            #("cid", json.string("bafyseed")),
+            #(
+              "record",
+              json.object([
+                #("$type", json.string(teaming.nsid_profile)),
+                #("name", json.string(name)),
+                #("createdAt", json.string("2026-12-11T12:00:00Z")),
+              ]),
+            ),
+          ]),
+        ),
+      ]),
+    )
+  let assert Ok(event) = jetstream.parse(raw)
+  let assert Ok(_) = log.append(conn, event, raw)
+  Nil
+}
+
+/// Alice forms a team on a notice listing bob: bob shows invited, then
+/// confirmed once he accepts; an unlisted member is refused; bob leaving
+/// goes back to invited; alice moves the team through its statuses, an
+/// illegal move is refused, and deleting it removes it from both sides.
+pub fn forming_and_joining_a_team_moves_through_every_state_test() {
+  let ctx = context("team")
+  let assert Some(auth) = ctx.atproto
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(Nil) =
+    stand_in.sign_in(
+      conn,
+      auth,
+      "session-alice",
+      "did:plc:alice",
+      "alice.example",
+    )
+  let assert Ok(Nil) =
+    stand_in.sign_in(conn, auth, "session-bob", "did:plc:bob", "bob.example")
+  let assert Ok(Nil) =
+    stand_in.sign_in(
+      conn,
+      auth,
+      "session-carol",
+      "did:plc:carol",
+      "carol.example",
+    )
+  seed_profile(conn, "did:plc:alice", "Alice Cabling LLC")
+  seed_profile(conn, "did:plc:bob", "Bob Wireless Inc")
+  seed_profile(conn, "did:plc:carol", "Carol Networks")
+  let _ = sqlight.close(conn)
+
+  let as_alice = fn(req) {
+    simulate.cookie(req, "vindor_session", "session-alice", wisp.Signed)
+  }
+  let as_bob = fn(req) {
+    simulate.cookie(req, "vindor_session", "session-bob", wisp.Signed)
+  }
+  let as_carol = fn(req) {
+    simulate.cookie(req, "vindor_session", "session-carol", wisp.Signed)
+  }
+  let my_teams = fn(req) { read(ctx, req, teams_api.teams_decoder()) }
+
+  let formed =
+    router.handle(
+      simulate.request(http.Post, "/api/notices/" <> notice <> "/teams")
+        |> simulate.json_body(
+          json.object([
+            #("name", json.string("Fiber for Fort Hood")),
+            #(
+              "members",
+              json.preprocessed_array([
+                json.object([
+                  #("did", json.string("did:plc:bob")),
+                  #("role", json.string("sub")),
+                ]),
+              ]),
+            ),
+          ]),
+        )
+        |> as_alice,
+      ctx,
+    )
+  assert formed.status == 200
+  let assert Ok(uri) =
+    json.parse(simulate.read_body(formed), decode.at(["uri"], decode.string))
+  let assert [_, _, did, _, rkey] = string.split(uri, "/")
+  let path = "/api/teams/" <> did <> "/" <> rkey
+
+  let assert [team] = my_teams(get("/api/notices/" <> notice <> "/teams"))
+  assert team.my_state == None
+  assert list.map(team.members, fn(m) { #(m.did, m.state) })
+    == [#("did:plc:bob", "invited")]
+
+  let assert [team] =
+    my_teams(get("/api/notices/" <> notice <> "/teams") |> as_bob)
+  assert team.my_state == Some("invited")
+
+  // Carol was never listed on the team: refused.
+  let refused =
+    router.handle(
+      simulate.request(http.Post, path <> "/membership") |> as_carol,
+      ctx,
+    )
+  assert refused.status == 403
+
+  // Bob accepts: both sides show confirmed.
+  let accepted =
+    router.handle(
+      simulate.request(http.Post, path <> "/membership") |> as_bob,
+      ctx,
+    )
+  assert accepted.status == 200
+  let assert [team] = my_teams(get("/api/me/teams") |> as_alice)
+  assert #(team.my_state, list.map(team.members, fn(m) { m.state }))
+    == #(Some("lead"), ["confirmed"])
+  let assert [team] = my_teams(get("/api/me/teams") |> as_bob)
+  assert team.my_state == Some("confirmed")
+
+  // Bob leaves: back to invited.
+  let left =
+    router.handle(
+      simulate.request(http.Delete, path <> "/membership") |> as_bob,
+      ctx,
+    )
+  assert left.status == 200
+  let assert [team] = my_teams(get("/api/me/teams") |> as_bob)
+  assert team.my_state == Some("invited")
+
+  // Alice moves the team along: forming → submitted → won.
+  let move = fn(status) {
+    router.handle(
+      simulate.request(http.Put, path)
+        |> simulate.json_body(json.object([#("status", json.string(status))]))
+        |> as_alice,
+      ctx,
+    )
+  }
+  assert move("submitted").status == 200
+  assert move("won").status == 200
+  let assert [team] = my_teams(get("/api/me/teams") |> as_alice)
+  assert team.status == "won"
+
+  // Won can't go back to forming.
+  assert move("forming").status == 400
+
+  // Only the lead may change or delete it.
+  let as_bob_put =
+    router.handle(
+      simulate.request(http.Put, path)
+        |> simulate.json_body(json.object([#("status", json.string("won"))]))
+        |> as_bob,
+      ctx,
+    )
+  assert as_bob_put.status == 403
+
+  let deleted =
+    router.handle(simulate.request(http.Delete, path) |> as_alice, ctx)
+  assert deleted.status == 200
+  assert my_teams(get("/api/me/teams") |> as_alice) == []
+  assert my_teams(get("/api/notices/" <> notice <> "/teams")) == []
 }
 
 /// /api/me read with the page's decoder, for a visitor to the public copy

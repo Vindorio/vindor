@@ -620,6 +620,147 @@ pub fn team_uris(conn: Connection, notice: String) -> List(String) {
   |> result.unwrap([])
 }
 
+/// A listed member's confirmation on one team: `Invited` until their own
+/// `io.vindor.teaming.membership` record points back at the team and their
+/// account is active; `Confirmed` once both hold.
+pub type RosterState {
+  Confirmed
+  Invited
+}
+
+pub fn roster_state_to_string(state: RosterState) -> String {
+  case state {
+    Confirmed -> "confirmed"
+    Invited -> "invited"
+  }
+}
+
+/// One member the lead listed on a team, with who they are and their state.
+pub type RosterMember {
+  RosterMember(
+    did: String,
+    handle: Option(String),
+    name: Option(String),
+    role: String,
+    state: RosterState,
+  )
+}
+
+/// A team, with its lead (name, when known) and the roster: every member
+/// the lead listed, each with their confirmation state.
+pub type TeamRow {
+  TeamRow(
+    uri: String,
+    did: String,
+    handle: Option(String),
+    name: Option(String),
+    team: teaming.Team,
+    members: List(RosterMember),
+  )
+}
+
+/// The lead's listed roster for one team: every row of `net_team_members`
+/// for it, confirmed only when a `net_memberships` row for the same team
+/// and member exists and the member's account is active. A membership
+/// whose did the lead didn't list, or whose team is gone, never reaches
+/// this query: it only ever starts from `net_team_members`.
+fn roster(conn: Connection, team_uri: String) -> List(RosterMember) {
+  sqlight.query(
+    "select m.did, a.handle, p.name, m.role,
+       case when ms.uri is not null and coalesce(a.active, 1) = 1
+         then 1 else 0 end
+     from net_team_members m
+     left join net_accounts a on a.did = m.did
+     left join net_profiles p on p.did = m.did
+     left join net_memberships ms
+       on ms.team_uri = m.team_uri and ms.did = m.did
+     where m.team_uri = ? order by m.did",
+    on: conn,
+    with: [sqlight.text(team_uri)],
+    expecting: {
+      use did <- decode.field(0, decode.string)
+      use handle <- decode.field(1, decode.optional(decode.string))
+      use name <- decode.field(2, decode.optional(decode.string))
+      use role <- decode.field(3, decode.string)
+      use confirmed <- decode.field(4, decode.int)
+      decode.success(
+        RosterMember(did:, handle:, name:, role:, state: case confirmed {
+          1 -> Confirmed
+          _ -> Invited
+        }),
+      )
+    },
+  )
+  |> result.unwrap([])
+}
+
+fn team_row() -> decode.Decoder(
+  Option(#(String, String, Option(String), Option(String), teaming.Team)),
+) {
+  use uri <- decode.field(0, decode.string)
+  use did <- decode.field(1, decode.string)
+  use handle <- decode.field(2, decode.optional(decode.string))
+  use name <- decode.field(3, decode.optional(decode.string))
+  use text <- decode.field(4, decode.string)
+  decode.success(
+    again(text, teaming.team)
+    |> option.map(fn(t) { #(uri, did, handle, name, t) }),
+  )
+}
+
+/// One team, by its own at:// address, with its roster.
+pub fn team(conn: Connection, uri: String) -> Result(TeamRow, Nil) {
+  sqlight.query("select t.uri, t.did, a.handle, p.name, t.json from net_teams t
+     left join net_accounts a on a.did = t.did
+     left join net_profiles p on p.did = t.did
+     where" <> active_only <> "and t.uri = ?", on: conn, with: [
+    sqlight.text(uri),
+  ], expecting: team_row())
+  |> result.unwrap([])
+  |> option.values
+  |> list.first
+  |> result.map(fn(row) {
+    let #(uri, did, handle, name, t) = row
+    TeamRow(uri:, did:, handle:, name:, team: t, members: roster(conn, uri))
+  })
+}
+
+/// Teams forming on a notice.
+pub fn teams_for_notice(conn: Connection, notice: String) -> List(TeamRow) {
+  team_uris(conn, notice)
+  |> list.filter_map(fn(uri) { team(conn, uri) })
+}
+
+/// Teams this account leads, or is listed on, newest-address first.
+pub fn my_teams(conn: Connection, did: String) -> List(TeamRow) {
+  sqlight.query("select distinct t.uri from net_teams t
+     left join net_accounts a on a.did = t.did
+     left join net_team_members m on m.team_uri = t.uri
+     where" <> active_only <> "and (t.did = ? or m.did = ?) order by t.uri", on: conn, with: [
+    sqlight.text(did),
+    sqlight.text(did),
+  ], expecting: decode.at([0], decode.string))
+  |> result.unwrap([])
+  |> list.filter_map(fn(uri) { team(conn, uri) })
+}
+
+/// One account's at:// URIs of membership records on one team. Looked up
+/// before a write, so it does not ask whether the account is active.
+pub fn own_memberships(
+  conn: Connection,
+  did: String,
+  team_uri: String,
+) -> List(String) {
+  sqlight.query(
+    "select uri from net_memberships where did = ? and team_uri = ?
+     order by uri desc",
+    on: conn,
+    with: [sqlight.text(did), sqlight.text(team_uri)],
+    expecting: decode.at([0], decode.string),
+  )
+  |> result.unwrap([])
+}
+
 /// How many members have said they are going for each of these notices.
 /// A notice nobody posted on is left out.
 pub fn post_counts(

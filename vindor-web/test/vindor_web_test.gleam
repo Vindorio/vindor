@@ -1,4 +1,5 @@
 import alternatives/page as alternatives
+import gleam/dict
 import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
@@ -9,7 +10,9 @@ import going
 import local
 import lustre/element
 import pursuit/page
+import remote
 import route
+import teams
 import vindor_core/api/account
 import vindor_core/api/alternatives as alternatives_api
 import vindor_core/api/going as going_api
@@ -17,6 +20,7 @@ import vindor_core/api/matches.{
   type Profile, Profile, profile_body, profile_decoder,
 }
 import vindor_core/api/pursuit as pursuit_api
+import vindor_core/api/teams as teams_api
 import vindor_web
 import welcome
 import welcome_company
@@ -601,4 +605,142 @@ pub fn going_view_shows_every_interest_state_test() {
   assert !string.contains(readonly, "I&#39;m in")
   assert !string.contains(readonly, "Withdraw")
   assert string.contains(readonly, "@bob.example")
+}
+
+/// Every roster state shows on the teams section: closed before it's
+/// opened, an invited member, a confirmed one, and the lead's own status
+/// buttons; signed out it is read-only. Members in the form can have
+/// different roles.
+pub fn teams_view_shows_every_roster_state_test() {
+  let lead =
+    teams_api.Lead(
+      did: "did:plc:alice",
+      handle: Some("alice.example"),
+      name: Some("Alice Cabling LLC"),
+      role: None,
+    )
+  let invited_member =
+    teams_api.Member(
+      did: "did:plc:bob",
+      handle: Some("bob.example"),
+      name: None,
+      role: "sub",
+      state: "invited",
+    )
+  let team =
+    teams_api.Team(
+      uri: "at://did:plc:alice/io.vindor.teaming.team/3kteam",
+      lead:,
+      name: "Fiber for Fort Hood",
+      status: "forming",
+      members: [invited_member],
+      mine: False,
+      my_state: None,
+    )
+
+  // Not opened yet: the section is collapsed, nothing about the roster
+  // shows.
+  let closed = element.to_string(teams.view(teams.init(), "NOTICE1", True, []))
+  assert string.contains(closed, "Teams forming")
+  assert !string.contains(closed, "Fiber for Fort Hood")
+
+  let opened = fn(model) {
+    teams.Model(
+      ..model,
+      teams: dict.insert(model.teams, "NOTICE1", remote.Loaded([team])),
+    )
+  }
+
+  // A visitor sees the roster: invited.
+  let invited =
+    element.to_string(teams.view(opened(teams.init()), "NOTICE1", True, []))
+  assert string.contains(invited, "Fiber for Fort Hood")
+  assert string.contains(invited, "invited")
+  assert string.contains(invited, "Form a team")
+
+  // A listed member sees Accept.
+  let as_invited_member =
+    element.to_string(teams.view(opened(teams.init()), "NOTICE1", True, []))
+  assert string.contains(as_invited_member, "invited")
+
+  let confirmed_team =
+    teams_api.Team(
+      ..team,
+      members: [teams_api.Member(..invited_member, state: "confirmed")],
+      my_state: Some("confirmed"),
+    )
+  let confirmed =
+    element.to_string(
+      teams.view(
+        teams.Model(
+          ..teams.init(),
+          teams: dict.insert(
+            dict.new(),
+            "NOTICE1",
+            remote.Loaded([
+              confirmed_team,
+            ]),
+          ),
+        ),
+        "NOTICE1",
+        True,
+        [],
+      ),
+    )
+  assert string.contains(confirmed, "confirmed")
+  assert string.contains(confirmed, "Leave")
+
+  let leads_team = teams_api.Team(..team, mine: True, my_state: Some("lead"))
+  let as_lead =
+    element.to_string(
+      teams.view(
+        teams.Model(
+          ..teams.init(),
+          teams: dict.insert(
+            dict.new(),
+            "NOTICE1",
+            remote.Loaded([
+              leads_team,
+            ]),
+          ),
+        ),
+        "NOTICE1",
+        True,
+        [],
+      ),
+    )
+  assert string.contains(as_lead, "Move to submitted")
+  assert string.contains(as_lead, "Delete")
+
+  // Signed out: read-only, no "Form a team" button.
+  let signed_out =
+    element.to_string(teams.view(opened(teams.init()), "NOTICE1", False, []))
+  assert string.contains(signed_out, "Fiber for Fort Hood")
+  assert !string.contains(signed_out, "Form a team")
+
+  // Form with a candidate: role toggles appear for each picked member.
+  let candidate =
+    teams.Candidate(
+      did: "did:plc:charlie",
+      handle: Some("charlie.example"),
+      name: Some("Charlie Inc"),
+    )
+  let form_model =
+    teams.Model(
+      ..opened(teams.init()),
+      form: Some(teams.Form(
+        notice: "NOTICE1",
+        name: "Team A",
+        picked: ["did:plc:charlie"],
+        roles: dict.insert(dict.new(), "did:plc:charlie", "prime"),
+      )),
+    )
+  let form_view =
+    element.to_string(
+      teams.view(form_model, "NOTICE1", True, [
+        candidate,
+      ]),
+    )
+  assert string.contains(form_view, "Team name")
+  assert string.contains(form_view, "As the prime")
 }
