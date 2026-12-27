@@ -11,6 +11,7 @@ import gleam/int
 import gleam/list
 import gleam/string
 import sqlight.{type Connection}
+import vindor/docs
 import vindor/finder
 import vindor/finder/pages
 import wisp.{type Response}
@@ -65,6 +66,7 @@ pub fn index(site: String, notice_files: Int, today: String) -> String {
       }),
     ),
     entry("/sitemaps/trades.xml"),
+    entry("/sitemaps/docs.xml"),
     "</sitemapindex>\n",
   ])
 }
@@ -159,6 +161,15 @@ pub fn trades_response(
 ) -> Response {
   finder.trades(conn, today, min: pages.trade_min)
   |> list.map(fn(t) { #(pages.trade_url(site, t.code), t.latest) })
+  |> urlset
+  |> xml_response
+}
+
+/// Every docs page, as a flat list: there is no "modified" date to give,
+/// so none is sent.
+pub fn docs_response(site: String) -> Response {
+  docs.entries
+  |> list.map(fn(e) { #(site <> docs.url(e.slug), "") })
   |> urlset
   |> xml_response
 }

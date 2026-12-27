@@ -11,8 +11,10 @@
 //// - Stats: six procurement statistics problems (see `stats/page`).
 //// - Welcome: where a first sign-in lands, your new account (see `welcome`),
 ////   then your company (see `welcome_company`).
-//// - Docs and Test cases: how matches are decided, and how often they were
-////   right (see `help`).
+//// - Docs: server-rendered Markdown pages (`vindor/docs` on the server);
+////   this app only hands off to `/docs`.
+//// - Test cases: how often Jev matched the answer expected, and why
+////   (see `help`).
 
 import alternatives/page as alternatives
 import describe as writer
@@ -302,6 +304,12 @@ fn enter(model: Model) -> #(Model, Effect(Msg)) {
       model,
       modem.load(gleam_uri.Uri(..gleam_uri.empty, path: "/")),
     )
+    // Docs are server-rendered Markdown now (`vindor/docs`): the browser
+    // fetches the page the same way it does the overview.
+    route.Docs -> #(
+      model,
+      modem.load(gleam_uri.Uri(..gleam_uri.empty, path: "/docs")),
+    )
     route.Matches -> {
       // On the public copy a profile saved in this browser comes first: the
       // server isn't asked for one.
@@ -370,11 +378,10 @@ fn enter(model: Model) -> #(Model, Effect(Msg)) {
       let #(page, loading) = welcome_company.enter(model.company)
       #(Model(..model, company: page), effect.map(loading, CompanyMsg))
     }
-    route.Search
-    | route.Welcome
-    | route.Docs
-    | route.TestCases
-    | route.NotFound(_) -> #(model, effect.none())
+    route.Search | route.Welcome | route.TestCases | route.NotFound(_) -> #(
+      model,
+      effect.none(),
+    )
   }
 }
 
@@ -980,7 +987,9 @@ fn app_view(model: Model) -> Element(Msg) {
         route.Stats(_) -> element.map(stats.view(model.stats), StatsMsg)
         route.Welcome -> welcome_view(model)
         route.WelcomeCompany -> welcome_company_view(model)
-        route.Docs -> help.docs_view(rules_decide: rules_decide(model))
+        // The server's page is what shows: a browser navigation to /docs
+        // happens before this draws again.
+        route.Docs -> element.none()
         route.TestCases ->
           element.map(
             help.cases_view(model.cases, rules_decide: rules_decide(model)),

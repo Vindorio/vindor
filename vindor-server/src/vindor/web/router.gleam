@@ -25,6 +25,7 @@
 //// GET  /find                            the first-timer finder, as a plain page
 //// GET  /notices/:id                     a notice: why a first-timer has a shot, who is going for it
 //// GET  /trades/:code                    one industry's notices open to small businesses
+//// GET  /docs, /docs/<slug>              the docs: see `vindor/docs` (/docs/tests stays the app's)
 //// GET  /robots.txt, /sitemap.xml, /sitemaps/*   for search engines
 //// GET  /xrpc/io.vindor.breakin.findNotices      the finder, for other programs
 //// GET  /xrpc/io.vindor.gov.*          the contract graph's queries: see `vindor/graph/http`
@@ -84,6 +85,7 @@ import vindor/atproto/follow
 import vindor/atproto/going
 import vindor/candidates
 import vindor/db
+import vindor/docs
 import vindor/embed/model2vec.{type Model}
 import vindor/embed/vectors
 import vindor/finder/http as finder_http
@@ -247,6 +249,9 @@ pub fn handle(req: Request, ctx: Context) -> Response {
       use conn <- sqlight.with_connection(ctx.db_path)
       finder_http.trade_page(req, conn, code)
     }
+    ["docs"] -> docs.index_response(finder_http.site(req))
+    ["docs", "tests"] -> index(ctx)
+    ["docs", slug] -> docs.page_response(finder_http.site(req), slug)
     ["company", uei] -> {
       use conn <- sqlight.with_connection(ctx.db_path)
       graph_http.company_page(conn, ctx.model, ctx.graph, uei)
@@ -303,7 +308,8 @@ fn redirect(to: String) -> Response {
 fn arrivals(req: Request, ctx: Context, next: fn() -> Response) -> Response {
   let response = next()
   let page = case wisp.path_segments(req) {
-    [] | ["find"] | ["notices", _] | ["trades", _] -> True
+    [] | ["find"] | ["notices", _] | ["trades", _] | ["docs"] | ["docs", _] ->
+      True
     _ -> False
   }
   let tagged =

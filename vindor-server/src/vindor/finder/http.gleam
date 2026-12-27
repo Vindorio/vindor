@@ -147,6 +147,7 @@ pub fn seo(
     ["robots.txt"] -> Ok(seo.robots_response(site))
     ["sitemap.xml"] -> Ok(seo.index_response(conn, site, today))
     ["sitemaps", "trades.xml"] -> Ok(seo.trades_response(conn, site, today))
+    ["sitemaps", "docs.xml"] -> Ok(seo.docs_response(site))
     ["sitemaps", "notices-" <> file] ->
       Ok(seo.notices_response(conn, site, today, file))
     _ -> Error(Nil)

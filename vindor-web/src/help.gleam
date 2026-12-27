@@ -1,6 +1,8 @@
-//// Help inside the page: the notes on a match card, the Docs page and the
-//// Test cases page. It says where an answer can mislead, and shows the test
-//// results behind that. What isn't built yet says TODO, on the page.
+//// Help inside the page: the notes on a match card and the Test cases
+//// page. It says where an answer can mislead, and shows the test results
+//// behind that. What isn't built yet says TODO, on the page. The Docs
+//// page itself is server-rendered Markdown now (`vindor/docs`); this
+//// module keeps only the helpers the Test cases page still shares.
 ////
 //// Most of it opens with a plain `<details>`, so it needs no state. The one
 //// thing kept is which test cases are listed.
@@ -19,8 +21,6 @@ import ui/kit
 import vindor_core/api/matches.{type Match}
 
 const repository = "https://github.com/Vindorio/vindor"
-
-const rookery = "https://github.com/Vindorio/rookery"
 
 /// How much of a notice Jev reads: `state` in the server's
 /// `vindor/matching/matcher`. Change both together.
@@ -231,125 +231,7 @@ pub fn card_limits(m: Match) -> Element(msg) {
   ])
 }
 
-// --- the Docs page ------------------------------------------------------------
-
-/// `rules_decide`: Jev is off on this copy right now.
-pub fn docs_view(rules_decide rules_decide: Bool) -> Element(msg) {
-  let #(prime_matched, prime_expected) = tally("prime")
-  html.div([class("help-page")], [
-    kit.page_head(
-      "Help",
-      "Docs",
-      "How Vindor reaches its answers, where it can mislead you, and how to "
-        <> "run it or help build it.",
-      [],
-    ),
-    section("How a match is decided", [
-      who_decides(rules_decide),
-      html.ol([class("help-steps")], [
-        step(
-          "Vindor finds the closest notices.",
-          "It compares your description with every open notice and keeps the "
-            <> "nearest 12.",
-        ),
-        step("It finds possible partners.", "Up to four for each notice."),
-        html.li([], [
-          html.strong([], [html.text("Jev answers five questions. ")]),
-          html.text("Jev is the AI model Vindor uses."),
-          five_questions(),
-        ]),
-        step(
-          "Vindor sorts the results.",
-          "Fit counts for half, permission to bid for 30%, and delivering "
-            <> "alone for 20%. A \"pass\" drops down the list.",
-        ),
-      ]),
-    ]),
-    section("Easy to misread", [
-      html.dl([class("help-misread")], [
-        html.dt([], [html.text("Jev says \"team up\" a lot")]),
-        html.dd([], [
-          html.text(
-            "We expected \"bid as prime\" in "
-            <> int.to_string(prime_expected)
-            <> " test cases. Jev picked it in "
-            <> int.to_string(prime_matched)
-            <> " of them. ",
-          ),
-          html.a([attribute.href(route.to_path(route.TestCases))], [
-            html.text("See all " <> int.to_string(total()) <> " test cases"),
-          ]),
-        ]),
-        html.dt([], [html.text("A high rank isn't permission")]),
-        html.dd([], [
-          html.text(
-            "A business that can't bid can still rank high if the work fits. "
-            <> "Check the set-aside yourself.",
-          ),
-        ]),
-        html.dt([], [html.text("Not mentioned isn't \"not required\"")]),
-        html.dd([], [
-          html.text(
-            "Jev reads the first "
-            <> characters_read
-            <> " characters of a notice and no attachments.",
-          ),
-        ]),
-        html.dt([], [html.text("A close call isn't an answer")]),
-        html.dd([], [
-          html.text(
-            "When the two most likely answers are within 20 points of each "
-            <> "other, the notice doesn't settle it. Read it and decide.",
-          ),
-        ]),
-      ]),
-    ]),
-    section("Run it on your computer", [
-      html.p([], [
-        html.text("You need Git, Make and "),
-        html.a([attribute.href("https://mise.jdx.dev")], [html.text("mise")]),
-        html.text(", which installs the right Gleam and Erlang for you."),
-      ]),
-      html.pre([class("help-code")], [
-        html.text(
-          "git clone " <> repository <> "\ncd vindor\nmise install\nmake",
-        ),
-      ]),
-      html.p([], [
-        html.strong([], [html.text("It worked if ")]),
-        html.text(
-          "http://127.0.0.1:3000 shows this site. Without a Jev key, simple "
-          <> "rules answer in place of Jev. Accounts need ",
-        ),
-        html.a([attribute.href(rookery)], [html.text("Rookery")]),
-        html.text(", Vindor's account server."),
-      ]),
-    ]),
-    section("Make your first change", [
-      html.ol([class("help-steps")], [
-        html.li([], [
-          html.text("Search the site for the word TODO and pick one."),
-        ]),
-        html.li([], [
-          html.text("Make the change, then run "),
-          html.code([], [html.text("make test")]),
-          html.text("."),
-        ]),
-        html.li([], [
-          html.text("Open a pull request that says what you changed and why."),
-        ]),
-      ]),
-      html.p([], [
-        html.strong([], [html.text("Stuck before it runs? ")]),
-        html.text("That's a problem with these docs. "),
-        html.a([attribute.href(repository <> "/issues/new")], [
-          html.text("Tell us the step and what you expected"),
-        ]),
-        html.text("."),
-      ]),
-    ]),
-  ])
-}
+// --- shared with the Docs pages (now server-rendered Markdown) ---------------
 
 /// Says so when the rules decide the matches: this copy has no Jev key, or
 /// today's limit on Jev's questions is reached. Nothing while Jev is on.
@@ -371,44 +253,6 @@ pub fn who_decides(rules_decide: Bool) -> Element(msg) {
         ]),
       ])
   }
-}
-
-/// The five questions of `matcher.questions` on the server, in plain words.
-fn five_questions() -> Element(msg) {
-  let question = fn(title: String, answers: String) {
-    [
-      html.dt([], [html.text(title)]),
-      html.dd([], [html.text(answers)]),
-    ]
-  }
-  html.details([class("help-note")], [
-    html.summary([], [html.text("See the five questions")]),
-    html.dl(
-      [class("help-note-body help-questions")],
-      list.flatten([
-        question(
-          "How well does this work match what you do?",
-          "Four answers, from \"work you don't do at all\" to \"exactly the "
-            <> "kind of work you describe\".",
-        ),
-        question(
-          "May you bid as prime under the set-aside?",
-          "Yes or no, answered as a percentage.",
-        ),
-        question(
-          "Could you deliver all of it alone?",
-          "Three answers: far beyond you, only with help, or all on your own. "
-            <> "It looks at your size, your states, and whether this is your "
-            <> "first federal contract.",
-        ),
-        question("What should you do?", "Bid as prime, team up, or pass."),
-        question(
-          "Which partner fills the gap?",
-          "Up to four partners, or none of them.",
-        ),
-      ]),
-    ),
-  ])
 }
 
 // --- the Test cases page ------------------------------------------------------
