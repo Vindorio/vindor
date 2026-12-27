@@ -69,8 +69,9 @@ pub fn list(req: Request, conn: Connection, auth: Option(Auth)) -> Response {
       account.current(req, conn, auth) |> option.map(fn(s) { s.did })
     None -> None
   }
+  let now = timestamp.to_rfc3339(timestamp.system_time(), calendar.utc_offset)
   let posts =
-    board.posts(conn, None)
+    board.posts(conn, None, Some(now))
     |> list.filter(fn(p) { option.is_some(p.post.notice) })
     |> list.take(most)
   wisp.json_response(

@@ -345,7 +345,10 @@ fn arrivals(req: Request, ctx: Context, next: fn() -> Response) -> Response {
 /// come from this site's own pages.
 fn public_write(req: Request, path: List(String), ctx: Context) -> Response {
   let members = case req.method, path {
-    http.Put, ["profile"] | http.Post, ["me", "profile"] -> True
+    http.Put, ["profile"]
+    | http.Post, ["me", "profile"]
+    | http.Delete, ["profile"]
+    -> True
     http.Post, ["company"] -> True
     http.Post, ["notices", _, "going"] | http.Delete, ["notices", _, "going"] ->
       True
@@ -435,6 +438,12 @@ fn api(req: Request, path: List(String), ctx: Context) -> Response {
     http.Get, ["status"] -> status(conn, ctx)
     http.Get, ["profile"] -> get_profile(conn, who)
     http.Put, ["profile"] -> put_profile(req, conn, who)
+    http.Delete, ["profile"] ->
+      case ctx.atproto {
+        option.Some(auth) ->
+          atproto.unpublish_profile(req, conn, auth, ctx.pds(auth).delete)
+        option.None -> error(404, "sign-in is off on this copy")
+      }
     http.Get, ["matches"] -> matches(req, conn, ctx, who)
     http.Post, ["matches"] -> post_matches(req, conn, ctx, who)
     http.Get, ["search"] -> search(req, conn, ctx)

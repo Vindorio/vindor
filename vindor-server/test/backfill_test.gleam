@@ -115,7 +115,9 @@ fn names(conn: sqlight.Connection) -> List(String) {
 }
 
 fn summaries(conn: sqlight.Connection) -> List(String) {
-  list.map(board.posts(conn, None), fn(p) { p.post.summary })
+  list.map(board.posts(conn, None, Some("2030-01-01T00:00:00Z")), fn(p) {
+    p.post.summary
+  })
 }
 
 pub fn members_nobody_saw_arrive_are_found_test() {

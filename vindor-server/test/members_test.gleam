@@ -280,7 +280,6 @@ pub fn a_member_can_write_nothing_else_test() {
   assert refused(http.Post, "/api/alert/send")
   assert refused(http.Post, "/api/fake/failing")
   assert refused(http.Post, "/api/stats/verdict/x/same")
-  assert refused(http.Delete, "/api/profile")
 }
 
 pub fn a_write_from_another_site_is_refused_test() {
@@ -562,12 +561,33 @@ fn a_notice(ctx: router.Context) -> String {
 }
 
 fn go(ctx: router.Context, session: String, notice: String, body: json.Json) {
-  router.handle(
-    simulate.request(http.Post, "/api/notices/" <> notice <> "/going")
-      |> simulate.json_body(body)
-      |> as_member(session),
-    ctx,
-  )
+  let res =
+    router.handle(
+      simulate.request(http.Post, "/api/notices/" <> notice <> "/going")
+        |> simulate.json_body(body)
+        |> as_member(session),
+      ctx,
+    )
+  // The sample notice's own deadline, which the write path copies in as
+  // this post's expiresAt, is a fixture date that goes stale with time.
+  // Push it out so these tests aren't coupled to the real calendar.
+  case res.status {
+    200 -> {
+      let assert Ok(conn) = db.open(ctx.db_path)
+      let assert Ok(_) =
+        sqlight.query(
+          "update net_looking_for set expires_at = '2099-01-01T00:00:00Z'
+           where notice_id = ?",
+          on: conn,
+          with: [sqlight.text(notice)],
+          expecting: decode.success(Nil),
+        )
+      let _ = sqlight.close(conn)
+      Nil
+    }
+    _ -> Nil
+  }
+  res
 }
 
 fn a_post(offering: String, summary: String) -> json.Json {
@@ -626,7 +646,8 @@ pub fn a_member_goes_for_a_notice_and_everyone_sees_it_test() {
   // The record is one the lexicon check accepts, on this notice, and it
   // says what she is looking for.
   let assert Ok(conn) = db.open(ctx.db_path)
-  let assert [post] = board.posts(conn, Some(notice))
+  let assert [post] =
+    board.posts(conn, Some(notice), Some("2030-01-01T00:00:00Z"))
   assert post.post.seeking == "prime"
   assert post.handle == None
   let _ = sqlight.close(conn)
@@ -759,7 +780,10 @@ pub fn jetstream_and_a_local_write_agree_test() {
     )
   }
   let summaries = fn() {
-    list.map(board.posts(conn, Some("NOTICE1")), fn(p) { p.post.summary })
+    list.map(
+      board.posts(conn, Some("NOTICE1"), Some("2026-12-11T12:00:00Z")),
+      fn(p) { p.post.summary },
+    )
   }
 
   wrote(record)

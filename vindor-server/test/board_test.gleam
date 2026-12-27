@@ -214,12 +214,12 @@ pub fn a_deleted_record_is_gone_from_the_board_test() {
       Some(looking_for("NOTICE1", "Fiber crew, bonded")),
     ),
   )
-  assert list.length(board.posts(conn, None)) == 1
+  assert list.length(board.posts(conn, None, Some("2030-01-01T00:00:00Z"))) == 1
   append(
     conn,
     commit(alice, 120, "delete", teaming.nsid_looking_for, "3kpost", None),
   )
-  assert board.posts(conn, None) == []
+  assert board.posts(conn, None, Some("2030-01-01T00:00:00Z")) == []
   append(conn, commit(alice, 130, "delete", teaming.nsid_profile, "self", None))
   assert board.members(conn) == []
 }
@@ -343,15 +343,85 @@ pub fn posts_are_found_by_notice_with_who_posted_them_test() {
       Some(looking_for("NOTICE2", "Network design")),
     ),
   )
-  let assert [post] = board.posts(conn, Some("NOTICE1"))
+  let assert [post] =
+    board.posts(conn, Some("NOTICE1"), Some("2030-01-01T00:00:00Z"))
   assert post.did == alice
   assert post.handle == Some("alice.example")
   assert post.name == Some("Alice Cabling LLC")
   assert post.post.summary == "Fiber crew, bonded"
-  let assert [other] = board.posts(conn, Some("NOTICE2"))
+  let assert [other] =
+    board.posts(conn, Some("NOTICE2"), Some("2030-01-01T00:00:00Z"))
   assert other.name == None
-  assert list.length(board.posts(conn, None)) == 2
-  assert board.posts(conn, Some("NOTICE3")) == []
+  assert list.length(board.posts(conn, None, Some("2030-01-01T00:00:00Z"))) == 2
+  assert board.posts(conn, Some("NOTICE3"), Some("2030-01-01T00:00:00Z")) == []
+}
+
+pub fn an_expired_looking_for_post_is_not_returned_test() {
+  let conn = fresh_db()
+  append(conn, profile_commit(alice, 100, "Alice Cabling LLC"))
+  append(conn, profile_commit(bob, 101, "Bob Wireless Inc"))
+  // A post that expired in the past
+  let expired_looking_for =
+    json.object([
+      #("$type", json.string(teaming.nsid_looking_for)),
+      #("offering", json.string("sub")),
+      #("seeking", json.string("prime")),
+      #("notice", json.object([#("noticeId", json.string("NOTICE1"))])),
+      #("summary", json.string("Expired crew")),
+      #("expiresAt", json.string("2000-01-01T23:59:59Z")),
+      #("createdAt", json.string(when)),
+    ])
+  append(
+    conn,
+    commit(
+      alice,
+      110,
+      "create",
+      teaming.nsid_looking_for,
+      "3kexpired",
+      Some(expired_looking_for),
+    ),
+  )
+  // A post with no expiry
+  append(
+    conn,
+    commit(
+      bob,
+      120,
+      "create",
+      teaming.nsid_looking_for,
+      "3kno_expiry",
+      Some(looking_for("NOTICE1", "Permanent crew")),
+    ),
+  )
+  // A post that expires in the future
+  let future_looking_for =
+    json.object([
+      #("$type", json.string(teaming.nsid_looking_for)),
+      #("offering", json.string("sub")),
+      #("seeking", json.string("prime")),
+      #("notice", json.object([#("noticeId", json.string("NOTICE1"))])),
+      #("summary", json.string("Future crew")),
+      #("expiresAt", json.string("2099-12-31T23:59:59Z")),
+      #("createdAt", json.string(when)),
+    ])
+  append(
+    conn,
+    commit(
+      alice,
+      130,
+      "create",
+      teaming.nsid_looking_for,
+      "3kfuture",
+      Some(future_looking_for),
+    ),
+  )
+  let posts = board.posts(conn, Some("NOTICE1"), Some("2026-12-27T00:00:00Z"))
+  assert list.length(posts) == 2
+  let summaries =
+    list.map(posts, fn(p) { p.post.summary })
+    |> list.sort(string.compare)
+  assert summaries == ["Future crew", "Permanent crew"]
 }
 
 // --- accounts ------------------------------------------------------------------------
@@ -373,12 +443,12 @@ pub fn a_deactivated_account_is_hidden_until_it_comes_back_test() {
   )
   append(conn, account_event(alice, 200, False))
   assert names(conn) == ["Bob Wireless Inc"]
-  assert board.posts(conn, None) == []
+  assert board.posts(conn, None, Some("2030-01-01T00:00:00Z")) == []
   assert board.member(conn, alice) == Error(Nil)
   // Nothing was deleted: the account coming back shows it all again.
   append(conn, account_event(alice, 300, True))
   assert names(conn) == ["Alice Cabling LLC", "Bob Wireless Inc"]
-  assert list.length(board.posts(conn, None)) == 1
+  assert list.length(board.posts(conn, None, Some("2030-01-01T00:00:00Z"))) == 1
   // An older "inactive" arriving late does not hide it again.
   append(conn, account_event(alice, 250, False))
   assert list.length(names(conn)) == 2

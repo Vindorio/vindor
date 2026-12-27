@@ -10,6 +10,8 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
+import gleam/time/calendar
+import gleam/time/timestamp
 import gleam/uri
 import sqlight.{type Connection}
 import vindor/atproto/board
@@ -100,13 +102,15 @@ pub fn notice_page(
   id: String,
 ) -> Response {
   let params = params(req, 25)
-  case finder.detail(conn, id, params, clock.today()) {
+  let today = clock.today()
+  let now = timestamp.to_rfc3339(timestamp.system_time(), calendar.utc_offset)
+  case finder.detail(conn, id, params, today) {
     Error(Nil) -> wisp.html_response(pages.missing(), 404)
     Ok(#(notice, found)) ->
       pages.notice(pages.NoticePage(
         notice:,
         found:,
-        posts: board.posts(conn, Some(id)),
+        posts: board.posts(conn, Some(id), Some(now)),
         awards: awards.similar(conn, notice.contract, 6),
         doers: graph_http.doers(conn, model, graph, notice),
         context: list.filter(wisp.get_query(req), fn(kv) {
