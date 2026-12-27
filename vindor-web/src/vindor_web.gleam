@@ -913,6 +913,33 @@ fn percent_encode(s: String) -> String
 // --- view -------------------------------------------------------------------
 
 fn view(model: Model) -> Element(Msg) {
+  html.div([], [site_banner(), app_view(model)])
+}
+
+/// The strip across the top of every screen: Vindor is live, and still
+/// being built. The server's pages draw the same words
+/// (`vindor/finder/pages.site_banner`); change both together.
+fn site_banner() -> Element(msg) {
+  html.div([class("site-banner"), attribute.role("note")], [
+    html.p([], [
+      html.b([], [html.text("Live, and still being built.")]),
+      html.text(
+        " Search engines can find Vindor now and the docs are up, so look "
+        <> "around and learn how it works. Some pages may break while we build.",
+      ),
+    ]),
+    html.p([class("site-banner-links")], [
+      html.a([attribute.href(route.to_path(route.Docs))], [
+        html.text("Read the docs"),
+      ]),
+      html.a([attribute.href("https://github.com/Vindorio/vindor/issues/new")], [
+        html.text("Tell us what broke"),
+      ]),
+    ]),
+  ])
+}
+
+fn app_view(model: Model) -> Element(Msg) {
   // Always light, with square corners: the playground's look.
   shell.view(
     [

@@ -751,7 +751,9 @@ pub fn layout(
     "<link href=\"/assets/ui_system.css\" rel=\"stylesheet\">\n",
     "<link href=\"/assets/app.css\" rel=\"stylesheet\">\n",
     "<link href=\"/assets/css/pages.css\" rel=\"stylesheet\">\n",
-    "</head>\n<body>\n<div class=\"shell\" data-ui-theme=\"light\" data-ui-radius=\"square\">\n",
+    "</head>\n<body>\n",
+    site_banner(),
+    "<div class=\"shell\" data-ui-theme=\"light\" data-ui-radius=\"square\">\n",
     "<header class=\"shell-header\"><a class=\"brand\" href=\"/\"><img class=\"brand-mark\" src=\"/assets/logo.svg\" alt=\"\" width=\"24\" height=\"24\"><span class=\"brand-name\">Vindor</span></a>",
     "<div class=\"shell-account\"><a href=\"/matches\">Sign in</a></div></header>\n",
     sidebar(here),
@@ -760,6 +762,14 @@ pub fn layout(
     "<p class=\"page-foot\">Contract data: SAM.gov's public files. Reasons describe what each notice says; they aren't a prediction of who will win. Always read the full notice before you bid.</p>\n",
     "</main>\n</div>\n</body>\n</html>\n",
   ])
+}
+
+/// The strip across the top of every page: Vindor is live, and still being
+/// built. The app draws the same words (`vindor_web.site_banner`); change
+/// both together.
+pub fn site_banner() -> String {
+  "<div class=\"site-banner\" role=\"note\"><p><b>Live, and still being built.</b> Search engines can find Vindor now and the docs are up, so look around and learn how it works. Some pages may break while we build.</p>"
+  <> "<p class=\"site-banner-links\"><a href=\"/docs\">Read the docs</a><a href=\"https://github.com/Vindorio/vindor/issues/new\">Tell us what broke</a></p></div>\n"
 }
 
 /// The app's sections, as plain links: the same four as the app's own sidebar.
