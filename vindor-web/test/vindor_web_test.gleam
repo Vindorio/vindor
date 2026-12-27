@@ -5,12 +5,14 @@ import gleam/option.{None, Some}
 import gleam/string
 import gleam/uri
 import gleeunit
+import going
 import local
 import lustre/element
 import pursuit/page
 import route
 import vindor_core/api/account
 import vindor_core/api/alternatives as alternatives_api
+import vindor_core/api/going as going_api
 import vindor_core/api/matches.{
   type Profile, Profile, profile_body, profile_decoder,
 }
@@ -519,4 +521,84 @@ pub fn a_business_with_a_needed_box_empty_is_not_saved_test() {
       naics: "238210",
     )
   assert vindor_web.missing(filled) == []
+}
+
+/// Every state "I'm in" can show on someone else's post: nobody has raised
+/// a hand yet, someone else has, I have, and signed out it is read-only.
+pub fn going_view_shows_every_interest_state_test() {
+  let other_post =
+    going_api.Post(
+      uri: "at://did:plc:alice/io.vindor.teaming.lookingFor/3ka",
+      notice: "NOTICE1",
+      handle: Some("alice.example"),
+      name: Some("Alice Cabling LLC"),
+      offering: "prime",
+      summary: "Leading this bid",
+      mine: False,
+      interested: [],
+    )
+  let none_yet =
+    element.to_string(going.view(
+      going.Model(..going.init(), posts: [other_post]),
+      "NOTICE1",
+      True,
+      "",
+    ))
+  assert string.contains(none_yet, "I&#39;m in")
+  assert !string.contains(none_yet, "Withdraw")
+
+  let someone_else =
+    going_api.Post(..other_post, interested: [
+      going_api.Interested(
+        did: "did:plc:bob",
+        handle: Some("bob.example"),
+        name: None,
+        offering: "sub",
+        note: Some("Can bring a fiber crew"),
+        mine: False,
+      ),
+    ])
+  let seen =
+    element.to_string(going.view(
+      going.Model(..going.init(), posts: [someone_else]),
+      "NOTICE1",
+      True,
+      "",
+    ))
+  assert string.contains(seen, "@bob.example")
+  assert string.contains(seen, "Can bring a fiber crew")
+  assert string.contains(seen, "I&#39;m in")
+
+  let i_raised_a_hand =
+    going_api.Post(..other_post, interested: [
+      going_api.Interested(
+        did: "did:plc:bob",
+        handle: Some("bob.example"),
+        name: None,
+        offering: "sub",
+        note: None,
+        mine: True,
+      ),
+    ])
+  let withdrawable =
+    element.to_string(going.view(
+      going.Model(..going.init(), posts: [i_raised_a_hand]),
+      "NOTICE1",
+      True,
+      "",
+    ))
+  assert string.contains(withdrawable, "Withdraw")
+  assert !string.contains(withdrawable, "I&#39;m in")
+
+  // Signed out: read-only, no button either way.
+  let readonly =
+    element.to_string(going.view(
+      going.Model(..going.init(), posts: [someone_else]),
+      "NOTICE1",
+      False,
+      "",
+    ))
+  assert !string.contains(readonly, "I&#39;m in")
+  assert !string.contains(readonly, "Withdraw")
+  assert string.contains(readonly, "@bob.example")
 }
