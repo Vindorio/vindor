@@ -283,6 +283,59 @@ pub fn interest_record(
   )
 }
 
+/// An `io.vindor.teaming.team` record: the lead's declaration of who is
+/// on the team, and its status in the bid lifecycle.
+pub fn team_record(
+  name name: String,
+  notice_id notice_id: Option(String),
+  lead_role lead_role: Option(String),
+  members members: List(#(String, String)),
+  status status: String,
+  now now: String,
+) -> Json {
+  json.object(
+    list.flatten([
+      [
+        #("$type", json.string(teaming.nsid_team)),
+        #("name", json.string(string.slice(name, 0, 64))),
+      ],
+      case notice_id {
+        Some(id) -> [
+          #("notice", json.object([#("noticeId", json.string(id))])),
+        ]
+        None -> []
+      },
+      case lead_role {
+        Some(role) -> [#("leadRole", json.string(role))]
+        None -> []
+      },
+      [
+        #(
+          "members",
+          json.array(members, fn(m) {
+            json.object([
+              #("did", json.string(m.0)),
+              #("role", json.string(m.1)),
+            ])
+          }),
+        ),
+        #("status", json.string(status)),
+        #("createdAt", json.string(now)),
+      ],
+    ]),
+  )
+}
+
+/// An `io.vindor.teaming.membership` record: "I accept my place on this
+/// team." Delete it to leave.
+pub fn membership_record(team team: String, now now: String) -> Json {
+  json.object([
+    #("$type", json.string(teaming.nsid_membership)),
+    #("team", json.string(team)),
+    #("createdAt", json.string(now)),
+  ])
+}
+
 /// An `io.vindor.alternatives.follow` record: the author follows (`intent`
 /// "follow") or offers to team up on ("team") the entry at `subject`.
 pub fn follow_record(

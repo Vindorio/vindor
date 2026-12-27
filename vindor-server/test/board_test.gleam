@@ -19,6 +19,8 @@ const alice = "did:plc:alice"
 
 const bob = "did:plc:bob"
 
+const carol = "did:plc:carol"
+
 // --- events as Jetstream sends them ----------------------------------------------
 
 fn commit(
@@ -112,6 +114,40 @@ fn interest(subject: String, offering: String) -> Json {
     #("$type", json.string(teaming.nsid_interest)),
     #("subject", json.string(subject)),
     #("offering", json.string(offering)),
+    #("createdAt", json.string(when)),
+  ])
+}
+
+fn team_json(
+  name: String,
+  notice: String,
+  members: List(#(String, String)),
+  status: String,
+) -> Json {
+  json.object([
+    #("$type", json.string(teaming.nsid_team)),
+    #("name", json.string(name)),
+    #("notice", json.object([#("noticeId", json.string(notice))])),
+    #(
+      "members",
+      json.preprocessed_array(
+        list.map(members, fn(m) {
+          json.object([
+            #("did", json.string(m.0)),
+            #("role", json.string(m.1)),
+          ])
+        }),
+      ),
+    ),
+    #("status", json.string(status)),
+    #("createdAt", json.string(when)),
+  ])
+}
+
+fn membership_json(team_uri: String) -> Json {
+  json.object([
+    #("$type", json.string(teaming.nsid_membership)),
+    #("team", json.string(team_uri)),
     #("createdAt", json.string(when)),
   ])
 }
@@ -547,6 +583,193 @@ pub fn an_inactive_members_interest_is_hidden_test() {
   assert board.interests_for(conn, [post_uri]) != []
   append(conn, account_event(bob, 120, False))
   assert board.interests_for(conn, [post_uri]) == []
+}
+
+// --- teams ---------------------------------------------------------------------------
+
+pub fn a_confirmed_members_state_shows_and_an_unlisted_membership_is_ignored_test() {
+  let conn = fresh_db()
+  append(conn, profile_commit(alice, 100, "Alice Cabling LLC"))
+  append(conn, identity_event(bob, 101, "bob.example"))
+  append(
+    conn,
+    commit(
+      alice,
+      110,
+      "create",
+      teaming.nsid_team,
+      "3kteam",
+      Some(team_json(
+        "Fiber for Fort Hood",
+        "NOTICE1",
+        [#(bob, "sub")],
+        "forming",
+      )),
+    ),
+  )
+  let team_uri = "at://" <> alice <> "/" <> teaming.nsid_team <> "/3kteam"
+  let assert Ok(row) = board.team(conn, team_uri)
+  assert list.map(row.members, fn(m) { #(m.did, m.state) })
+    == [#(bob, board.Invited)]
+
+  append(
+    conn,
+    commit(
+      bob,
+      120,
+      "create",
+      teaming.nsid_membership,
+      "3km",
+      Some(membership_json(team_uri)),
+    ),
+  )
+  let assert Ok(row) = board.team(conn, team_uri)
+  assert list.map(row.members, fn(m) { #(m.did, m.state) })
+    == [#(bob, board.Confirmed)]
+
+  // Carol's own membership points at the same team, but the lead never
+  // listed her: ignored, not shown as a third member.
+  append(
+    conn,
+    commit(
+      carol,
+      125,
+      "create",
+      teaming.nsid_membership,
+      "3kc",
+      Some(membership_json(team_uri)),
+    ),
+  )
+  let assert Ok(row) = board.team(conn, team_uri)
+  assert list.map(row.members, fn(m) { m.did }) == [bob]
+}
+
+pub fn leaving_a_team_goes_back_to_invited_test() {
+  let conn = fresh_db()
+  append(conn, profile_commit(alice, 100, "Alice Cabling LLC"))
+  append(
+    conn,
+    commit(
+      alice,
+      110,
+      "create",
+      teaming.nsid_team,
+      "3kteam",
+      Some(team_json("Fiber crew", "NOTICE1", [#(bob, "sub")], "forming")),
+    ),
+  )
+  let team_uri = "at://" <> alice <> "/" <> teaming.nsid_team <> "/3kteam"
+  append(
+    conn,
+    commit(
+      bob,
+      120,
+      "create",
+      teaming.nsid_membership,
+      "3km",
+      Some(membership_json(team_uri)),
+    ),
+  )
+  let assert Ok(row) = board.team(conn, team_uri)
+  assert list.map(row.members, fn(m) { m.state }) == [board.Confirmed]
+  append(conn, commit(bob, 130, "delete", teaming.nsid_membership, "3km", None))
+  let assert Ok(row) = board.team(conn, team_uri)
+  assert list.map(row.members, fn(m) { m.state }) == [board.Invited]
+}
+
+pub fn a_deleted_teams_memberships_are_orphaned_and_ignored_test() {
+  let conn = fresh_db()
+  append(conn, profile_commit(alice, 100, "Alice Cabling LLC"))
+  append(
+    conn,
+    commit(
+      alice,
+      110,
+      "create",
+      teaming.nsid_team,
+      "3kteam",
+      Some(team_json("Fiber crew", "NOTICE1", [#(bob, "sub")], "forming")),
+    ),
+  )
+  let team_uri = "at://" <> alice <> "/" <> teaming.nsid_team <> "/3kteam"
+  append(
+    conn,
+    commit(
+      bob,
+      120,
+      "create",
+      teaming.nsid_membership,
+      "3km",
+      Some(membership_json(team_uri)),
+    ),
+  )
+  append(conn, commit(alice, 130, "delete", teaming.nsid_team, "3kteam", None))
+  assert board.team(conn, team_uri) == Error(Nil)
+  // The membership row itself is untouched by the team's deletion: it is
+  // only ever read starting from the team it names, so it is orphaned, not
+  // removed.
+  assert board.own_memberships(conn, bob, team_uri)
+    == ["at://" <> bob <> "/" <> teaming.nsid_membership <> "/3km"]
+  assert board.teams_for_notice(conn, "NOTICE1", "2030-01-01T00:00:00Z") == []
+}
+
+pub fn an_inactive_members_confirmation_is_not_counted_test() {
+  let conn = fresh_db()
+  append(conn, profile_commit(alice, 100, "Alice Cabling LLC"))
+  append(
+    conn,
+    commit(
+      alice,
+      110,
+      "create",
+      teaming.nsid_team,
+      "3kteam",
+      Some(team_json("Fiber crew", "NOTICE1", [#(bob, "sub")], "forming")),
+    ),
+  )
+  let team_uri = "at://" <> alice <> "/" <> teaming.nsid_team <> "/3kteam"
+  append(
+    conn,
+    commit(
+      bob,
+      120,
+      "create",
+      teaming.nsid_membership,
+      "3km",
+      Some(membership_json(team_uri)),
+    ),
+  )
+  let assert Ok(row) = board.team(conn, team_uri)
+  assert list.map(row.members, fn(m) { m.state }) == [board.Confirmed]
+  append(conn, account_event(bob, 130, False))
+  let assert Ok(row) = board.team(conn, team_uri)
+  assert list.map(row.members, fn(m) { m.state }) == [board.Invited]
+}
+
+pub fn teams_for_notice_and_my_teams_list_them_test() {
+  let conn = fresh_db()
+  append(conn, profile_commit(alice, 100, "Alice Cabling LLC"))
+  append(
+    conn,
+    commit(
+      alice,
+      110,
+      "create",
+      teaming.nsid_team,
+      "3kteam",
+      Some(team_json("Fiber crew", "NOTICE1", [#(bob, "sub")], "forming")),
+    ),
+  )
+  let team_uri = "at://" <> alice <> "/" <> teaming.nsid_team <> "/3kteam"
+  assert list.map(
+      board.teams_for_notice(conn, "NOTICE1", "2030-01-01T00:00:00Z"),
+      fn(t) { t.uri },
+    )
+    == [team_uri]
+  assert board.teams_for_notice(conn, "OTHER", "2030-01-01T00:00:00Z") == []
+  assert list.map(board.my_teams(conn, alice), fn(t) { t.uri }) == [team_uri]
+  assert list.map(board.my_teams(conn, bob), fn(t) { t.uri }) == [team_uri]
+  assert board.my_teams(conn, carol) == []
 }
 
 // --- accounts ------------------------------------------------------------------------

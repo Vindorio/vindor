@@ -48,6 +48,7 @@ import rsvp
 import site
 import stats/open_source
 import stats/page as stats
+import teams
 import ui/kit.{
   bytes, chip, compact, meter, ms_text, ordinal, panel, pct, thousands, tile,
   two,
@@ -209,6 +210,8 @@ pub type Model {
     account_note: String,
     /// "I'm going for this": members' posts on notices.
     going: going.Model,
+    /// Teams forming on notices, and joining them.
+    teams: teams.Model,
     /// The company form after the welcome card.
     company: welcome_company.Model,
     /// Which test cases the Test cases page lists.
@@ -267,6 +270,7 @@ fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       public_accounts: False,
       account_note: signin_error(),
       going: going.init(),
+      teams: teams.init(),
       company: welcome_company.init(),
       cases: help.Missed,
       tried_save: False,
@@ -430,6 +434,7 @@ pub type Msg {
   UserClickedPublishProfile
   ApiPublishedProfile(Result(String, rsvp.Error(String)))
   GoingMsg(going.Msg)
+  TeamsMsg(teams.Msg)
   CompanyMsg(welcome_company.Msg)
   HelpMsg(help.Msg)
   WriterMsg(writer.Msg)
@@ -475,6 +480,10 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     GoingMsg(inner) -> {
       let #(page, then) = going.update(model.going, inner)
       #(Model(..model, going: page), effect.map(then, GoingMsg))
+    }
+    TeamsMsg(inner) -> {
+      let #(page, then) = teams.update(model.teams, inner)
+      #(Model(..model, teams: page), effect.map(then, TeamsMsg))
     }
     CompanyMsg(inner) -> {
       let #(page, then) = welcome_company.update(model.company, inner)
@@ -1366,6 +1375,7 @@ fn notices_panel(model: Model) -> Element(Msg) {
                   model.numbers,
                   following(model, match.contract.id),
                   going_view(model, match.contract.id),
+                  teams_view(model, match.contract.id),
                 )
               }),
             ),
@@ -1675,11 +1685,34 @@ fn going_view(model: Model, notice: String) -> Element(Msg) {
   |> element.map(GoingMsg)
 }
 
+/// Teams forming on a notice, and the button to form one. The member
+/// picker suggests whoever raised interest on this notice's posts
+/// (`going.gleam`'s `interested`, deduplicated by did).
+fn teams_view(model: Model, notice: String) -> Element(Msg) {
+  let candidates =
+    model.going.posts
+    |> list.filter(fn(p) { p.notice == notice })
+    |> list.flat_map(fn(p) { p.interested })
+    |> list.fold([], fn(found, i) {
+      case list.any(found, fn(c: teams.Candidate) { c.did == i.did }) {
+        True -> found
+        False -> [
+          teams.Candidate(did: i.did, handle: i.handle, name: i.name),
+          ..found
+        ]
+      }
+    })
+    |> list.reverse
+  teams.view(model.teams, notice, option.is_some(model.me), candidates)
+  |> element.map(TeamsMsg)
+}
+
 fn match_card(
   m: Match,
   numbers: Bool,
   state: Following,
   going: Element(Msg),
+  teams: Element(Msg),
 ) -> Element(Msg) {
   let c = m.contract
   card.of(html.article, [class("match-card route-" <> m.route)], [
@@ -1753,6 +1786,7 @@ fn match_card(
     ),
     help.card_limits(m),
     going,
+    teams,
     case numbers, m.evidence.terms {
       False, _ | True, [] -> element.none()
       True, _ -> evidence_view(m)
