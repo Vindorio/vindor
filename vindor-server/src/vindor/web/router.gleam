@@ -30,6 +30,8 @@
 ////                                       member's post, or withdraw: see `vindor/atproto/interest`
 //// GET  /api/notices/:id/teams, GET /api/me/teams   teams forming on a notice,
 ////                                       or the ones you lead or are listed on
+//// GET  /api/notifications?limit=50     interest in your posts, team invites and
+////                                       confirmations: see `vindor/atproto/notifications`
 //// POST /api/notices/:id/teams           form a team on a notice
 //// PUT, DELETE /api/teams/:did/:rkey     change or delete a team (author only)
 //// POST, DELETE /api/teams/:did/:rkey/membership   accept your place on a
@@ -94,6 +96,7 @@ import vindor/atproto/company
 import vindor/atproto/follow
 import vindor/atproto/going
 import vindor/atproto/interest
+import vindor/atproto/notifications
 import vindor/atproto/team
 import vindor/candidates
 import vindor/db
@@ -591,6 +594,11 @@ fn api(req: Request, path: List(String), ctx: Context) -> Response {
       case ctx.atproto {
         option.Some(auth) ->
           follow.withdraw(req, conn, auth, ctx.pds(auth), ctx.graph, id, intent)
+        option.None -> error(404, "sign-in is off on this copy")
+      }
+    http.Get, ["notifications"] ->
+      case ctx.atproto {
+        option.Some(auth) -> notifications.list(req, conn, auth)
         option.None -> error(404, "sign-in is off on this copy")
       }
     http.Get, ["records"] -> atproto.records(req, conn)

@@ -31,3 +31,13 @@ pub fn days_until(today: String, deadline: String) -> Result(Int, Nil) {
 pub fn midnight(date: String) -> Result(timestamp.Timestamp, Nil) {
   timestamp.parse_rfc3339(string.slice(date, 0, 10) <> "T00:00:00Z")
 }
+
+/// Jetstream's `time_us` (microseconds since 1970), as RFC 3339 in UTC:
+/// how `records.time_us` is shown wherever a record's own time is read back.
+pub fn from_unix_micros(time_us: Int) -> String {
+  timestamp.from_unix_seconds_and_nanoseconds(
+    time_us / 1_000_000,
+    { time_us % 1_000_000 } * 1000,
+  )
+  |> timestamp.to_rfc3339(calendar.utc_offset)
+}

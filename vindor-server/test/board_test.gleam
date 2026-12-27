@@ -914,6 +914,144 @@ pub fn a_database_from_before_the_board_is_filled_on_migrate_test() {
   assert names(conn) == ["Alice Cabling LLC"]
 }
 
+// --- notifications ---------------------------------------------------------------------
+
+pub fn an_interest_on_my_post_is_a_notification_test() {
+  let conn = fresh_db()
+  append(
+    conn,
+    commit(
+      alice,
+      100,
+      "create",
+      teaming.nsid_looking_for,
+      "3ka",
+      Some(looking_for("NOTICE1", "Fiber crew")),
+    ),
+  )
+  let post_uri = "at://" <> alice <> "/" <> teaming.nsid_looking_for <> "/3ka"
+  append(
+    conn,
+    commit(
+      bob,
+      110,
+      "create",
+      teaming.nsid_interest,
+      "3ki",
+      Some(interest(post_uri, "sub")),
+    ),
+  )
+  let assert [n] = board.notifications_for(conn, alice, 50)
+  assert n.reason == "interest"
+  assert n.uri == post_uri
+  assert n.author == bob
+  assert n.time_us == 110
+  // Bob sees nothing: it's not his post.
+  assert board.notifications_for(conn, bob, 50) == []
+}
+
+pub fn my_own_interest_on_my_own_post_is_not_a_notification_test() {
+  let conn = fresh_db()
+  append(
+    conn,
+    commit(
+      alice,
+      100,
+      "create",
+      teaming.nsid_looking_for,
+      "3ka",
+      Some(looking_for("NOTICE1", "Fiber crew")),
+    ),
+  )
+  let post_uri = "at://" <> alice <> "/" <> teaming.nsid_looking_for <> "/3ka"
+  append(
+    conn,
+    commit(
+      alice,
+      110,
+      "create",
+      teaming.nsid_interest,
+      "3ki",
+      Some(interest(post_uri, "sub")),
+    ),
+  )
+  assert board.notifications_for(conn, alice, 50) == []
+}
+
+pub fn being_listed_on_a_team_is_a_notification_until_confirmed_test() {
+  let conn = fresh_db()
+  append(conn, profile_commit(alice, 100, "Alice Cabling LLC"))
+  append(
+    conn,
+    commit(
+      alice,
+      110,
+      "create",
+      teaming.nsid_team,
+      "3kteam",
+      Some(team_json("Fiber crew", "NOTICE1", [#(bob, "sub")], "forming")),
+    ),
+  )
+  let team_uri = "at://" <> alice <> "/" <> teaming.nsid_team <> "/3kteam"
+  let assert [n] = board.notifications_for(conn, bob, 50)
+  assert n.reason == "teamInvite"
+  assert n.uri == team_uri
+  assert n.author == alice
+  assert n.time_us == 110
+  // Alice, the lead, has no invite of her own.
+  assert board.notifications_for(conn, alice, 50) == []
+
+  // Bob accepts: his invite becomes alice's confirmation, and his own
+  // invite notification is gone.
+  append(
+    conn,
+    commit(
+      bob,
+      120,
+      "create",
+      teaming.nsid_membership,
+      "3km",
+      Some(membership_json(team_uri)),
+    ),
+  )
+  assert board.notifications_for(conn, bob, 50) == []
+  let assert [n] = board.notifications_for(conn, alice, 50)
+  assert n.reason == "membershipConfirmed"
+  assert n.uri == team_uri
+  assert n.author == bob
+  assert n.time_us == 120
+}
+
+pub fn an_inactive_actors_notification_is_hidden_test() {
+  let conn = fresh_db()
+  append(
+    conn,
+    commit(
+      alice,
+      100,
+      "create",
+      teaming.nsid_looking_for,
+      "3ka",
+      Some(looking_for("NOTICE1", "Fiber crew")),
+    ),
+  )
+  let post_uri = "at://" <> alice <> "/" <> teaming.nsid_looking_for <> "/3ka"
+  append(
+    conn,
+    commit(
+      bob,
+      110,
+      "create",
+      teaming.nsid_interest,
+      "3ki",
+      Some(interest(post_uri, "sub")),
+    ),
+  )
+  assert board.notifications_for(conn, alice, 50) != []
+  append(conn, account_event(bob, 120, False))
+  assert board.notifications_for(conn, alice, 50) == []
+}
+
 // --- the endpoint ----------------------------------------------------------------------
 
 pub fn members_are_listed_over_http_test() {
