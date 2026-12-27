@@ -40,6 +40,7 @@ import lustre/element.{type Element}
 import lustre/element/html
 import lustre/element/keyed
 import lustre/event
+import matches_export
 import modem
 import pursuit/page as pursuit
 import remote.{type Remote, Failed, Loaded, Loading, NotAsked, describe}
@@ -398,6 +399,7 @@ pub type Msg {
   ApiReturnedMatches(Result(Matches, rsvp.Error(String)))
   UserClickedAskJev
   UserToggledNumbers
+  UserClickedExportMatches
   UserClickedEdit
   UserClickedCancel
   UserClickedTrySample
@@ -699,6 +701,18 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       Model(..model, numbers: !model.numbers),
       effect.none(),
     )
+    UserClickedExportMatches -> {
+      case model.matches {
+        Loaded(Matches(matches: ms, ..)) if ms != [] ->
+          download_text(
+            "vindor-matches.csv",
+            matches_export.matches_to_csv(ms),
+            "text/csv",
+          )
+        _ -> Nil
+      }
+      #(model, effect.none())
+    }
     UserClickedEdit -> #(Model(..model, editing: True), effect.none())
     UserClickedCancel -> {
       let draft = case model.profile {
@@ -916,6 +930,9 @@ fn save_profile(p: Profile) -> Effect(Msg) {
 
 @external(javascript, "./client_ffi.mjs", "percent_encode")
 fn percent_encode(s: String) -> String
+
+@external(javascript, "./client_ffi.mjs", "download_text")
+fn download_text(filename: String, content: String, mime: String) -> Nil
 
 // --- view -------------------------------------------------------------------
 
@@ -1311,6 +1328,18 @@ fn notices_panel(model: Model) -> Element(Msg) {
             ],
           )
       },
+      button.button(
+        [
+          button.outline(),
+          button.small(),
+          event.on_click(UserClickedExportMatches),
+          attribute.disabled(case model.matches {
+            Loaded(Matches(matches: [_, ..], ..)) -> False
+            _ -> True
+          }),
+        ],
+        [html.text("Export CSV")],
+      ),
     ]),
     [
       case model.matches {
