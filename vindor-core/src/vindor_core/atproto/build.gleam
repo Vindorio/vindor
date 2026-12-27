@@ -1,7 +1,9 @@
 //// Validate-on-read decoders for the `io.vindor.build.*` lexicons (see
 //// `lexicons/io/vindor/build/`), and the wall of failed government
 //// projects from We Could've Built That (WCBT, `wecouldhavebuiltthat
-//// .github.io`) that a member can join, and post links and updates about.
+//// .github.io`) that a member can follow and post links and updates about.
+//// "Joining" a build is an `io.vindor.alternatives.follow` record with
+//// `intent: "build"` (`vindor_core/atproto/teaming`), not a record here.
 ////
 //// "There is no lexicon police": any app can write records into these
 //// collections, so every record is untrusted input. A record that fails
@@ -16,11 +18,9 @@ import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/result
 import gleam/string
 import gleam/time/timestamp
-
-/// A member is building a FOSS rebuild of a project. Delete it to leave.
-pub const nsid_join = "io.vindor.build.join"
 
 /// A link the member posts about their build: repo, issue, demo, or doc.
 pub const nsid_link = "io.vindor.build.link"
@@ -28,15 +28,18 @@ pub const nsid_link = "io.vindor.build.link"
 /// A short status update the member posts about their build.
 pub const nsid_update = "io.vindor.build.update"
 
-pub const collections = [nsid_join, nsid_link, nsid_update]
+/// The `intent` an `io.vindor.alternatives.follow` record uses for "I'm
+/// building this": joining a build is a follow, not a record of its own.
+pub const follow_intent = "build"
+
+pub const collections = [nsid_link, nsid_update]
 
 /// Kinds the UI understands for a link. `knownValues` is an open set, so a
 /// link with another kind still decodes; the page just can't group it.
-pub const known_link_kinds = ["repo", "issue", "demo", "doc"]
+pub const known_kinds = ["repo", "issue", "demo", "doc"]
 
-pub type Join {
-  Join(subject: String, created_at: String)
-}
+/// The longest an update's text can be, in graphemes.
+pub const update_max_graphemes = 300
 
 pub type Link {
   Link(
@@ -52,22 +55,12 @@ pub type Update {
   Update(subject: String, text: String, created_at: String)
 }
 
-pub fn join(data: Dynamic) -> Result(Join, Nil) {
-  run(data, join_decoder())
-}
-
 pub fn link(data: Dynamic) -> Result(Link, Nil) {
   run(data, link_decoder())
 }
 
 pub fn update(data: Dynamic) -> Result(Update, Nil) {
   run(data, update_decoder())
-}
-
-fn join_decoder() -> decode.Decoder(Join) {
-  use subject <- decode.field("subject", wcbt_url())
-  use created_at <- decode.field("createdAt", datetime())
-  decode.success(Join(subject:, created_at:))
 }
 
 fn link_decoder() -> decode.Decoder(Link) {
@@ -81,7 +74,10 @@ fn link_decoder() -> decode.Decoder(Link) {
 
 fn update_decoder() -> decode.Decoder(Update) {
   use subject <- decode.field("subject", wcbt_url())
-  use text <- decode.field("text", text(max_bytes: 3000, max_graphemes: 300))
+  use text <- decode.field(
+    "text",
+    text(max_bytes: 3000, max_graphemes: update_max_graphemes),
+  )
   use created_at <- decode.field("createdAt", datetime())
   decode.success(Update(subject:, text:, created_at:))
 }
@@ -101,6 +97,9 @@ pub type Project {
 }
 
 const wcbt_site = "https://wecouldhavebuiltthat.github.io"
+
+/// We Could've Built That's own site.
+pub const wcbt = wcbt_site
 
 /// The six seeded projects, copied from WCBT's own `title`, `agency` and
 /// `status` fields in `src/content/projects/*.md`, in WCBT's own words.
@@ -154,13 +153,19 @@ pub fn by_slug(slug: String) -> Result(Project, Nil) {
   list.find(wall, fn(p) { p.slug == slug })
 }
 
-/// The WCBT page URL a join/link/update record for this project uses as
+/// The WCBT page URL a follow/link/update record for this project uses as
 /// `subject`.
 pub fn subject_of(slug: String) -> Result(String, Nil) {
   case by_slug(slug) {
     Ok(p) -> Ok(p.wcbt_url)
     Error(_) -> Error(Nil)
   }
+}
+
+/// The slug for a project's `subject` URL (the reverse of `subject_of`).
+pub fn slug_of(subject: String) -> Result(String, Nil) {
+  list.find(wall, fn(p) { p.wcbt_url == subject })
+  |> result.map(fn(p) { p.slug })
 }
 
 // --- primitives --------------------------------------------------------------

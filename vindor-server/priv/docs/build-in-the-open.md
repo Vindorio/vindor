@@ -22,17 +22,17 @@ agencies can see where it is going.
    way open source gets built, pointed at a government problem instead of a side project.
 4. **They post links and updates as records in their own accounts.** Not into a Vindor
    database — into their own AT Protocol repository, the same place a profile or a teaming
-   post lives (see [Records and lexicons](/docs/records-and-lexicons)). Three record types
-   carry this:
-   - `io.vindor.build.join` — "I'm building this." Deleting it means leaving.
+   post lives (see [Records and lexicons](/docs/records-and-lexicons)). A follow record and two
+   record types of its own carry this:
+   - "I'm building this" — an `io.vindor.alternatives.follow` record with `intent: "build"`. Deleting it means leaving.
    - `io.vindor.build.link` — a URL with a kind (`repo`, `issue`, `demo`, `doc`) and an
      optional title.
    - `io.vindor.build.update` — a short status note, up to 300 characters.
 5. **The agency sees working software before the RFP exists.** Instead of reading a promise
    about what a vendor could build, it reads a demo of what builders already have.
 
-> **Planned.** The record types above exist as lexicons today (`io.vindor.build.join`,
-> `.link`, `.update`), but Vindor does not yet serve the `/build` pages that would read them.
+> **Planned.** The record types above exist as lexicons today (`io.vindor.alternatives.follow`,
+> `io.vindor.build.link`, `.update`), but Vindor does not yet serve the `/build` pages that would read them.
 > Nothing writes or reads these records on vindor.io right now.
 
 ## Where the list of problems comes from
@@ -51,7 +51,7 @@ this" on its own pages, that is separate work, on WCBT's side, not Vindor's.
 
 ## How credit works
 
-Credit is not a leaderboard Vindor keeps. It's the fact that the join, link and update records
+Credit is not a leaderboard Vindor keeps. It's the fact that the follow, link and update records
 above live in *your* AT Protocol repository, not Vindor's database. Anyone, including a hiring
 manager or a contracting officer, can look at your account and see exactly what you built, when,
 and on which project — without asking Vindor for permission and without Vindor being able to

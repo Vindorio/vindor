@@ -23,6 +23,8 @@
 //// GET  /health                          run every health check now: 200, or 503 if one fails
 //// GET  /                                the overview page; 303 to /matches when signed in
 //// GET  /find                            the first-timer finder, as a plain page
+//// GET  /build, /build/:slug             the build wall: see `vindor/web/build`
+//// POST /build/:slug/{join,leave,links,updates}   a member's build records
 //// GET  /notices/:id                     a notice: why a first-timer has a shot, who is going for it
 //// GET  /trades/:code                    one industry's notices open to small businesses
 //// GET  /docs, /docs/<slug>              the docs: see `vindor/docs` (/docs/tests stays the app's)
@@ -102,6 +104,7 @@ import vindor/ops/monitor
 import vindor/pursuit
 import vindor/sf_contracts
 import vindor/stats/api as stats_api
+import vindor/web/build
 import vindor/web/landing
 import vindor/web/portal_moved
 import vindor/web/unsubscribe
@@ -237,6 +240,29 @@ pub fn handle(req: Request, ctx: Context) -> Response {
     ["api", ..rest] if ctx.readonly && req.method != http.Get ->
       public_write(req, rest, ctx)
     ["health"] -> health_now(ctx)
+    ["build"] -> {
+      use conn <- sqlight.with_connection(ctx.db_path)
+      build.wall_page(req, conn, ctx.atproto)
+    }
+    ["build", slug] -> {
+      use conn <- sqlight.with_connection(ctx.db_path)
+      build.project_page(req, conn, ctx.atproto, slug)
+    }
+    ["build", slug, action] if req.method == http.Post ->
+      case ctx.atproto {
+        option.Some(auth) -> {
+          use conn <- sqlight.with_connection(ctx.db_path)
+          let pds = ctx.pds(auth)
+          case action {
+            "join" -> build.join(req, conn, auth, pds, slug)
+            "leave" -> build.leave(req, conn, auth, pds, slug)
+            "links" -> build.add_link(req, conn, auth, pds, slug)
+            "updates" -> build.add_update(req, conn, auth, pds, slug)
+            _ -> wisp.not_found()
+          }
+        }
+        option.None -> wisp.not_found()
+      }
     ["notices", id] -> {
       use conn <- sqlight.with_connection(ctx.db_path)
       finder_http.notice_page(req, conn, ctx.model, ctx.graph, id)
@@ -308,8 +334,14 @@ fn redirect(to: String) -> Response {
 fn arrivals(req: Request, ctx: Context, next: fn() -> Response) -> Response {
   let response = next()
   let page = case wisp.path_segments(req) {
-    [] | ["find"] | ["notices", _] | ["trades", _] | ["docs"] | ["docs", _] ->
-      True
+    []
+    | ["find"]
+    | ["notices", _]
+    | ["trades", _]
+    | ["build"]
+    | ["build", _]
+    | ["docs"]
+    | ["docs", _] -> True
     _ -> False
   }
   let tagged =

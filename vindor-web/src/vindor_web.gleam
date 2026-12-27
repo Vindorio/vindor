@@ -1101,6 +1101,8 @@ fn sidebar(model: Model) -> List(Element(Msg)) {
     shell.group([], "Find", [
       link(route.Matches, "Matches", model.route == route.Matches),
       link(route.Search, "Search", model.route == route.Search),
+      // The build wall is a plain page the server draws.
+      shell.link([], "/build", "Build", current: False),
     ]),
     shell.group([], "Learn", [
       link(route.Stats(route.Overview), "Stats", in_stats),

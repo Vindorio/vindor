@@ -14,6 +14,7 @@ import vindor/atproto/board
 import vindor/atproto/log
 import vindor/atproto/old_log
 import vindor/db
+import vindor_core/atproto/build
 import vindor_core/atproto/jetstream
 import vindor_core/atproto/teaming
 
@@ -201,7 +202,8 @@ pub fn a_server_that_does_not_answer_deletes_nothing_test() {
   let done =
     backfill.run(conn, network(accounts, [alice]), also: [], now_us: 6000)
   assert done.removed == 0
-  assert list.length(done.problems) == list.length(teaming.collections)
+  assert list.length(done.problems)
+    == list.length(teaming.collections) + list.length(build.collections)
   assert names(conn) == ["Alice Cabling LLC"]
 }
 
@@ -225,7 +227,8 @@ pub fn an_account_named_by_hand_is_asked_too_test() {
   assert done.accounts == 1
   assert names(conn) == ["Bob Wireless Inc"]
   // The relay failing is reported, once for each collection.
-  assert list.length(done.problems) == list.length(teaming.collections)
+  assert list.length(done.problems)
+    == list.length(teaming.collections) + list.length(build.collections)
 }
 
 pub fn only_the_reader_moves_the_cursor_test() {
