@@ -16,6 +16,7 @@ import vindor/db
 import vindor/embed/vectors
 import vindor/web/router
 import vindor_core/atproto/build
+import vindor_core/atproto/teaming
 import wisp
 import wisp/simulate
 
@@ -79,9 +80,9 @@ pub fn a_write_without_a_session_is_refused_test() {
   assert res.status == 401
 }
 
-pub fn a_stored_update_and_join_show_on_the_pages_test() {
+pub fn a_stored_update_and_build_follow_show_on_the_pages_test() {
   let ctx = context("stored")
-  let subject = build.subject_of("tenncare-connect")
+  let assert Ok(subject) = build.subject_of("tenncare-connect")
   use conn <- sqlight.with_connection(ctx.db_path)
   let assert Ok(Nil) =
     log.wrote(
@@ -100,10 +101,14 @@ pub fn a_stored_update_and_join_show_on_the_pages_test() {
     log.wrote(
       conn,
       did: "did:plc:alice",
-      collection: build.nsid_join,
+      collection: teaming.nsid_follow,
       rkey: "3kjoin",
       cid: "bafyjoin",
-      record: repo.join_record(subject:, now: "2026-12-25T11:00:00Z"),
+      record: repo.follow_record(
+        subject:,
+        intent: build.follow_intent,
+        now: "2026-12-25T11:00:00Z",
+      ),
     )
   // A record that does not fit its lexicon leaves no row.
   let assert Ok(Nil) =

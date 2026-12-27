@@ -274,16 +274,6 @@ pub fn follow_record(
   ])
 }
 
-/// An `io.vindor.build.join` record: the author is building the open
-/// version of the project at `subject` (its WCBT page).
-pub fn join_record(subject subject: String, now now: String) -> Json {
-  json.object([
-    #("$type", json.string(build.nsid_join)),
-    #("subject", json.string(subject)),
-    #("createdAt", json.string(now)),
-  ])
-}
-
 /// An `io.vindor.build.link` record: a repo, issue, demo or doc for it.
 pub fn link_record(
   subject subject: String,

@@ -57,11 +57,8 @@ create table if not exists net_memberships (
   uri text primary key, did text not null, cid text not null,
   team_uri text not null);
 -- Building the open version of a failed system (`vindor_core/atproto/build`);
--- subject is the project's page on We Could've Built That.
-create table if not exists net_build_joins (
-  uri text primary key, did text not null, cid text not null,
-  subject text not null, created_at text not null);
-create index if not exists net_build_joins_subject on net_build_joins (subject);
+-- subject is the project's page on We Could've Built That. Joining a
+-- build is a net_follows row with intent 'build', not a table here.
 create table if not exists net_build_links (
   uri text primary key, did text not null, cid text not null,
   subject text not null, url text not null, title text, kind text not null,
@@ -80,12 +77,12 @@ create table if not exists signin_handles (
 
 /// Raise this when the tables or a check in `vindor_core/atproto/teaming`
 /// change: `db.migrate` replays the log once for each new value.
-pub const version = "3"
+pub const version = "4"
 
 const tables = [
   "net_accounts", "net_profiles", "net_looking_for", "net_interests",
   "net_teams", "net_team_members", "net_memberships", "net_follows",
-  "net_build_joins", "net_build_links", "net_build_updates",
+  "net_build_links", "net_build_updates",
 ]
 
 // --- writing: called by the log as it folds ------------------------------------
@@ -148,7 +145,6 @@ type Valid {
   ValidTeam(teaming.Team)
   ValidMembership(teaming.Membership)
   ValidFollow(teaming.Follow)
-  ValidBuildJoin(build.Join)
   ValidBuildLink(build.Link)
   ValidBuildUpdate(build.Update)
 }
@@ -174,7 +170,6 @@ fn check(
       teaming.membership(data) |> result.map(ValidMembership)
     c if c == teaming.nsid_follow ->
       teaming.follow(data) |> result.map(ValidFollow)
-    c if c == build.nsid_join -> build.join(data) |> result.map(ValidBuildJoin)
     c if c == build.nsid_link -> build.link(data) |> result.map(ValidBuildLink)
     c if c == build.nsid_update ->
       build.update(data) |> result.map(ValidBuildUpdate)
@@ -272,15 +267,6 @@ fn upsert(
            subject = excluded.subject, intent = excluded.intent",
         list.append(key, [sqlight.text(f.subject), sqlight.text(f.intent)]),
       )
-    ValidBuildJoin(j) ->
-      exec(
-        conn,
-        "insert into net_build_joins (uri, did, cid, subject, created_at)
-         values (?, ?, ?, ?, ?)
-         on conflict (uri) do update set cid = excluded.cid,
-           subject = excluded.subject, created_at = excluded.created_at",
-        list.append(key, [sqlight.text(j.subject), sqlight.text(j.created_at)]),
-      )
     ValidBuildLink(l) ->
       exec(
         conn,
@@ -343,7 +329,6 @@ fn remove(
     }
     c if c == teaming.nsid_membership -> by_uri("net_memberships")
     c if c == teaming.nsid_follow -> by_uri("net_follows")
-    c if c == build.nsid_join -> by_uri("net_build_joins")
     c if c == build.nsid_link -> by_uri("net_build_links")
     c if c == build.nsid_update -> by_uri("net_build_updates")
     _ -> Ok(Nil)
@@ -646,9 +631,9 @@ pub fn own_follows(
 
 // --- the build wall --------------------------------------------------------------
 
-/// Someone building a project: handle (when known) and when they joined.
+/// Someone building a project: handle, when known.
 pub type Builder {
-  Builder(did: String, handle: Option(String), since: String)
+  Builder(did: String, handle: Option(String))
 }
 
 pub type BuildLink {
@@ -672,38 +657,35 @@ pub type BuildUpdate {
   )
 }
 
-/// Active accounts holding a join on this project page, newest last.
+/// Active accounts following this project page with `intent` "build",
+/// i.e. who is building it, by did.
 pub fn build_joins(conn: Connection, subject: String) -> List(Builder) {
-  sqlight.query("select j.did, coalesce(a.handle, s.handle), min(j.created_at)
-     from net_build_joins j
-     left join net_accounts a on a.did = j.did
-     left join signin_handles s on s.did = j.did
-     where" <> active_only <> "and j.subject = ?
-     group by j.did order by min(j.created_at)", on: conn, with: [
+  sqlight.query("select distinct f.did, coalesce(a.handle, s.handle)
+     from net_follows f
+     left join net_accounts a on a.did = f.did
+     left join signin_handles s on s.did = f.did
+     where" <> active_only <> "and f.subject = ? and f.intent = ? order by f.did", on: conn, with: [
     sqlight.text(subject),
+    sqlight.text(build.follow_intent),
   ], expecting: {
     use did <- decode.field(0, decode.string)
     use handle <- decode.field(1, decode.optional(decode.string))
-    use since <- decode.field(2, decode.string)
-    decode.success(Builder(did:, handle:, since:))
+    decode.success(Builder(did:, handle:))
   })
   |> result.unwrap([])
 }
 
-/// One account's join records on one project page, as at:// URIs. Looked
-/// up before a write, so it does not ask whether the account is active.
+/// One account's "build" follow records on one project page, as at://
+/// URIs. Looked up before a write, so it does not ask whether the account
+/// is active.
 pub fn own_build_joins(
   conn: Connection,
   did: String,
   subject: String,
 ) -> List(String) {
-  sqlight.query(
-    "select uri from net_build_joins where did = ? and subject = ? order by uri",
-    on: conn,
-    with: [sqlight.text(did), sqlight.text(subject)],
-    expecting: decode.at([0], decode.string),
-  )
-  |> result.unwrap([])
+  own_follows(conn, did, subject)
+  |> list.filter(fn(follow) { follow.1 == build.follow_intent })
+  |> list.map(fn(follow) { follow.0 })
 }
 
 /// Links posted on this project page by active accounts, newest first.
@@ -766,26 +748,30 @@ pub fn build_updates(
 
 /// For each project page: builders, links, updates, by active accounts.
 pub fn build_counts(conn: Connection, subject: String) -> #(Int, Int, Int) {
-  let count = fn(sql) {
+  let count = fn(sql, values) {
     sqlight.query(
       sql,
       on: conn,
-      with: [sqlight.text(subject)],
+      with: values,
       expecting: decode.at([0], decode.int),
     )
     |> result.unwrap([])
     |> list.first
     |> result.unwrap(0)
   }
-  #(count("select count(distinct j.did) from net_build_joins j
-       left join net_accounts a on a.did = j.did
-       where" <> active_only <> "and j.subject = ?"), count(
-    "select count(*) from net_build_links l
+  #(count("select count(distinct f.did) from net_follows f
+       left join net_accounts a on a.did = f.did
+       where" <> active_only <> "and f.subject = ? and f.intent = ?", [
+    sqlight.text(subject),
+    sqlight.text(build.follow_intent),
+  ]), count("select count(*) from net_build_links l
        left join net_accounts a on a.did = l.did
-       where" <> active_only <> "and l.subject = ?",
-  ), count("select count(*) from net_build_updates u
+       where" <> active_only <> "and l.subject = ?", [sqlight.text(subject)]), count(
+    "select count(*) from net_build_updates u
        left join net_accounts a on a.did = u.did
-       where" <> active_only <> "and u.subject = ?"))
+       where" <> active_only <> "and u.subject = ?",
+    [sqlight.text(subject)],
+  ))
 }
 
 /// How many valid rows each table holds, for `make replay` and the tests.

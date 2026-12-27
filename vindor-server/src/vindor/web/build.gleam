@@ -6,8 +6,9 @@
 ////                              the newest updates across the wall
 //// GET  /build/:slug            one project: who is building it, links, updates;
 ////                              forms when signed in
-//// POST /build/:slug/join       write an `io.vindor.build.join` in your account
-//// POST /build/:slug/leave      delete your join records on it
+//// POST /build/:slug/join       write an `io.vindor.alternatives.follow`,
+////                              intent "build", in your account
+//// POST /build/:slug/leave      delete that follow record
 //// POST /build/:slug/links      write an `io.vindor.build.link`
 //// POST /build/:slug/updates    write an `io.vindor.build.update`
 ////
@@ -22,6 +23,7 @@ import gleam/string
 import sqlight.{type Connection}
 import vindor/atproto/account.{type Auth}
 import vindor/atproto/board
+import vindor/atproto/follow
 import vindor/atproto/going.{type Pds}
 import vindor/atproto/log
 import vindor/atproto/note
@@ -48,8 +50,7 @@ pub fn wall_page(
   let me = viewer(req, conn, auth)
   let cards =
     list.map(build.wall, fn(p) {
-      let #(builders, links, updates) =
-        board.build_counts(conn, build.subject_of(p.slug))
+      let #(builders, links, updates) = board.build_counts(conn, p.wcbt_url)
       string.concat([
         "<li class=\"build-card\"><h3><a href=\"/build/",
         esc(p.slug),
@@ -103,7 +104,7 @@ pub fn project_page(
 ) -> Response {
   use p <- known(slug)
   let me = viewer(req, conn, auth)
-  let subject = build.subject_of(p.slug)
+  let subject = p.wcbt_url
   let builders = board.build_joins(conn, subject)
   let links = board.build_links(conn, subject)
   let updates = board.build_updates(conn, Some(subject), 50)
@@ -223,7 +224,7 @@ pub fn project_page(
 
 // --- writes ---------------------------------------------------------------------
 
-/// POST /build/:slug/join
+/// POST /build/:slug/join — a follow record with `intent: "build"`.
 pub fn join(
   req: Request,
   conn: Connection,
@@ -234,23 +235,14 @@ pub fn join(
   drain(req)
   use p <- known(slug)
   use session <- signed_in(req, conn, auth, slug)
-  let subject = build.subject_of(p.slug)
-  case board.own_build_joins(conn, session.did, subject) {
-    [_, ..] -> back(slug)
-    [] ->
-      write(
-        conn,
-        auth,
-        pds,
-        session,
-        slug,
-        build.nsid_join,
-        repo.join_record(subject:, now: clock.now()),
-      )
+  let subject = p.wcbt_url
+  case follow.create(conn, auth, pds, session, subject, build.follow_intent) {
+    Error(_) -> refused()
+    Ok(_session) -> back(slug)
   }
 }
 
-/// POST /build/:slug/leave
+/// POST /build/:slug/leave — deletes that follow record.
 pub fn leave(
   req: Request,
   conn: Connection,
@@ -261,26 +253,8 @@ pub fn leave(
   drain(req)
   use p <- known(slug)
   use session <- signed_in(req, conn, auth, slug)
-  let subject = build.subject_of(p.slug)
-  let outcome =
-    board.own_build_joins(conn, session.did, subject)
-    |> list.try_fold(session, fn(session, uri) {
-      let rkey = repo.rkey_of(uri)
-      case pds.delete(session, build.nsid_join, rkey) {
-        Error(reason) -> Error(reason)
-        Ok(session) -> {
-          let _ =
-            log.removed(
-              conn,
-              did: session.did,
-              collection: build.nsid_join,
-              rkey:,
-            )
-          Ok(session)
-        }
-      }
-    })
-  case outcome {
+  let subject = p.wcbt_url
+  case follow.remove(conn, pds, session, subject, build.follow_intent) {
     Error(_) -> refused()
     Ok(session) -> {
       let _ = sessions.save(conn, auth.vault, session)
@@ -328,7 +302,7 @@ pub fn add_link(
         slug,
         build.nsid_link,
         repo.link_record(
-          subject: build.subject_of(p.slug),
+          subject: p.wcbt_url,
           url:,
           title:,
           kind:,
@@ -364,11 +338,7 @@ pub fn add_update(
         session,
         slug,
         build.nsid_update,
-        repo.update_record(
-          subject: build.subject_of(p.slug),
-          text:,
-          now: clock.now(),
-        ),
+        repo.update_record(subject: p.wcbt_url, text:, now: clock.now()),
       )
   }
 }

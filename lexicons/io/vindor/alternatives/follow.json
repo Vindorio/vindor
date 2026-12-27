@@ -11,7 +11,7 @@
         "required": ["subject", "intent", "createdAt"],
         "properties": {
           "subject": { "type": "string", "format": "uri", "description": "https:// URL of the entry's page on We Could've Built That." },
-          "intent": { "type": "string", "knownValues": ["follow", "team"], "maxLength": 32 },
+          "intent": { "type": "string", "knownValues": ["follow", "team", "build"], "maxLength": 32 },
           "createdAt": { "type": "string", "format": "datetime" }
         }
       }

@@ -37,7 +37,7 @@ themselves. Vindor shows no score and never says "failed".
 - **No likelihood score.** Rows sort by tier (on record, then ran past its plan, then the
   existing opening signals, then soonest end date), never by a shown sum. Every row shows its
   reasons as chips.
-- **Interest (follows, `io.vindor.build.join`) is shown, never ranked.**
+- **Interest (`io.vindor.alternatives.follow`, `intent: "build"`) is shown, never ranked.**
 - The list gets a **live / ended** switch. Ended is where stalls show up.
 
 ## Signals, ranked (weights are experimental; the hand check below sets them)

@@ -42,8 +42,16 @@ import vindor/atproto/log
 import vindor/atproto/note
 import vindor/config
 import vindor/db
+import vindor_core/atproto/build
 import vindor_core/atproto/jetstream
 import vindor_core/atproto/teaming
+
+/// Every collection a backfill asks about: the teaming ones (which already
+/// include `io.vindor.alternatives.follow`) plus the build wall's link and
+/// update. "Joining" a build is a follow, already covered.
+fn collections() -> List(String) {
+  list.append(teaming.collections, build.collections)
+}
 
 /// One record as an account's server lists it.
 pub type Listed {
@@ -91,7 +99,7 @@ pub fn run(
   now_us now_us: Int,
 ) -> Summary {
   let #(listed, problems) =
-    list.fold(teaming.collections, #([], []), fn(acc, collection) {
+    list.fold(collections(), #([], []), fn(acc, collection) {
       case source.repos(collection) {
         Ok(dids) -> #(list.append(acc.0, dids), acc.1)
         Error(why) -> #(acc.0, [
@@ -138,7 +146,7 @@ fn account(
           }
         None -> Nil
       }
-      list.fold(teaming.collections, summary, fn(summary, collection) {
+      list.fold(collections(), summary, fn(summary, collection) {
         case source.records(home.pds, did, collection) {
           Error(why) ->
             Summary(..summary, problems: [

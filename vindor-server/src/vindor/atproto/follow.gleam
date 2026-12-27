@@ -45,15 +45,48 @@ pub fn add(
   drain(req)
   use session <- signed_in(req, conn, auth)
   use subject <- known(conn, id)
+  case create(conn, auth, pds, session, subject, intent) {
+    Error(_) -> refused(intent)
+    Ok(session) -> {
+      // What is already there is not news: take the baseline now.
+      case news.watch(conn, graph, session.did, subject, clock.today()) {
+        Ok(Nil) -> Nil
+        Error(e) ->
+          io.println_error(
+            "alternatives news: could not start watching "
+            <> subject
+            <> ": "
+            <> e.message,
+          )
+      }
+      answer(conn, graph, id, session)
+    }
+  }
+}
+
+/// Write an `io.vindor.alternatives.follow` record with this `subject`
+/// and `intent` to the member's own repository, if they do not already
+/// hold one, and fold it into the local log. Shared by every caller that
+/// holds a follow on something: the alternatives entry above, and the
+/// build wall's "I'm building this" (`vindor/web/build`, intent
+/// `build.follow_intent`).
+pub fn create(
+  conn: Connection,
+  auth: Auth,
+  pds: Pds,
+  session: Session,
+  subject: String,
+  intent: String,
+) -> Result(Session, Nil) {
   let held =
     board.own_follows(conn, session.did, subject)
     |> list.any(fn(follow) { follow.1 == intent })
   case held {
-    True -> answer(conn, graph, id, session)
+    True -> Ok(session)
     False -> {
       let record = repo.follow_record(subject:, intent:, now: clock.now())
       case pds.create(session, teaming.nsid_follow, record) {
-        Error(_) -> refused(intent)
+        Error(_) -> Error(Nil)
         Ok(#(written, session)) -> {
           let _ = sessions.save(conn, auth.vault, session)
           let _ =
@@ -65,27 +98,46 @@ pub fn add(
               cid: written.cid,
               record:,
             )
-          note.info("auth", "following an alternatives entry", [
+          note.info("auth", "following", [
             #("uri", written.uri),
-            #("entry", id),
+            #("subject", subject),
             #("intent", intent),
           ])
-          // What is already there is not news: take the baseline now.
-          case news.watch(conn, graph, session.did, subject, clock.today()) {
-            Ok(Nil) -> Nil
-            Error(e) ->
-              io.println_error(
-                "alternatives news: could not start watching "
-                <> subject
-                <> ": "
-                <> e.message,
-              )
-          }
-          answer(conn, graph, id, session)
+          Ok(session)
         }
       }
     }
   }
+}
+
+/// Delete the member's `io.vindor.alternatives.follow` records with this
+/// `subject` and `intent` from their own repository. Shared the same way
+/// as `create`.
+pub fn remove(
+  conn: Connection,
+  pds: Pds,
+  session: Session,
+  subject: String,
+  intent: String,
+) -> Result(Session, Nil) {
+  board.own_follows(conn, session.did, subject)
+  |> list.filter(fn(follow) { follow.1 == intent })
+  |> list.try_fold(session, fn(session, follow) {
+    let rkey = repo.rkey_of(follow.0)
+    case pds.delete(session, teaming.nsid_follow, rkey) {
+      Error(_) -> Error(Nil)
+      Ok(session) -> {
+        let _ =
+          log.removed(
+            conn,
+            did: session.did,
+            collection: teaming.nsid_follow,
+            rkey:,
+          )
+        Ok(session)
+      }
+    }
+  })
 }
 
 /// DELETE: delete the member's records with `intent` on the entry `id`
@@ -102,25 +154,7 @@ pub fn withdraw(
   drain(req)
   use session <- signed_in(req, conn, auth)
   use subject <- known(conn, id)
-  let outcome =
-    board.own_follows(conn, session.did, subject)
-    |> list.filter(fn(follow) { follow.1 == intent })
-    |> list.try_fold(session, fn(session, follow) {
-      let rkey = repo.rkey_of(follow.0)
-      case pds.delete(session, teaming.nsid_follow, rkey) {
-        Error(reason) -> Error(reason)
-        Ok(session) -> {
-          let _ =
-            log.removed(
-              conn,
-              did: session.did,
-              collection: teaming.nsid_follow,
-              rkey:,
-            )
-          Ok(session)
-        }
-      }
-    })
+  let outcome = remove(conn, pds, session, subject, intent)
   case outcome {
     Error(_) -> refused(intent)
     Ok(session) -> {

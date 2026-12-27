@@ -1,7 +1,9 @@
-//// The `io.vindor.build.*` records: a good join, link and update decode;
-//// an update over 300 graphemes, a link with a non-URL `url`, and a
-//// subject not on We Could've Built That are refused. The seeded wall
-//// finds all six projects by slug and refuses an unknown one.
+//// The `io.vindor.build.*` records: a good link and update decode; an
+//// update over 300 graphemes, a link with a non-URL `url`, and a subject
+//// not on We Could've Built That are refused. The seeded wall finds all
+//// six projects by slug and refuses an unknown one. "Joining" a build is
+//// an `io.vindor.alternatives.follow` record (`teaming_test.gleam`), not
+//// a record here.
 
 import gleam/dynamic
 import gleam/list
@@ -12,13 +14,6 @@ import vindor_core/atproto/build
 const subject = "https://wecouldhavebuiltthat.github.io/projects/empowersf/"
 
 const created_at = "2026-12-22T10:00:00Z"
-
-fn join_record(subject: String) -> dynamic.Dynamic {
-  dynamic.properties([
-    #(dynamic.string("subject"), dynamic.string(subject)),
-    #(dynamic.string("createdAt"), dynamic.string(created_at)),
-  ])
-}
 
 fn link_record(url: String, title: Option(String)) -> dynamic.Dynamic {
   let fields = [
@@ -40,16 +35,6 @@ fn update_record(text: String) -> dynamic.Dynamic {
     #(dynamic.string("text"), dynamic.string(text)),
     #(dynamic.string("createdAt"), dynamic.string(created_at)),
   ])
-}
-
-pub fn a_join_of_a_wcbt_project_page_reads_test() {
-  assert build.join(join_record(subject))
-    == Ok(build.Join(subject:, created_at:))
-}
-
-pub fn a_join_whose_subject_is_not_on_wcbt_is_refused_test() {
-  assert build.join(join_record("https://example.org/projects/empowersf/"))
-    == Error(Nil)
 }
 
 pub fn a_link_with_a_title_reads_test() {
@@ -112,4 +97,12 @@ pub fn by_slug_refuses_an_unknown_slug_test() {
 
 pub fn subject_of_a_known_slug_matches_its_wall_entry_test() {
   assert build.subject_of("empowersf") == Ok(subject)
+}
+
+pub fn slug_of_a_known_subject_reverses_subject_of_test() {
+  assert build.slug_of(subject) == Ok("empowersf")
+}
+
+pub fn slug_of_an_unknown_subject_is_refused_test() {
+  assert build.slug_of("https://example.org/projects/empowersf/") == Error(Nil)
 }

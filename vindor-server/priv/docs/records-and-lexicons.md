@@ -49,19 +49,19 @@ data that stays open no matter which app wrote it. In practice, for Vindor, that
 > **Being built.** The code is merged, but the open-alternatives pages are hidden in the app
 > for now, and following needs sign-in, which is off on vindor.io.
 
-One record, `follow`, with an `intent` of either `follow` or `team`, pointed at an entry on
-We Could've Built That. It's the same shape `io.vindor.build.join` below reuses.
+One record, `follow`, with an `intent` of `follow`, `team`, or `build` (the build wall below
+uses the same record for "I'm building this" rather than a record of its own).
 
 ## Building in the open: `io.vindor.build.*`
 
 > **Planned.** The lexicons are defined; no server code reads or writes them yet, and there's
 > no `/build` page on vindor.io. See [Build in the open](/docs/build-in-the-open).
 
-- **`join`** — "I'm building this." Deleting it means leaving.
+- "I'm building this" — an `alternatives.follow` record with `intent: "build"`. Deleting it means leaving.
 - **`link`** — a URL you're posting about your build: a repo, an issue, a demo or a doc.
 - **`update`** — a short status note, up to 300 characters.
 
-All three point at the same thing, the URL of the project's page on We Could've Built That,
+All of these point at the same thing, the URL of the project's page on We Could've Built That,
 the same convention `alternatives.follow` uses.
 
 ## Bidding: `io.vindor.bid.*`

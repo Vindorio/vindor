@@ -334,9 +334,14 @@ fn redirect(to: String) -> Response {
 fn arrivals(req: Request, ctx: Context, next: fn() -> Response) -> Response {
   let response = next()
   let page = case wisp.path_segments(req) {
-    [] | ["find"] | ["notices", _] | ["trades", _] | ["build"] | ["build", _] | ["docs"] | ["docs", _] ->
-
-      True
+    []
+    | ["find"]
+    | ["notices", _]
+    | ["trades", _]
+    | ["build"]
+    | ["build", _]
+    | ["docs"]
+    | ["docs", _] -> True
     _ -> False
   }
   let tagged =

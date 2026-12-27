@@ -36,7 +36,8 @@ agreeing to keep showing it.
 ## How builders are credited
 
 The credit trail starts with the records a builder posts in their own repository while
-building in the open (`io.vindor.build.join`, `.link`, `.update` — see
+building in the open (an `io.vindor.alternatives.follow` with `intent: "build"`, plus
+`io.vindor.build.link`, `.update` — see
 [Build in the open](/docs/build-in-the-open)). When a project built this way becomes a real
 contract, the plan is for that same public trail to be the basis for who gets paid for what:
 the work that's visible is the work that gets credited, not a private allocation decided behind
