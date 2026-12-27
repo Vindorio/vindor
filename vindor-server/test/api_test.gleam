@@ -540,6 +540,109 @@ pub fn going_posts_read_back_test() {
   assert list.map(posts, fn(p) { #(p.notice, p.mine) }) == [#(notice, True)]
 }
 
+pub fn an_interest_is_raised_and_withdrawn_test() {
+  let ctx = context("interest")
+  let assert Some(auth) = ctx.atproto
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(Nil) =
+    stand_in.sign_in(
+      conn,
+      auth,
+      "session-alice",
+      "did:plc:alice",
+      "alice.example",
+    )
+  let assert Ok(Nil) =
+    stand_in.sign_in(conn, auth, "session-bob", "did:plc:bob", "bob.example")
+  let _ = sqlight.close(conn)
+  let as_alice = fn(req) {
+    simulate.cookie(req, "vindor_session", "session-alice", wisp.Signed)
+  }
+  let as_bob = fn(req) {
+    simulate.cookie(req, "vindor_session", "session-bob", wisp.Signed)
+  }
+  let going_posts = fn(req) { read(ctx, req, going_api.posts_decoder()) }
+
+  let posted =
+    router.handle(
+      simulate.request(http.Post, "/api/notices/" <> notice <> "/going")
+        |> simulate.json_body(
+          json.object([
+            #("offering", json.string("prime")),
+            #("summary", json.string("Leading this bid.")),
+          ]),
+        )
+        |> as_alice,
+      ctx,
+    )
+  assert posted.status == 200
+
+  let assert [post] = going_posts(get("/api/going") |> as_alice)
+  let uri = post.uri
+  let assert [_, _, did, _, rkey] = string.split(uri, "/")
+
+  let raise_hand = fn(did, rkey, as_fn, extra) {
+    router.handle(
+      simulate.request(
+        http.Post,
+        "/api/going/" <> did <> "/" <> rkey <> "/interest",
+      )
+        |> simulate.json_body(
+          json.object(list.append([#("offering", json.string("sub"))], extra)),
+        )
+        |> as_fn,
+      ctx,
+    )
+  }
+
+  // No such post.
+  assert raise_hand(did, "no-such-rkey", as_bob, []).status == 404
+
+  // Bob raises a hand on alice's post.
+  let res =
+    raise_hand(did, rkey, as_bob, [
+      #("note", json.string("Can bring a fiber crew")),
+    ])
+  assert res.status == 200
+
+  let assert [post] = going_posts(get("/api/going") |> as_alice)
+  assert list.map(post.interested, fn(i) {
+      #(i.did, i.offering, i.note, i.mine)
+    })
+    == [#("did:plc:bob", "sub", Some("Can bring a fiber crew"), False)]
+  let assert [post_for_bob] = going_posts(get("/api/going") |> as_bob)
+  assert list.map(post_for_bob.interested, fn(i) { i.mine }) == [True]
+
+  // Alice can't raise a hand on her own post.
+  assert raise_hand(did, rkey, as_alice, []).status == 400
+
+  // Not signed in.
+  let res =
+    router.handle(
+      simulate.request(
+        http.Post,
+        "/api/going/" <> did <> "/" <> rkey <> "/interest",
+      )
+        |> simulate.json_body(json.object([#("offering", json.string("sub"))])),
+      ctx,
+    )
+  assert res.status == 401
+
+  // Bob withdraws.
+  let withdrawn =
+    router.handle(
+      simulate.request(
+        http.Delete,
+        "/api/going/" <> did <> "/" <> rkey <> "/interest",
+      )
+        |> as_bob,
+      ctx,
+    )
+  assert withdrawn.status == 200
+  let assert [post] = going_posts(get("/api/going") |> as_alice)
+  assert post.interested == []
+}
+
 /// /api/me read with the page's decoder, for a visitor to the public copy
 /// and for a signed-in member. Each answer is read twice, with each default
 /// the page can have, so a renamed "signin" or "can_edit" can't hide behind

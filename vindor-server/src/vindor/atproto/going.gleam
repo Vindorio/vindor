@@ -74,15 +74,30 @@ pub fn list(req: Request, conn: Connection, auth: Option(Auth)) -> Response {
     board.posts(conn, None, Some(now))
     |> list.filter(fn(p) { option.is_some(p.post.notice) })
     |> list.take(most)
+  let interests = board.interests_for(conn, list.map(posts, fn(p) { p.uri }))
   wisp.json_response(
     json.to_string(
-      json.object([#("posts", json.array(posts, post_json(_, me)))]),
+      json.object([
+        #("posts", json.array(posts, post_json(_, me, interests))),
+      ]),
     ),
     200,
   )
 }
 
-fn post_json(p: board.Post, me: Option(String)) -> Json {
+fn post_json(
+  p: board.Post,
+  me: Option(String),
+  interests: List(#(String, board.Interested)),
+) -> Json {
+  let interested =
+    interests
+    |> list.filter_map(fn(pair) {
+      case pair.0 == p.uri {
+        True -> Ok(pair.1)
+        False -> Error(Nil)
+      }
+    })
   json.object([
     #("uri", json.string(p.uri)),
     #(
@@ -100,6 +115,18 @@ fn post_json(p: board.Post, me: Option(String)) -> Json {
     #("summary", json.string(p.post.summary)),
     #("created_at", json.string(p.post.created_at)),
     #("mine", json.bool(me == Some(p.did))),
+    #("interested", json.array(interested, interested_json(_, me))),
+  ])
+}
+
+fn interested_json(i: board.Interested, me: Option(String)) -> Json {
+  json.object([
+    #("did", json.string(i.did)),
+    #("handle", json.nullable(i.handle, json.string)),
+    #("name", json.nullable(i.name, json.string)),
+    #("offering", json.string(i.offering)),
+    #("note", json.nullable(i.note, json.string)),
+    #("mine", json.bool(me == Some(i.did))),
   ])
 }
 

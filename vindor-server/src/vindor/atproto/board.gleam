@@ -505,6 +505,111 @@ pub fn posts(
   |> option.values
 }
 
+/// One looking-for post, found by its own at:// address.
+pub fn post_by_uri(conn: Connection, uri: String) -> Result(Post, Nil) {
+  sqlight.query(
+    "select l.uri, l.did, a.handle, p.name, l.json from net_looking_for l
+     left join net_accounts a on a.did = l.did
+     left join net_profiles p on p.did = l.did
+     where" <> active_only <> "and l.uri = ?",
+    on: conn,
+    with: [sqlight.text(uri)],
+    expecting: {
+      use uri <- decode.field(0, decode.string)
+      use did <- decode.field(1, decode.string)
+      use handle <- decode.field(2, decode.optional(decode.string))
+      use name <- decode.field(3, decode.optional(decode.string))
+      use text <- decode.field(4, decode.string)
+      decode.success(
+        again(text, teaming.looking_for)
+        |> option.map(fn(post) { Post(uri:, did:, handle:, name:, post:) }),
+      )
+    },
+  )
+  |> result.unwrap([])
+  |> option.values
+  |> list.first
+}
+
+/// "I'm in": a member's `io.vindor.teaming.interest` record, with who they
+/// are.
+pub type Interested {
+  Interested(
+    did: String,
+    handle: Option(String),
+    /// Their business name, when they have a profile.
+    name: Option(String),
+    offering: String,
+    note: Option(String),
+  )
+}
+
+/// Every active account's interest on these posts (by at:// address), as
+/// (subject, interest) pairs. A post not among `subjects` — because it is
+/// gone, or simply not asked for — is left out even if someone raised a
+/// hand on it before.
+pub fn interests_for(
+  conn: Connection,
+  subjects: List(String),
+) -> List(#(String, Interested)) {
+  case subjects {
+    [] -> []
+    _ ->
+      sqlight.query(
+        "select i.subject, i.did, a.handle, p.name, i.json from net_interests i
+         left join net_accounts a on a.did = i.did
+         left join net_profiles p on p.did = i.did
+         where" <> active_only <> "and i.subject in (" <> string.join(
+          list.map(subjects, fn(_) { "?" }),
+          ",",
+        ) <> ") order by i.uri desc",
+        on: conn,
+        with: list.map(subjects, sqlight.text),
+        expecting: {
+          use subject <- decode.field(0, decode.string)
+          use did <- decode.field(1, decode.string)
+          use handle <- decode.field(2, decode.optional(decode.string))
+          use name <- decode.field(3, decode.optional(decode.string))
+          use text <- decode.field(4, decode.string)
+          decode.success(
+            again(text, teaming.interest)
+            |> option.map(fn(i) {
+              #(
+                subject,
+                Interested(
+                  did:,
+                  handle:,
+                  name:,
+                  offering: i.offering,
+                  note: i.note,
+                ),
+              )
+            }),
+          )
+        },
+      )
+      |> result.unwrap([])
+      |> option.values
+  }
+}
+
+/// One account's at:// URIs of interest records on one post. Looked up
+/// before a write, so it does not ask whether the account is active.
+pub fn own_interests(
+  conn: Connection,
+  did: String,
+  subject: String,
+) -> List(String) {
+  sqlight.query(
+    "select uri from net_interests where did = ? and subject = ?
+     order by uri desc",
+    on: conn,
+    with: [sqlight.text(did), sqlight.text(subject)],
+    expecting: decode.at([0], decode.string),
+  )
+  |> result.unwrap([])
+}
+
 /// The at:// addresses of the teams forming on a notice, by address.
 pub fn team_uris(conn: Connection, notice: String) -> List(String) {
   sqlight.query("select t.uri from net_teams t

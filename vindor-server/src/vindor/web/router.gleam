@@ -26,6 +26,8 @@
 //// GET  /build, /build/:slug             the build wall: see `vindor/web/build`
 //// POST /build/:slug/{join,leave,links,updates}   a member's build records
 //// GET  /notices/:id                     a notice: why a first-timer has a shot, who is going for it
+//// POST, DELETE /api/going/:did/:rkey/interest   raise a hand on another
+////                                       member's post, or withdraw: see `vindor/atproto/interest`
 //// GET  /trades/:code                    one industry's notices open to small businesses
 //// GET  /docs, /docs/<slug>              the docs: see `vindor/docs` (/docs/tests stays the app's)
 //// GET  /robots.txt, /sitemap.xml, /sitemaps/*   for search engines
@@ -85,6 +87,7 @@ import vindor/atproto/account as atproto
 import vindor/atproto/company
 import vindor/atproto/follow
 import vindor/atproto/going
+import vindor/atproto/interest
 import vindor/candidates
 import vindor/db
 import vindor/docs
@@ -384,6 +387,9 @@ fn public_write(req: Request, path: List(String), ctx: Context) -> Response {
     http.Post, ["company"] -> True
     http.Post, ["notices", _, "going"] | http.Delete, ["notices", _, "going"] ->
       True
+    http.Post, ["going", _, _, "interest"]
+    | http.Delete, ["going", _, _, "interest"]
+    -> True
     http.Post, ["alternatives", _, "follow"]
     | http.Delete, ["alternatives", _, "follow"]
     | http.Post, ["alternatives", _, "team"]
@@ -513,6 +519,18 @@ fn api(req: Request, path: List(String), ctx: Context) -> Response {
     http.Delete, ["notices", id, "going"] ->
       case ctx.atproto {
         option.Some(auth) -> going.withdraw(req, conn, auth, ctx.pds(auth), id)
+        option.None -> error(404, "sign-in is off on this copy")
+      }
+    http.Post, ["going", did, rkey, "interest"] ->
+      case ctx.atproto {
+        option.Some(auth) ->
+          interest.add(req, conn, auth, ctx.pds(auth), did, rkey)
+        option.None -> error(404, "sign-in is off on this copy")
+      }
+    http.Delete, ["going", did, rkey, "interest"] ->
+      case ctx.atproto {
+        option.Some(auth) ->
+          interest.withdraw(req, conn, auth, ctx.pds(auth), did, rkey)
         option.None -> error(404, "sign-in is off on this copy")
       }
     http.Post, ["alternatives", id, "follow" as intent]

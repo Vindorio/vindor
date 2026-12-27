@@ -259,6 +259,30 @@ pub fn looking_for_record(
   )
 }
 
+/// An `io.vindor.teaming.interest` record: "I'm in" on the post at
+/// `subject`, offering `offering`, with an optional `note`.
+pub fn interest_record(
+  subject subject: String,
+  offering offering: String,
+  note note: Option(String),
+  now now: String,
+) -> Json {
+  json.object(
+    list.flatten([
+      [
+        #("$type", json.string(teaming.nsid_interest)),
+        #("subject", json.string(subject)),
+        #("offering", json.string(offering)),
+      ],
+      case note {
+        Some(n) -> [#("note", json.string(string.slice(n, 0, 1000)))]
+        None -> []
+      },
+      [#("createdAt", json.string(now))],
+    ]),
+  )
+}
+
 /// An `io.vindor.alternatives.follow` record: the author follows (`intent`
 /// "follow") or offers to team up on ("team") the entry at `subject`.
 pub fn follow_record(

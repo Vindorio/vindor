@@ -107,6 +107,15 @@ fn looking_for(notice: String, summary: String) -> Json {
   ])
 }
 
+fn interest(subject: String, offering: String) -> Json {
+  json.object([
+    #("$type", json.string(teaming.nsid_interest)),
+    #("subject", json.string(subject)),
+    #("offering", json.string(offering)),
+    #("createdAt", json.string(when)),
+  ])
+}
+
 fn profile_commit(did: String, time_us: Int, name: String) -> String {
   commit(
     did,
@@ -422,6 +431,122 @@ pub fn an_expired_looking_for_post_is_not_returned_test() {
     list.map(posts, fn(p) { p.post.summary })
     |> list.sort(string.compare)
   assert summaries == ["Future crew", "Permanent crew"]
+}
+
+// --- interests -------------------------------------------------------------------------
+
+pub fn an_interest_shows_for_its_post_and_withdrawing_removes_it_test() {
+  let conn = fresh_db()
+  append(conn, profile_commit(alice, 100, "Alice Cabling LLC"))
+  append(
+    conn,
+    commit(
+      alice,
+      110,
+      "create",
+      teaming.nsid_looking_for,
+      "3ka",
+      Some(looking_for("NOTICE1", "Fiber crew, bonded")),
+    ),
+  )
+  let post_uri = "at://" <> alice <> "/" <> teaming.nsid_looking_for <> "/3ka"
+  append(conn, identity_event(bob, 115, "bob.example"))
+  append(
+    conn,
+    commit(
+      bob,
+      120,
+      "create",
+      teaming.nsid_interest,
+      "3ki",
+      Some(interest(post_uri, "prime")),
+    ),
+  )
+  assert board.interests_for(conn, [post_uri])
+    == [
+      #(
+        post_uri,
+        board.Interested(
+          did: bob,
+          handle: Some("bob.example"),
+          name: None,
+          offering: "prime",
+          note: None,
+        ),
+      ),
+    ]
+  assert board.own_interests(conn, bob, post_uri)
+    == ["at://" <> bob <> "/" <> teaming.nsid_interest <> "/3ki"]
+  append(conn, commit(bob, 130, "delete", teaming.nsid_interest, "3ki", None))
+  assert board.interests_for(conn, [post_uri]) == []
+  assert board.own_interests(conn, bob, post_uri) == []
+}
+
+pub fn an_interest_on_a_deleted_post_is_not_returned_test() {
+  let conn = fresh_db()
+  append(
+    conn,
+    commit(
+      alice,
+      100,
+      "create",
+      teaming.nsid_looking_for,
+      "3ka",
+      Some(looking_for("NOTICE1", "Fiber crew")),
+    ),
+  )
+  let post_uri = "at://" <> alice <> "/" <> teaming.nsid_looking_for <> "/3ka"
+  append(
+    conn,
+    commit(
+      bob,
+      110,
+      "create",
+      teaming.nsid_interest,
+      "3ki",
+      Some(interest(post_uri, "sub")),
+    ),
+  )
+  assert board.interests_for(conn, [post_uri]) != []
+  append(
+    conn,
+    commit(alice, 120, "delete", teaming.nsid_looking_for, "3ka", None),
+  )
+  // The post is gone, but its own interest row is not: only a reader
+  // asking about posts still on the board leaves it out.
+  assert board.interests_for(conn, [post_uri]) != []
+  let live = list.map(board.posts(conn, None, None), fn(p) { p.uri })
+  assert board.interests_for(conn, live) == []
+}
+
+pub fn an_inactive_members_interest_is_hidden_test() {
+  let conn = fresh_db()
+  append(
+    conn,
+    commit(
+      alice,
+      100,
+      "create",
+      teaming.nsid_looking_for,
+      "3ka",
+      Some(looking_for("NOTICE1", "Fiber crew")),
+    ),
+  )
+  let post_uri = "at://" <> alice <> "/" <> teaming.nsid_looking_for <> "/3ka"
+  append(
+    conn,
+    commit(
+      bob,
+      110,
+      "create",
+      teaming.nsid_interest,
+      "3ki",
+      Some(interest(post_uri, "sub")),
+    ),
+  )
+  assert board.interests_for(conn, [post_uri]) != []
+  append(conn, account_event(bob, 120, False))
+  assert board.interests_for(conn, [post_uri]) == []
 }
 
 // --- accounts ------------------------------------------------------------------------
