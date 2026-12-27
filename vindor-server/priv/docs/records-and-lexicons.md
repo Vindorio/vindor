@@ -1,6 +1,6 @@
 title: Records and lexicons
-description: What each io.vindor.* record type is, who writes it, and where each one stands — live, being built, or only planned.
-status: mixed
+description: What each io.vindor.* record type is, who writes it, and where each one stands.
+status: live
 ---
 Every Vindor record type is a lexicon: a schema with an ID like `io.vindor.teaming.profile`,
 published in the open under `lexicons/io/vindor/` in Vindor's own repository. That naming is
@@ -22,11 +22,35 @@ data that stays open no matter which app wrote it. In practice, for Vindor, that
   account to a different server, the record moves with it. Vindor loses nothing by someone
   leaving, because Vindor never held the record to begin with.
 
+## How a record type gets here
+
+Every record type follows the same five steps, written down in
+[CONTRIBUTING.md, "Adding a record type"](https://github.com/Vindorio/vindor/blob/main/CONTRIBUTING.md):
+the lexicon and its decoder; the states it can put an account in, folded into the board; the
+actions that write it; the query that reads it back; the page that shows every state and offers
+every action. A type is not "live" until all five exist, with a test on each.
+
+Step zero, before any of that, is to reuse: check `app.bsky.*`, `com.atproto.*` and
+`community.lexicon.*` first. An existing record is used only if its subject type fits, its
+fields carry everything Vindor needs to query on, and showing it in a Bluesky client would not
+mislead anyone. For today's types the verdicts were:
+
+| Record | Verdict | Why |
+|---|---|---|
+| `teaming.profile` | keep | `app.bsky.actor.profile` has only name, bio and avatar: no NAICS, UEI, certifications or states |
+| `teaming.lookingFor` | keep | a `feed.post` would lose role, notice reference and expiry, the fields everything queries on |
+| `teaming.interest` | keep | a `feed.like` loses role and note, and would show wrongly in Bluesky clients |
+| `teaming.team` | keep | `graph.list` plus `listitem` has no status, notice or roles, and reads as a Bluesky curation list |
+| `teaming.membership` | keep | two-sided consent is how the protocol works: you can only write your own repository |
+| `alternatives.follow` | keep | `app.bsky.graph.follow` needs a DID as subject; a page is not an account, and it would pollute a member's Bluesky follows |
+| `build.join` | **folded into `alternatives.follow`** | same shape (a URL and a date); it is now a follow with `intent: "build"` |
+| `build.link` | keep | `bookmarks.bookmark` holds one subject; a link needs two URIs and a kind |
+| `build.update` | keep | a `feed.post` would need the `app.bsky.feed.post` scope and mean reading every post a member makes |
+
 ## Teaming: `io.vindor.teaming.*`
 
-> **Being built.** The code that writes and reads them is merged, but sign-in is off on
-> vindor.io, so nobody can write one there yet. The public queries that read them back work and
-> answer with empty lists for now.
+> **Built end to end.** Writing, reading and the page all work and are tested; the one thing
+> left is sign-in, which is off on vindor.io, so nobody can write one there yet.
 
 - **`profile`** — your company's capabilities, NAICS codes, certifications, states you can
   perform in, your UEI if registered, and whether you've won a federal contract before. One
@@ -43,21 +67,25 @@ data that stays open no matter which app wrote it. In practice, for Vindor, that
   confirms it — the lead can't just claim you. The page shows each listed member as "invited"
   until their own `membership` record lands, then "confirmed"; the lead can move the team
   through its statuses, and a listed member can accept their place or leave.
+- **Notifications** are a query, not a record type: interest raised on your own `lookingFor`
+  posts, a team that lists you with no `membership` of your own yet, and a `membership`
+  confirming your place on a team you lead, read straight off the board tables above. There
+  is nothing of its own to write or store.
 
 ## Open alternatives: `io.vindor.alternatives.follow`
 
-> **Being built.** The code is merged, but the open-alternatives pages are hidden in the app
-> for now, and following needs sign-in, which is off on vindor.io.
+> **Built end to end.** Writing, reading and the page all work and are tested; the one thing
+> left is sign-in, which is off on vindor.io, so nobody can write one there yet.
 
-One record, `follow`, with an `intent` of `follow`, `team`, or `build` (the build wall below
-uses the same record for "I'm building this" rather than a record of its own).
+One record, `follow`, with an `intent` of `follow`, `team`, or `build`. The build intent
+below uses the same record rather than a separate type.
 
 ## Building in the open: `io.vindor.build.*`
 
-> **Planned.** The lexicons are defined; no server code reads or writes them yet, and there's
-> no `/build` page on vindor.io. See [Build in the open](/docs/build-in-the-open).
+> **Built end to end.** Writing, reading and the page all work and are tested; the one thing
+> left is sign-in, which is off on vindor.io, so nobody can write one there yet.
 
-- "I'm building this" — an `alternatives.follow` record with `intent: "build"`. Deleting it means leaving.
+- "I'm building this" — an `alternatives.follow` record with `intent: "build"`. Deleting it means leaving. This replaced `build.join`, which had the same shape.
 - **`link`** — a URL you're posting about your build: a repo, an issue, a demo or a doc.
 - **`update`** — a short status note, up to 300 characters.
 
