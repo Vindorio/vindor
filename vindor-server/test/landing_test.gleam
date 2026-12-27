@@ -73,19 +73,24 @@ pub fn signed_out_home_shows_the_overview_test() {
   assert status == 200
   assert string.contains(
     page,
-    "SAM.gov tells you a contract exists. Vindor tells you whether to bid, team up or pass.",
+    "SAM.gov tells you a contract exists. Vindor tells you whether to bid, team up or pass, and names the partner.",
   )
+  assert string.contains(page, "The people can work for the people.")
   assert string.contains(page, "<meta property=\"og:title\"")
   assert string.contains(page, "<link rel=\"canonical\"")
   assert string.contains(page, "/assets/logo.svg")
   assert string.contains(page, "<b>1</b> open federal contracts")
-  assert string.contains(page, "From notice to decision")
+  assert string.contains(page, "Start here")
   assert string.contains(
     page,
     "Structured cabling and fiber for a federal building",
   )
   assert string.contains(page, "href=\"/notices/landing-open-notice\"")
   assert string.contains(page, "Questions")
+  assert string.contains(page, "href=\"/docs\"")
+  assert string.contains(page, "href=\"/docs/tests\"")
+  assert string.contains(page, "id=\"account\"")
+  assert !string.contains(page, "/stats")
   assert !string.contains(page, "$")
 }
 
@@ -131,5 +136,4 @@ pub fn with_sign_in_off_home_says_accounts_open_soon_test() {
   assert status == 200
   assert string.contains(page, "Company accounts open on vindor.io soon.")
   assert !string.contains(page, "prompt")
-  assert string.contains(page, "Opening soon")
 }

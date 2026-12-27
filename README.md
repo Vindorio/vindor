@@ -4,6 +4,8 @@ Vindor helps a small business find the government contracts it can win and the p
 them with. It is written in Gleam and is open source under the Apache-2.0 licence. Where it is
 going is in [docs/roadmap.md](docs/roadmap.md).
 
+New here to help? Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
 It does six things, and has a Monitor screen to watch the first three:
 
 1. **Matches.** You describe a business. [Jev](https://docs.typesafe.ai) decides which open
@@ -64,6 +66,7 @@ email to files in its data folder and sends nothing. Vindor's settings default t
 | `make vendor-ui` | Copy ui_system's source to `vindor-web/vendor/ui_system` (committed); run it after updating ui_system |
 | `make key` | Save the Jev key on the clipboard to `.env`, after checking it works |
 | `make eval` | Score the rules, and Jev, against the golden set |
+| `make eval-cases` | Update the test cases shown at `/docs/tests` from the last eval |
 | `make data` | Rebuild the contract list from SAM.gov's public file, then reset |
 | `make reset` | Delete the database: profile, vectors, Jev's cached answers and the event log |
 | `make pull` | Download today's SAM.gov file (about 240 MB) and list every open notice |
@@ -451,8 +454,24 @@ read at the source) is listed on `/stats/review` with how it ended up:
   A notice is open while SAM.gov lists it and its deadline has not passed. The sample's
   deadlines are real, so it thins out with time (the last closes in 2031): when Matches says
   "No open notices", `make data` fetches a new sample and `make pull` today's full list.
-- `vindor-server/priv/seed/partners.jsonl`: 12 made-up businesses.
+- `vindor-server/priv/seed/partners.jsonl`: 12 made-up businesses,
+  for a copy on your own computer. The public site leaves them out.
   The first one, Ridgeline IT Solutions, is your profile until you edit it.
+
+## Describing your business
+
+The pop-up behind "Write it with live feedback" (`vindor-web/src/describe.gleam`) checks the text
+each time you pause (`POST /api/look`). It asks Jev nothing, logs nothing and stores nothing.
+
+- **The bar** counts the words you typed that the 12 closest notices use, and rarer words count for
+  more (`vindor_core/describe.gleam`). It is not similarity: "a passionate leader in innovative
+  solutions" is similar to every notice, so similarity would reward it. Fewer than three matching
+  words never count in full.
+- **Your map** draws those same 12 notices. Closer to the middle is more similar; a line joins a
+  notice to the two here most like it.
+- **Companies** (`POST /api/look/companies`) come from the contract graph, and need it loaded.
+
+The search reads what you do and your NAICS codes, not your business's name.
 
 ## The public site
 
@@ -466,7 +485,9 @@ once the new ones are set.
 | Setting | What it does |
 |---|---|
 | `PORT` | Set by the host. With it the server listens on `0.0.0.0` (`VINDOR_HOST` overrides) |
-| `VINDOR_READONLY=1` | Every `/api` request other than GET answers 403, the page hides every button that writes or asks Jev, and Jev is never asked, whatever key is set. The one exception, when sign-in is on: a signed-in member may save and publish their own profile |
+| `VINDOR_READONLY=1` | Every `/api` request other than GET answers 403, the page hides every button that writes. Matches ask Jev when `TYPESAFE_API_KEY` is set, up to `VINDOR_JEV_DAILY` questions a day. The one exception, when sign-in is on: a signed-in member may save and publish their own profile |
+| `TYPESAFE_API_KEY` | The Jev key. Without it the rules decide every match. Set it as a secret on the host, never in a file here |
+| `VINDOR_JEV_DAILY` | The most questions Jev is asked in a day (UTC), 5,000 on the public copy unless set; one new business asks 12, and an answer from the cache is free. After that the rules decide until the next day. `0` turns Jev off. A copy on your own computer has no limit unless you set one |
 | `VINDOR_DAILY_REFRESH=1` | At 06:15 New York time the server runs `scripts/pull-notices.sh`, the ingest and the Stats pull, each in its own process. A failure shows on the `refresh` health check and in the feed; it never stops the server. On an empty volume the first run starts at boot. `VINDOR_REFRESH_ON_BOOT=1` runs it at every boot |
 | `VINDOR_OUTREACH_DATABASE_URL` | The outreach sender's Postgres. `/unsubscribe/<token>` (GET, or POST for one-click) looks the token up as the old portal did and adds the address to `email_suppressions`. This only works with Vindor's own outreach database, which is not part of this repo; anyone else leaves it unset, and the page says to try again later |
 | `VINDOR_DB`, `VINDOR_STATS_DB`, `VINDOR_NOTICES`, `VINDOR_SCRIPTS` | Where the data and scripts are; the image points them at `/data` and `/app/scripts` |
@@ -479,7 +500,8 @@ docker run -p 8080:8080 -e PORT=8080 -e VINDOR_READONLY=1 -v vindor-data:/data v
 
 ## What leaves this computer
 
-Calls to `api.typesafe.ai`: your profile, one notice and four partner profiles per call.
+Calls to `api.typesafe.ai`: your profile, one notice and four partner profiles per call. On the
+public site that is the profile a visitor typed in; the event log leaves out its name.
 `make stats-suggest` also calls it, once for each group of matching names: the registered
 company name from USAspending (a public record) and nothing else. And,
 only when `RESEND_API_KEY` and `VINDOR_ALERT_TO` are both set, the alert email to
@@ -624,7 +646,8 @@ scripts/browser.py shot http://127.0.0.1:3000/find find.png   # one picture of a
 ```
 
 What it cannot check: the hosted rookery, and the public PLC directory. Locally rookery keeps
-identities in a stand-in directory of its own.
+identities in a stand-in directory of its own. The check no longer visits `/stats` via the homepage,
+as that link has been removed from the landing page.
 
 One step works around rookery: its sign-in page sends `Referrer-Policy: no-referrer`, so a
 browser posts its forms with `Origin: null`, and rookery refuses that. The check sets the page's
@@ -851,6 +874,9 @@ searches found 95% and 90%. A search takes 0.1 to 0.4 seconds. To run the check 
 by the md5 of the description, and `/vectors/notice.jsonl` is every open notice's. The first
 line of each is the recipe that made them. [docs/vectors.md](docs/vectors.md) says how to
 download them and how to make the same ones from the public files and the open model.
+
+**The short way to host it:** `make graph-publish` packs the graph, puts it on this repo's GitHub
+releases and prints the `fly secrets set` command to run.
 
 **A host too small to build it fetches it.** `make graph-pack` writes `data/graph.db.gz`
 (381 MB) and prints its sha256. Put the file at any address the host can reach and set `VINDOR_GRAPH_URL`

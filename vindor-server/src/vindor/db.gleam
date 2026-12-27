@@ -52,6 +52,10 @@ create table if not exists vectors (
   primary key (kind, id));
 create table if not exists jev_cache (
   key text primary key, response text not null, created_at text not null default (datetime('now')));
+-- How many questions Jev was asked each day (UTC), for the daily limit. Kept
+-- apart from `events`, which drops its oldest rows on a busy day.
+create table if not exists jev_days (
+  day text primary key, questions integer not null);
 create table if not exists health (
   id integer primary key autoincrement,
   at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
@@ -514,6 +518,22 @@ pub fn drop_network_partner(conn: Connection, did: String) -> Nil {
   drop_partner_vector(conn, did)
 }
 
+/// Take the made-up sample out, vectors and all, and say how many went. The
+/// public copy does this: a visitor must never be told to team up with a
+/// business that does not exist.
+pub fn drop_sample_partners(conn: Connection) -> Int {
+  let sample =
+    sqlight.query(
+      "delete from partners where source = 'seed' returning did",
+      on: conn,
+      with: [],
+      expecting: decode.at([0], decode.string),
+    )
+    |> result.unwrap([])
+  list.each(sample, drop_partner_vector(conn, _))
+  list.length(sample)
+}
+
 fn drop_partner_vector(conn: Connection, did: String) -> Nil {
   let _ =
     sqlight.query(
@@ -679,6 +699,14 @@ pub fn contract_text(c: Contract) -> String {
 
 pub fn partner_text(p: Partner) -> String {
   [p.name, p.capabilities, "NAICS " <> string.join(p.naics, " ")]
+  |> string.join(". ")
+}
+
+/// What is embedded for the business the matches are for: the work and its
+/// codes. Not its name, which says nothing about the work and would count as
+/// much as any other word.
+pub fn profile_text(p: Partner) -> String {
+  [p.capabilities, "NAICS " <> string.join(p.naics, " ")]
   |> string.join(". ")
 }
 
@@ -926,6 +954,30 @@ pub fn events_of(conn: Connection, kind: String) -> List(Event) {
   sqlight.query("select " <> event_columns <> " from events where kind = ?
      order by id desc", on: conn, with: [sqlight.text(kind)], expecting: event_row())
   |> result.unwrap([])
+}
+
+/// Count one question sent to Jev today. An answer from the cache is free and
+/// is not counted.
+pub fn count_jev_question(conn: Connection) -> Nil {
+  let _ =
+    sqlight.exec(
+      "insert into jev_days (day, questions) values (date('now'), 1)
+       on conflict (day) do update set questions = questions + 1",
+      conn,
+    )
+  Nil
+}
+
+/// How many questions Jev was asked today (UTC). An error when the count
+/// cannot be read, so a limit can stop instead of guessing 0.
+pub fn jev_questions_today(conn: Connection) -> Result(Int, sqlight.Error) {
+  sqlight.query(
+    "select coalesce(sum(questions), 0) from jev_days where day = date('now')",
+    on: conn,
+    with: [],
+    expecting: decode.at([0], decode.int),
+  )
+  |> result.map(fn(rows) { list.first(rows) |> result.unwrap(0) })
 }
 
 /// Forget Jev's cached answers. Returns how many there were.
@@ -1192,6 +1244,45 @@ pub fn contract_blobs(
       use vec <- decode.field(1, decode.bit_array)
       decode.success(#(id, vec))
     },
+  )
+  |> result.unwrap([])
+}
+
+/// The stored vectors of these contracts.
+pub fn contract_blobs_by_ids(
+  conn: Connection,
+  ids: List(String),
+) -> List(#(String, BitArray)) {
+  sqlight.query(
+    "select id, vec from vectors
+     where kind = 'contract' and recipe = ?1
+       and id in (select value from json_each(?2))",
+    on: conn,
+    with: [
+      sqlight.text(vectors.recipe),
+      sqlight.text(json.array(ids, json.string) |> json.to_string),
+    ],
+    expecting: {
+      use id <- decode.field(0, decode.string)
+      use vec <- decode.field(1, decode.bit_array)
+      decode.success(#(id, vec))
+    },
+  )
+  |> result.unwrap([])
+}
+
+/// Up to `most` open contracts, the same ones until the open list changes.
+/// Ids are random, so their order is as good as a shuffle.
+pub fn contract_sample(
+  conn: Connection,
+  today: String,
+  most: Int,
+) -> List(Contract) {
+  sqlight.query(
+    "select * from contracts c where " <> is_open <> " order by c.id limit ?",
+    on: conn,
+    with: [sqlight.text(today), sqlight.int(most)],
+    expecting: contract_row(),
   )
   |> result.unwrap([])
 }

@@ -19,7 +19,7 @@ import gleam/httpc
 import gleam/int
 import gleam/json.{type Json}
 import gleam/list
-import gleam/option.{type Option}
+import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import gleam/time/duration
@@ -53,6 +53,31 @@ pub fn env_key() -> Option(String) {
     }
   })
   |> option.from_result
+}
+
+/// The key, while today's limit has room (`config.jev_daily`). `None` once the
+/// limit is reached, so the rules decide until the next day (UTC). A run that
+/// has started finishes, so a day can end a few questions over.
+pub fn key_within(
+  key: Option(String),
+  most: Option(Int),
+  db_path: String,
+) -> Option(String) {
+  case key, most {
+    Some(_), Some(most) -> {
+      let asked = {
+        use conn <- result.try(db.open(db_path))
+        let asked = db.jev_questions_today(conn)
+        let _ = sqlight.close(conn)
+        asked
+      }
+      case asked {
+        Ok(asked) if asked < most -> key
+        _ -> None
+      }
+    }
+    _, _ -> key
+  }
 }
 
 pub type Question {
@@ -159,6 +184,8 @@ pub fn ask(
   {
     Ok(reply) -> #(True, Ok(reply))
     Error(Nil) -> #(False, {
+      // Counted before the answer: a call that fails may still be billed.
+      db.count_jev_question(conn)
       use text <- result.try(post(key, body, 4, 1000))
       use reply <- result.try(parse_reply(text))
       db.cache(conn, cache_key, text)
@@ -226,6 +253,7 @@ pub fn ping(conn: Connection, key: String) -> Result(Reply, JevError) {
       #("ping", Noul("The text mentions a colour.")),
     ])
   let started = timestamp.system_time()
+  db.count_jev_question(conn)
   let result = post(key, body, 1, 0) |> result.try(parse_reply)
   log(conn, "Ping", False, since_ms(started), result)
   result

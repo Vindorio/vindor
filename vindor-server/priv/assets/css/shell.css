@@ -192,9 +192,8 @@ textarea { resize: vertical; }
 
 /* --- Narrow screens --------------------------------------------------------- */
 
-/* A phone: one column. The sections become wrapped rows of links under the
-   bar (no group labels, nothing scrolled out of sight), and Stats shows only
-   its Overview until you are in it. */
+/* A phone: one column. The sections become a row of links under the bar (no
+   group labels, nothing scrolled out of sight). */
 @media (max-width: 760px) {
   .shell {
     grid-template-columns: minmax(0, 1fr);
@@ -219,7 +218,6 @@ textarea { resize: vertical; }
   .shell-group li { list-style: none; }
   .shell-group-label { display: none; }
   .shell-link { padding: 4px 10px; }
-  .shell:not(.in-stats) .shell-group-stats li:not(:first-child) { display: none; }
   .shell-main { padding: var(--ui-space-xl) var(--ui-space-md) 48px; }
   .shell .page-title { font-size: var(--ui-text-3xl); }
   .shell .page-lede { font-size: var(--ui-text-md); }

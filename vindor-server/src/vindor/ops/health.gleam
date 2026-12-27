@@ -211,7 +211,10 @@ fn vector_table(conn: Connection) -> #(String, String) {
 /// to test it for real.
 fn jev(conn: Connection, live: Bool) -> #(String, String) {
   case live, db.events_of(conn, "jev") {
-    False, _ -> #("off", "no key; matches use the rules")
+    False, _ -> #(
+      "off",
+      "no key, or today's limit is reached; matches use the rules",
+    )
     True, [] -> #("ok", "key set, no calls yet")
     True, [last, ..] ->
       case last.ok {

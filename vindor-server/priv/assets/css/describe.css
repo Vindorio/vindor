@@ -1,0 +1,66 @@
+/* The description pop-up (describe.gleam): the text on top, tabs under it, and
+   a bar that stays at the bottom while the middle scrolls. */
+
+.describe-open { margin-top: calc(-1 * var(--ui-space-sm)); align-self: flex-start; }
+
+.describe > .ui-dialog { padding: 0; gap: 0; overflow: hidden; height: min(80vh, 760px); }
+.describe .ui-dialog-header { padding: var(--ui-space-lg) var(--ui-space-xl) var(--ui-space-sm); }
+.describe-top { flex: none; padding: 4px var(--ui-space-xl) var(--ui-space-xs); }
+.describe-top textarea { display: block; width: 100%; resize: none; }
+.describe-body {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: var(--ui-space-md);
+  padding: 0 var(--ui-space-xl) var(--ui-space-lg);
+}
+.describe-body > * { flex: none; }
+
+.describe-bar {
+  flex: none; display: grid; grid-template-columns: 1fr auto; align-items: center;
+  gap: var(--ui-space-sm) var(--ui-space-lg);
+  padding: var(--ui-space-md) var(--ui-space-xl);
+  border-top: 1px solid var(--ui-border-strong); background: var(--ui-surface);
+}
+.describe-bar-words { display: flex; flex-direction: column; font-size: var(--ui-text-sm); line-height: var(--ui-leading-snug); color: var(--ui-ink-2); min-height: 4.1em; }
+.describe-bar-words strong { color: var(--ui-ink); font-size: var(--ui-text-md); }
+.describe-bar .ui-meter { grid-column: 1 / -1; grid-row: 2; width: 100%; max-width: none; }
+.describe-waiting { opacity: .65; }
+
+.describe-tab { display: flex; flex-direction: column; gap: var(--ui-space-md); padding-top: 0; }
+.describe-tab p { margin: 0; }
+.describe-heading { font-weight: var(--ui-weight-semibold); color: var(--ui-ink); }
+.describe-none { padding: var(--ui-space-md) var(--ui-space-lg); border: 1px solid var(--ui-warning-200); background: var(--ui-warning-25); color: var(--ui-ink-2); }
+.describe-words { display: flex; flex-direction: column; gap: var(--ui-space-md); }
+.describe-chips { display: flex; flex-wrap: wrap; gap: var(--ui-space-xs); margin: var(--ui-space-xs) 0 0; padding: 0; list-style: none; }
+.describe-chips li { padding: 2px 8px; border: 1px solid var(--ui-border); font-size: var(--ui-text-sm); }
+.describe-chips .describe-hit { border-color: var(--ui-success-200); background: var(--ui-success-25); color: var(--ui-ink); }
+.describe-chips .describe-hit span { color: var(--ui-ink-2); }
+.describe-chips .describe-miss { border-style: dashed; color: var(--ui-ink-2); }
+.describe-steps { margin: 0; padding-left: 22px; }
+.describe-example { padding-left: var(--ui-space-md); border-left: 3px solid var(--ui-border-strong); color: var(--ui-ink-2); }
+
+/* The map */
+.describe-map { display: block; width: 100%; max-width: 400px; margin: 0 auto; }
+.describe-map text { text-anchor: middle; font-family: var(--ui-font-sans, inherit); font-size: 14px; font-weight: 600; pointer-events: none; }
+.describe-line { stroke: var(--ui-border-strong); stroke-width: 1.5; }
+.describe-line-picked { stroke: var(--ui-primary-500); stroke-width: 2.5; }
+.describe-you circle { fill: var(--ui-ink); }
+.describe-you text { fill: var(--ui-surface); }
+.describe-dot { cursor: pointer; outline: none; }
+.describe-touch { fill: transparent; }
+.describe-face { fill: var(--ui-surface); stroke: var(--ui-primary-600); stroke-width: 2; }
+.describe-dot text { fill: var(--ui-ink); }
+.describe-dot-picked .describe-face { fill: var(--ui-primary-600); }
+.describe-dot-picked text { fill: var(--ui-surface); }
+.describe-dot:focus-visible .describe-touch { stroke: var(--ui-ink); stroke-width: 2; }
+.describe-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.describe-notice { min-height: 8.4em; display: flex; flex-direction: column; gap: var(--ui-space-2xs, 4px); padding: var(--ui-space-md) var(--ui-space-lg); border: 1px solid var(--ui-border); background: var(--ui-surface-2); }
+
+.describe-companies { display: grid; gap: var(--ui-space-sm); margin: var(--ui-space-xs) 0 0; padding: 0; list-style: none; }
+.describe-companies li { display: flex; flex-direction: column; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .describe-dot { transition: transform 350ms var(--ui-ease, ease); }
+}
+@media (max-width: 640px) {
+  .describe > .ui-dialog { height: 92dvh; max-height: 92dvh; }
+}

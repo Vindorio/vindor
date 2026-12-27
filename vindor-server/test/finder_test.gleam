@@ -661,10 +661,6 @@ pub fn a_trade_page_sits_in_the_app_frame_under_the_finder_test() {
   assert status == 200
   assert string.contains(page, "<div class=\"shell\"")
   assert string.contains(page, "class=\"page-head\"")
-  assert string.contains(
-    page,
-    "<a class=\"shell-link\" href=\"/find\" aria-current=\"page\">First-timer finder</a>",
-  )
   assert !string.contains(page, "<script")
 }
 

@@ -1,7 +1,9 @@
 # vindor.io opens on an overview page
 
-Status: built on branch `t485-landing` 2026-12-24; tests and browser check (41 steps) pass; not merged or deployed yet · Epic: `T485` · Roadmap:
-`docs/roadmap.md`
+Status: `T485` shipped — merged to `main` (commit `773c490`) and deployed, tests and browser check
+(41 steps) passing. This document is now being revised by `T496` for a new homepage design, built
+on the atproto.com structure (hero, live band, feature grid) rather than the old portal's layout
+· Roadmap: `docs/roadmap.md`
 
 ## Why
 
@@ -30,52 +32,79 @@ on your own computer:
   The account buttons render only when `ctx.atproto` is `Some`. Otherwise the page shows the
   fallback buttons and the line "Company accounts open on vindor.io soon."
 - No price, rate, trial or dollar figure, anywhere. The showcase shows no award amount.
-- No GitHub link to Vindor and no "Is it open source?" answer until `Vindorio/vindor-gleam` is
-  public. Rookery's repo is public and may be linked.
+
+## Decisions (owner, 2026-12-26)
+
+1. This design replaces `/` outright. T485's page (hero + three-point list + six single-column
+   bands) is superseded, not kept alongside the new one.
+2. The feature grid links only to pages that already exist: `/matches`, `/find`, `/docs`,
+   `/docs/tests`, the in-page account section (`#account`), and the Vindor repo on GitHub. No new
+   docs system is built for this page.
+3. Stats is dropped from this page entirely — out of the top bar, the feature grid and the FAQ.
+   It keeps working everywhere else in the app (`/stats` is untouched).
+4. The visual style borrows atproto.com's structure — hero band, a live stats band, a feature
+   grid, an account/identity section, FAQ — not its skin. Colors, type and components stay
+   Vindor's own ui_system look (square corners, the existing token set); nothing is copied from
+   Bluesky's navy/yellow palette or its dotted-globe graphic.
+5. "The People Can Work for the People" (an essay kept outside this repo) is background for this
+   page's tone and framing only. It is not being finished or published as part of this work.
+6. The repo (`https://github.com/Vindorio/vindor`) is public as of this revision (verified
+   2026-12-26: a signed-out request to it returns 200), so the old gate on linking it or
+   answering "Is it open source?" no longer applies — both are back on the page.
 
 ## Page
 
 Headings are sentence case. Eyebrows are mono uppercase. Copy below is final; the builder
-copies it as written.
+copies it as written. The page is built by `vindor-server/src/vindor/web/landing.gleam`.
 
 ### Top bar
 
-Brand "Vindor" (links to `/`) · Matches (`/matches`) · Finder (`/find`) · Stats (`/stats`) ·
+Brand "Vindor" (links to `/`) · Docs (`/docs`) · Matches (`/matches`) · Finder (`/find`) ·
 then, when sign-in is on: **Sign in** (link to `/oauth/login?return_to=/matches`)
 and the button **Create your company's account**.
 
 ### 1. Hero
 
-Eyebrow: `FEDERAL CONTRACTS FOR SMALL BUSINESSES`
+Eyebrow: `VINDOR · OPEN SOURCE · ON AT PROTOCOL`
 
-H1: **SAM.gov tells you a contract exists. Vindor tells you whether to bid, team up or pass.**
+H1: **The people can work for the people.**
 
-Subhead: Vindor reads every open federal notice against your business, says whether you could
-win it alone or with a partner, and names the partner.
+Subhead: SAM.gov tells you a contract exists. Vindor tells you whether to bid, team up or pass,
+and names the partner. Your company's record stays in an account you own.
 
-Three points:
-- **Find it early.** Sources-sought notices show up before the solicitation does. Vindor keeps
-  them with the rest.
-- **Bring the right partner.** When you can't do it alone, Vindor shows who has the
-  certifications and the past work to team with.
-- **Own your records.** Your company profile lives in an account your company owns, on the
-  open AT Protocol network.
-
-Buttons, sign-in on: **Create your company's account** (GET `/oauth/login`, `prompt=create`,
-`return_to=/welcome`) · **See today's matches** (`/matches`).
-
-Buttons, sign-in off: **See today's matches** (`/matches`) · **Find contracts you can win**
-(`/find`). Under them: "Company accounts open on vindor.io soon."
+Buttons: **Read the docs** (`/docs`) · **See today's matches** (`/matches`).
 
 ### 2. Live band
 
-`<N> open federal contracts · <N> partners · updated every morning at 06:15 New York time`
+`<N> open federal contracts   <N> partners   06:15 new file every morning, New York time`
 
 `N` comes from `db.open_contracts(conn, today)` and `db.count(conn, "partners")`, with
 thousands separators. If the count of open contracts is 0, the band reads "The first file of
 the day is loading." and leaves the numbers out.
 
-### 3. One notice, in full
+### 3. Feature grid
+
+H2: **Start here**
+
+Six cards in a two-column grid, each an icon, a title and a one-liner, linking out:
+
+1. **Matches** (`/matches`): prime, team or pass for each notice, with the partner to bring.
+2. **First-timer finder** (`/find`): notices a business with no federal awards can still win,
+   and what to check first.
+3. **How a match is decided** (`/docs`): five questions, one rank, and the places it can
+   mislead you.
+4. **Test cases** (`/docs/tests`): every test Jev is checked against, including the ones it
+   gets wrong.
+5. **Your company's account** (`#account`, the in-page account section): your profile and bid
+   records, in an account you own.
+6. **The code** (`https://github.com/Vindorio/vindor`): Apache-2.0. Run it on your computer,
+   change it, or fork it.
+
+Every link is to a page that already exists today — nothing here depends on a new docs system
+being built. Line under the grid: "Pursuits and the daily alert run on your own copy of
+Vindor."
+
+### 4. One notice, in full
 
 Eyebrow: `TODAY'S FILE`
 
@@ -91,29 +120,24 @@ two). Button: **Read the whole notice** (`/notices/<id>`).
 Source: the first result of `finder.find` with no words and no codes. If there is none, the
 section is left out.
 
-### 4. How it works
-
-H2: **From notice to decision**
-
-Three cards:
-1. **Matches.** Each match says prime, team or pass, and why: how well the work fits, whether
-   you are eligible, whether you have the capacity.
-2. **Before the RFP.** Sources sought, pre-solicitations and special notices, next to the
-   solicitations, so you can answer early.
-3. **First-timers.** The finder ranks notices a business with no federal awards can still
-   win, and says what to check before you bid.
-
 ### 5. Your company's account
+
+Section id: `account` (the feature grid links to it directly).
 
 Eyebrow: `AT PROTOCOL`
 
 H2: **Your company's account, not ours**
 
-Body: When you sign up, Vindor makes your company an account on the AT Protocol network, the
-same open network Bluesky runs on. Your profile and your bid records live in that account.
-Vindor is one app that reads them; you can take them to any other.
+Body: Vindor builds its own product and decides how it works, so it can change fast. What it
+builds on stays open. When you sign up, Vindor makes your company an account on the AT Protocol
+network, the same open network Bluesky runs on. Your profile and your bid records live in that
+account. Vindor is one app that reads them; any other app can read them too.
 
-A three-row table (the T484 wording):
+So you don't have to trust Vindor to stay good. If it stops working for you, move your account
+to another server and take your record with you. The code is open source too: anyone can run
+their own copy or change it.
+
+A three-row table:
 
 | | |
 |---|---|
@@ -121,84 +145,49 @@ A three-row table (the T484 wording):
 | **Account ID** | Permanent. It stays the same if you change your handle or move servers. |
 | **UEI** | SAM.gov's ID for your business. It is saved in your account as a record. It is not your account ID. |
 
+Then: sign-in on shows the **Create your company's account** button; sign-in off shows "Company
+accounts open on vindor.io soon."
+
 Links: **How the accounts work** (`https://github.com/Vindorio/rookery`) · **Why we built it
-this way** (`https://gudetimes.com/blog/we-couldve-built-that`).
+this way** (`https://gudetimes.com/blog/we-couldve-built-that`) · **Read the code**
+(`https://github.com/Vindorio/vindor`).
 
-### 6. How a match is decided
-
-H2: **How a match is decided**
-
-Body: Vindor finds the twelve contracts closest to your business, then four candidate partners
-for each. Jev, a model that answers typed questions with a probability, answers five about
-each pair: does the work fit, are you eligible, do you have the capacity, should you go as
-prime, team or pass, and is this the right partner. The rank is half fit, three tenths
-eligibility and one fifth capacity, and a pass counts for less than half. Every card shows the
-answers it was built from.
-
-### 7. Open data
-
-H2: **Built on public data**
-
-Four items:
-- **SAM.gov contract opportunities**, from the public daily file.
-- **USAspending awards**, for who has won work like it.
-- **Stats** built from TxDOT and USAspending, where every number has its formula printed and
-  every source is checked (`/stats/review`).
-- **Published vectors** (`/vectors/notice.jsonl`), so anyone can rebuild the search.
-
-Sub-head: **When the data moves.** Every morning at 06:15 New York time Vindor pulls the new
-file, reads it in and rebuilds Stats. A notice past its deadline drops out the same day.
-
-### 8. What you get
-
-H2: **What's on vindor.io**
-
-Six cards, each a link:
-1. **Matches** (`/matches`): prime, team or pass, with the partner.
-2. **Search** (`/search`): every open notice, by words or NAICS code.
-3. **First-timer finder** (`/find`): notices a new bidder can win, with reasons.
-4. **Stats** (`/stats`): who wins what, with every formula shown.
-5. **Open alternatives** (`/alternatives`): open-source tools agencies already pay for in
-   other forms.
-6. **Your account**: your profile on the open network. Link only when sign-in is on;
-   otherwise the card says "Opening soon" and has no link.
-
-Line under the grid: "Pursuits and the daily alert run on your own copy of Vindor."
-
-The builder checks each path against the router; a card whose page does not exist is dropped,
-not linked to a 404.
-
-### 9. Built for small shops
-
-H2: **Built for the shops doing the work**
-
-Body: Vindor is for businesses of one to twenty people, including ones that have never won a
-federal contract. It does the reading, so you can spend your time on the bids worth writing.
-
-### 10. FAQ
+### 6. FAQ
 
 H2: **Questions**
 
 1. **How is this different from a SAM.gov saved search?** A saved search sends you every
    notice with the right words. Vindor reads each one against your business and says whether
    to bid, team or pass, and with whom.
-2. **Where does the data come from?** SAM.gov's public contract file and USAspending's award
-   data, both published by the federal government. Vindor refreshes them every morning.
-3. **Is my account ID my UEI?** No. Your UEI is SAM.gov's ID for your business. Your account
+2. **Does it show notices before the RFP?** Yes. Sources sought, pre-solicitations and special
+   notices sit next to the solicitations, so you can answer an agency while it is still
+   describing its problem.
+3. **Who is it for?** Businesses of one to twenty people, including ones that have never won a
+   federal contract. Vindor does the reading, so you can spend your time on the bids worth
+   writing.
+4. **Where does the data come from?** SAM.gov's public contract file and USAspending's award
+   data, both published by the federal government. Vindor pulls them every morning at 06:15 New
+   York time, and a notice past its deadline drops out the same day. The search vectors are
+   published (`/vectors/notice.jsonl`) too, so anyone can rebuild the search.
+5. **Is my account ID my UEI?** No. Your UEI is SAM.gov's ID for your business. Your account
    ID belongs to your account on the AT Protocol network. Vindor saves your UEI in the account
    as a record.
-4. **Can I take my records somewhere else?** Yes. They live in your account, not in Vindor's
+6. **Can I take my records somewhere else?** Yes. They live in your account, not in Vindor's
    database. Any AT Protocol app can read them, and you can move the account to another
    server.
-5. **What does it cost to look?** Nothing. Matches, search, the finder and Stats are open to
-   anyone, signed in or not.
+7. **Is it open source?** Yes, under Apache-2.0. The code is on GitHub
+   (`https://github.com/Vindorio/vindor`), and the docs (`/docs`) say how to run it on your
+   computer.
+8. **What does it cost to look?** Nothing. Matches, the finder and search are open to anyone,
+   signed in or not.
 
-(Add "Is it open source?" when the repo is public.)
+Stats is not mentioned here (dropped per the 2026-12-26 decisions above).
 
-### 11. Footer
+### 7. Footer
 
-"Contract data from SAM.gov and USAspending." · Rookery (`https://github.com/Vindorio/rookery`)
-· Stats (`/stats`) · Sitemap (`/sitemap.xml`).
+"Contract data from SAM.gov and USAspending." · Docs (`/docs`) · Code
+(`https://github.com/Vindorio/vindor`) · Rookery (`https://github.com/Vindorio/rookery`) ·
+Sitemap (`/sitemap.xml`).
 
 ## Build
 
@@ -209,14 +198,14 @@ contracts you can win, and the partners to win them with", a meta description (t
 root. `web/router.gleam` sends `GET /` there, before the catch-all, through `arrivals` so a
 `?from=` visit is still counted. A signed-in visitor gets a 303 to `/matches`.
 
-**Matches moves.** The page app parses `/` as a `Home` route that loads the server page, and
-`/matches` as Matches. Every link that meant "Matches" points to `/matches`. Old portal paths
-(`/dashboard`, `/for-you`) go to `/matches`; `/about`, `/pricing`, `/signup` and `/join` go to
-`/`. The sign-in `return_to` default becomes `/matches`. `/` joins the sitemap.
+**Icons.** The six feature-grid icons are inlined from ui_system's icon set
+(`vindor-web/vendor/ui_system/src/ui_system/icon.gleam`: `target`, `check_circled`, `reader`,
+`checkbox`, `id_card`, `code`) as raw SVG path strings, since the server page has no Lustre
+runtime to render them through.
 
-**Look.** ui_system tokens, square corners. A soft gradient behind the hero, bands that
-alternate their background, a 3-up and a 6-up grid, one column at phone width, no sideways
-scroll.
+**Look.** ui_system tokens, square corners. The structure borrows atproto.com's shape — hero,
+live stats band, feature grid, account/identity section, FAQ — but the skin stays Vindor's own:
+no navy/yellow palette, no globe graphic.
 
 ## Steps (`T485`)
 

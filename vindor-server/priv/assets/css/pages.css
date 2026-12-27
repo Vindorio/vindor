@@ -67,14 +67,12 @@
 .landing h3 { margin: 0 0 var(--ui-space-xs); font-size: var(--ui-text-md); }
 .landing p { max-width: 46rem; line-height: var(--ui-leading-relaxed); }
 .landing-lede { font-size: var(--ui-text-lg); color: var(--ui-muted); }
-.landing-points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ui-space-lg); margin: var(--ui-space-xl) 0; padding: 0; list-style: none; }
-.landing-points li { border-top: 2px solid var(--ui-ink); padding-top: var(--ui-space-sm); line-height: var(--ui-leading-relaxed); }
-.landing-points b { display: block; }
 .landing-buttons { display: flex; flex-wrap: wrap; gap: var(--ui-space-sm); align-items: center; }
 .landing-signin { display: inline-flex; margin: 0; }
 .landing-soon { font-size: var(--ui-text-sm); color: var(--ui-muted); }
 .landing-live { border-bottom: 1px solid var(--ui-border); background: var(--ui-ink); color: var(--ui-page); }
 .landing-live p { max-width: 68rem; margin: 0 auto; padding: var(--ui-space-md) var(--ui-space-xl); font-family: var(--ui-font-mono); font-size: var(--ui-text-sm); }
+.landing-live b { font-size: var(--ui-text-xl); }
 .landing-notice { max-width: 46rem; border: 1px solid var(--ui-border-strong); background: var(--ui-surface); padding: var(--ui-space-lg); }
 .landing-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--ui-space-sm); margin: var(--ui-space-md) 0; }
 .landing-facts dt { font-size: var(--ui-text-xs); color: var(--ui-muted); }
@@ -84,31 +82,26 @@
 .landing ul.watch li::marker { content: "! "; }
 .landing ul.watch { color: var(--ui-muted); }
 .landing-grid { display: grid; gap: var(--ui-space-md); }
-.landing-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.landing-grid.five { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.landing-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.landing-feature .ui-icon { width: var(--ui-text-xl); height: var(--ui-text-xl); color: var(--ui-primary-600); margin-bottom: var(--ui-space-xs); }
 /* The cards are ui_system's; the page's own h3 and p margins come off them,
    since the card spaces its parts. */
 .landing .ui-card h3, .landing .ui-card p { margin: 0; }
 .landing a.ui-card { text-decoration: none; }
-.landing-grid.five .ui-card { --_pad: var(--ui-space-md); }
 .landing-table { border-collapse: collapse; max-width: 46rem; width: 100%; margin: var(--ui-space-md) 0; }
 .landing-table th, .landing-table td { text-align: left; vertical-align: top; padding: var(--ui-space-sm); border-top: 1px solid var(--ui-border); }
 .landing-table th { white-space: nowrap; width: 9rem; }
 .landing-links { display: flex; flex-wrap: wrap; gap: var(--ui-space-md); }
-.landing-sources { padding-left: var(--ui-space-lg); line-height: var(--ui-leading-relaxed); }
 .landing-note { margin-top: var(--ui-space-md); color: var(--ui-muted); font-size: var(--ui-text-sm); }
 .landing-qa { max-width: 46rem; padding: var(--ui-space-md) 0; border-top: 1px solid var(--ui-border); }
 .landing-qa p { margin: 0; }
 .landing-foot { padding: var(--ui-space-lg) var(--ui-space-xl); font-size: var(--ui-text-sm); color: var(--ui-muted); }
 .landing-foot p { display: flex; flex-wrap: wrap; gap: var(--ui-space-xs) var(--ui-space-md); max-width: 68rem; margin: 0 auto; }
-@media (min-width: 1100px) {
-  .landing-grid.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-}
 @media (max-width: 700px) {
   .landing-inner { padding: var(--ui-space-xl) var(--ui-space-md); }
   .landing-bar { padding: var(--ui-space-xs) var(--ui-space-md); }
   .landing h1 { font-size: 1.7rem; }
-  .landing-points, .landing-grid.three, .landing-grid.five { grid-template-columns: minmax(0, 1fr); }
+  .landing-grid.two { grid-template-columns: minmax(0, 1fr); }
   .landing-table th { width: auto; white-space: normal; }
   .landing-live p, .landing-foot { padding-left: var(--ui-space-md); padding-right: var(--ui-space-md); }
 }

@@ -123,6 +123,8 @@ The old repo had all of this working on Postgres. This stage brings it over on S
 
 - **Jev on the public site.** Every match asks Jev, and Jev is billed. Until this is decided,
   members on the public copy get the rules stand-in, and Jev stays local.
+  *Decided 2026-12-25: Jev decides on the public site too, for everyone, up to a daily limit
+  (`VINDOR_JEV_DAILY`). Past the limit the rules decide until the next day.*
 - **Hiding a member.** Whether Vindor keeps its own short list of accounts it will not show.
   The old repo had none.
 
