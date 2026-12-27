@@ -7,17 +7,17 @@ by a handful of firms that know how to answer it, months before any code exists.
 a shorter path. An agency posts a sources-sought notice — "here's our problem" — and builders
 start answering it the same day, in the open, with working software instead of a proposal.
 
-None of this is built yet. This page describes the loop as it is meant to work, so builders and
-agencies can see where it is going.
+The record types below and the `/build` pages are built and tested. The one thing not yet turned
+on is sign-in, so nobody can write a record on vindor.io yet. This page describes the loop as it
+works, so builders and agencies can see where it is going.
 
 ## The loop
 
 1. **An agency posts a sources-sought notice.** This already happens today, on SAM.gov, and
    Vindor's finder already surfaces these notices to small businesses (see
    [Finding contracts](/docs/finding-contracts)). Nothing new is needed here.
-2. **Builders gather on the notice's page.** Anyone will be able to say "I'm building an
-   answer to this," the same way a company will be able to say "I'm going for this" on a
-   notice once sign-in is on.
+2. **Builders gather on the notice's page.** Anyone can say "I'm building an answer to this", the same way a company says "I'm going for this" on a
+   notice.
 3. **They build in public repositories.** Issues, pull requests, commit history: the ordinary
    way open source gets built, pointed at a government problem instead of a side project.
 4. **They post links and updates as records in their own accounts.** Not into a Vindor
@@ -31,9 +31,8 @@ agencies can see where it is going.
 5. **The agency sees working software before the RFP exists.** Instead of reading a promise
    about what a vendor could build, it reads a demo of what builders already have.
 
-> **Planned.** The record types above exist as lexicons today (`io.vindor.alternatives.follow`,
-> `io.vindor.build.link`, `.update`), but Vindor does not yet serve the `/build` pages that would read them.
-> Nothing writes or reads these records on vindor.io right now.
+> **Built end to end.** The record types above are written, read and shown on `/build`, with
+> tests. Sign-in is off on vindor.io, so nobody can write one there yet.
 
 ## Where the list of problems comes from
 
