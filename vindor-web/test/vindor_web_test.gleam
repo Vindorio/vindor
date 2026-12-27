@@ -609,7 +609,8 @@ pub fn going_view_shows_every_interest_state_test() {
 
 /// Every roster state shows on the teams section: closed before it's
 /// opened, an invited member, a confirmed one, and the lead's own status
-/// buttons; signed out it is read-only.
+/// buttons; signed out it is read-only. Members in the form can have
+/// different roles.
 pub fn teams_view_shows_every_roster_state_test() {
   let lead =
     teams_api.Lead(
@@ -716,4 +717,30 @@ pub fn teams_view_shows_every_roster_state_test() {
     element.to_string(teams.view(opened(teams.init()), "NOTICE1", False, []))
   assert string.contains(signed_out, "Fiber for Fort Hood")
   assert !string.contains(signed_out, "Form a team")
+
+  // Form with a candidate: role toggles appear for each picked member.
+  let candidate =
+    teams.Candidate(
+      did: "did:plc:charlie",
+      handle: Some("charlie.example"),
+      name: Some("Charlie Inc"),
+    )
+  let form_model =
+    teams.Model(
+      ..opened(teams.init()),
+      form: Some(teams.Form(
+        notice: "NOTICE1",
+        name: "Team A",
+        picked: ["did:plc:charlie"],
+        roles: dict.insert(dict.new(), "did:plc:charlie", "prime"),
+      )),
+    )
+  let form_view =
+    element.to_string(
+      teams.view(form_model, "NOTICE1", True, [
+        candidate,
+      ]),
+    )
+  assert string.contains(form_view, "Team name")
+  assert string.contains(form_view, "As the prime")
 }

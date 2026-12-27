@@ -11,6 +11,7 @@ import gleam/dict.{type Dict}
 import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/result
 import gleam/string
 import lustre/attribute.{class}
 import lustre/effect.{type Effect}
@@ -27,6 +28,7 @@ import ui_system/input
 import ui_system/layout/cluster
 import ui_system/layout/stack
 import ui_system/role
+import ui_system/toggle_group
 import vindor_core/api/teams.{type Member, type Team}
 
 /// Someone the member picker may suggest: who raised interest on this
@@ -37,7 +39,12 @@ pub type Candidate {
 
 /// The open "form a team" form, on one notice.
 pub type Form {
-  Form(notice: String, name: String, picked: List(String))
+  Form(
+    notice: String,
+    name: String,
+    picked: List(String),
+    roles: Dict(String, String),
+  )
 }
 
 pub type Model {
@@ -65,6 +72,7 @@ pub type Msg {
   UserClosedForm
   UserTypedTeamName(String)
   UserToggledPicked(did: String, picked: Bool)
+  UserPickedMemberRole(did: String, role: String)
   UserClickedFormTeam
   UserClickedAcceptMembership(uri: String)
   UserClickedLeaveTeam(uri: String)
@@ -105,7 +113,11 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       effect.none(),
     )
     UserOpenedForm(notice:) -> #(
-      Model(..model, form: Some(Form(notice:, name: "", picked: [])), error: ""),
+      Model(
+        ..model,
+        form: Some(Form(notice:, name: "", picked: [], roles: dict.new())),
+        error: "",
+      ),
       effect.none(),
     )
     UserClosedForm -> #(Model(..model, form: None, error: ""), effect.none())
@@ -121,7 +133,20 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
             True -> [did, ..list.filter(f.picked, fn(d) { d != did })]
             False -> list.filter(f.picked, fn(d) { d != did })
           }
-          Form(..f, picked: picked_dids)
+          let roles = case picked {
+            True -> dict.insert(f.roles, did, "sub")
+            False -> dict.delete(f.roles, did)
+          }
+          Form(..f, picked: picked_dids, roles:)
+        }),
+      ),
+      effect.none(),
+    )
+    UserPickedMemberRole(did:, role:) -> #(
+      Model(
+        ..model,
+        form: option.map(model.form, fn(f) {
+          Form(..f, roles: dict.insert(f.roles, did, role))
         }),
       ),
       effect.none(),
@@ -137,9 +162,10 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
               #(
                 "members",
                 json.array(form.picked, fn(did) {
+                  let role = dict.get(form.roles, did) |> result.unwrap("sub")
                   json.object([
                     #("did", json.string(did)),
-                    #("role", json.string("sub")),
+                    #("role", json.string(role)),
                   ])
                 }),
               ),
@@ -457,15 +483,44 @@ fn form_view(
         html.ul(
           [class("member-picker small")],
           list.map(candidates, fn(c) {
+            let is_picked = list.contains(form.picked, c.did)
+            let role = dict.get(form.roles, c.did) |> result.unwrap("sub")
             html.li([], [
-              checkbox.with_label(
-                [
-                  checkbox.small(),
-                  attribute.checked(list.contains(form.picked, c.did)),
-                  event.on_check(UserToggledPicked(c.did, _)),
-                ],
-                [html.text(who(c.name, c.handle))],
-              ),
+              stack.stack([stack.tight()], [
+                checkbox.with_label(
+                  [
+                    checkbox.small(),
+                    attribute.checked(is_picked),
+                    event.on_check(UserToggledPicked(c.did, _)),
+                  ],
+                  [html.text(who(c.name, c.handle))],
+                ),
+                case is_picked {
+                  True ->
+                    toggle_group.toggle_group(
+                      [
+                        class("segmented"),
+                        toggle_group.small(),
+                        toggle_group.value([role]),
+                        toggle_group.on_change(fn(pressed) {
+                          case pressed {
+                            [r, ..] -> UserPickedMemberRole(c.did, r)
+                            [] -> UserPickedMemberRole(c.did, role)
+                          }
+                        }),
+                      ],
+                      [
+                        toggle_group.item(value: "sub", label: "As a sub"),
+                        toggle_group.item(value: "prime", label: "As the prime"),
+                        toggle_group.item(
+                          value: "partner",
+                          label: "As a partner",
+                        ),
+                      ],
+                    )
+                  False -> element.none()
+                },
+              ]),
             ])
           }),
         )

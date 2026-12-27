@@ -710,7 +710,7 @@ pub fn a_deleted_teams_memberships_are_orphaned_and_ignored_test() {
   // removed.
   assert board.own_memberships(conn, bob, team_uri)
     == ["at://" <> bob <> "/" <> teaming.nsid_membership <> "/3km"]
-  assert board.teams_for_notice(conn, "NOTICE1", "2030-01-01T00:00:00Z") == []
+  assert board.teams_for_notice(conn, "NOTICE1") == []
 }
 
 pub fn an_inactive_members_confirmation_is_not_counted_test() {
@@ -761,12 +761,9 @@ pub fn teams_for_notice_and_my_teams_list_them_test() {
     ),
   )
   let team_uri = "at://" <> alice <> "/" <> teaming.nsid_team <> "/3kteam"
-  assert list.map(
-      board.teams_for_notice(conn, "NOTICE1", "2030-01-01T00:00:00Z"),
-      fn(t) { t.uri },
-    )
+  assert list.map(board.teams_for_notice(conn, "NOTICE1"), fn(t) { t.uri })
     == [team_uri]
-  assert board.teams_for_notice(conn, "OTHER", "2030-01-01T00:00:00Z") == []
+  assert board.teams_for_notice(conn, "OTHER") == []
   assert list.map(board.my_teams(conn, alice), fn(t) { t.uri }) == [team_uri]
   assert list.map(board.my_teams(conn, bob), fn(t) { t.uri }) == [team_uri]
   assert board.my_teams(conn, carol) == []

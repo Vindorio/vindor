@@ -74,7 +74,7 @@ pub fn for_notice(
   notice_id: String,
 ) -> Response {
   let me = viewer(req, conn, auth)
-  let teams = board.teams_for_notice(conn, notice_id, clock.now())
+  let teams = board.teams_for_notice(conn, notice_id)
   teams_json(teams, me)
 }
 

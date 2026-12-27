@@ -725,15 +725,8 @@ pub fn team(conn: Connection, uri: String) -> Result(TeamRow, Nil) {
   })
 }
 
-/// Teams forming on a notice. `now` is accepted for parity with `posts`
-/// (teams have no expiry of their own; their `status` decides whether they
-/// still show, and that is a reader's choice, not this one's).
-pub fn teams_for_notice(
-  conn: Connection,
-  notice: String,
-  now: String,
-) -> List(TeamRow) {
-  let _ = now
+/// Teams forming on a notice.
+pub fn teams_for_notice(conn: Connection, notice: String) -> List(TeamRow) {
   team_uris(conn, notice)
   |> list.filter_map(fn(uri) { team(conn, uri) })
 }
