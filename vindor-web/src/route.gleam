@@ -24,7 +24,7 @@ pub type Route {
   Welcome
   /// After the welcome card: your company, saved as a record you own.
   WelcomeCompany
-  /// How matches are decided, what is easy to misread, how to run Vindor.
+  /// The docs: a server-rendered Markdown page at this same address.
   Docs
   /// The route test cases, and which of them Jev got right.
   TestCases

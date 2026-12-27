@@ -105,3 +105,39 @@
   .landing-table th { width: auto; white-space: normal; }
   .landing-live p, .landing-foot { padding-left: var(--ui-space-md); padding-right: var(--ui-space-md); }
 }
+
+/* --- Docs (vindor/docs): a page's title next to its status tag, the
+   Markdown body, the index's card grid, and a section's own status tag as
+   a blockquote. The sidebar reuses .shell-sidebar / .shell-link as-is. */
+.page-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ui-space-sm); }
+
+.docs-status { display: inline-flex; align-items: center; border-radius: var(--ui-radius-sm); padding: 0 var(--ui-space-xs); font-size: var(--ui-text-xs); font-weight: var(--ui-weight-medium); text-transform: uppercase; letter-spacing: 0.02em; }
+.docs-status-live { background: var(--ui-success-100); color: var(--ui-success-700); }
+.docs-status-building { background: var(--ui-warning-100); color: var(--ui-warning-700); }
+.docs-status-planned { background: var(--ui-surface-3); color: var(--ui-muted); }
+.docs-status-mixed { background: var(--ui-surface-3); color: var(--ui-muted); }
+
+.docs-prose h2 { font-size: var(--ui-text-lg); margin: var(--ui-space-xl) 0 var(--ui-space-xs); }
+.docs-prose h3 { font-size: var(--ui-text-md); margin: var(--ui-space-lg) 0 var(--ui-space-xs); }
+.docs-prose p { line-height: var(--ui-leading-relaxed); margin: 0 0 var(--ui-space-sm); }
+.docs-prose ul, .docs-prose ol { padding-left: var(--ui-space-lg); margin: 0 0 var(--ui-space-sm); }
+.docs-prose li + li { margin-top: var(--ui-space-xs); }
+.docs-prose code { font-family: var(--ui-font-mono); font-size: 0.9em; background: var(--ui-surface-2); border-radius: var(--ui-radius-sm); padding: 0.1em 0.35em; }
+.docs-prose pre { font-family: var(--ui-font-mono); font-size: var(--ui-text-sm); background: var(--ui-surface-2); border: 1px solid var(--ui-border); border-radius: var(--ui-radius-md); padding: var(--ui-space-md); overflow-x: auto; margin: 0 0 var(--ui-space-md); }
+.docs-prose pre code { background: none; padding: 0; }
+.docs-prose table { border-collapse: collapse; width: 100%; margin: 0 0 var(--ui-space-md); }
+.docs-prose th, .docs-prose td { text-align: left; vertical-align: top; padding: var(--ui-space-sm); border-top: 1px solid var(--ui-border); }
+.docs-prose th { white-space: nowrap; }
+.docs-prose blockquote { border-left: 3px solid var(--ui-border-strong); margin: 0 0 var(--ui-space-md); padding: var(--ui-space-xs) var(--ui-space-md); color: var(--ui-muted); }
+.docs-status-block { border-left: 3px solid var(--ui-border-strong); background: var(--ui-surface-2); border-radius: 0; }
+.docs-status-block-live { border-left-color: var(--ui-success-500); }
+.docs-status-block-building { border-left-color: var(--ui-warning-500); }
+.docs-status-block-planned, .docs-status-block-mixed { border-left-color: var(--ui-border-strong); }
+
+.docs-grid-group h2 { font-size: var(--ui-text-lg); margin: var(--ui-space-xl) 0 var(--ui-space-sm); }
+.docs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--ui-space-md); margin: 0 0 var(--ui-space-md); }
+.docs-card { text-decoration: none; }
+.docs-card .ui-card-title, .docs-card .ui-card-content { margin: 0; }
+@media (max-width: 700px) {
+  .docs-grid { grid-template-columns: minmax(0, 1fr); }
+}

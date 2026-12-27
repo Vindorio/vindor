@@ -719,6 +719,27 @@ pub fn layout(
   here here: String,
   body body: String,
 ) -> String {
+  layout_with(
+    title:,
+    description:,
+    canonical:,
+    index:,
+    sidebar: sidebar(here),
+    body:,
+  )
+}
+
+/// `layout`, but with the sidebar's markup built by the caller: the docs
+/// pages (`vindor/docs`) pass their own grouped, slug-marked nav in place
+/// of the app's four sections.
+pub fn layout_with(
+  title title: String,
+  description description: String,
+  canonical canonical: Option(String),
+  index index: Bool,
+  sidebar sidebar: String,
+  body body: String,
+) -> String {
   string.concat([
     "<!DOCTYPE html>\n<html lang=\"en\" data-ui-theme=\"light\">\n<head>\n<meta charset=\"utf-8\">\n",
     "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n",
@@ -756,7 +777,7 @@ pub fn layout(
     "<div class=\"shell\" data-ui-theme=\"light\" data-ui-radius=\"square\">\n",
     "<header class=\"shell-header\"><a class=\"brand\" href=\"/\"><img class=\"brand-mark\" src=\"/assets/logo.svg\" alt=\"\" width=\"24\" height=\"24\"><span class=\"brand-name\">Vindor</span></a>",
     "<div class=\"shell-account\"><a href=\"/matches\">Sign in</a></div></header>\n",
-    sidebar(here),
+    sidebar,
     "<main class=\"shell-main page\">\n",
     body,
     "<p class=\"page-foot\">Contract data: SAM.gov's public files. Reasons describe what each notice says; they aren't a prediction of who will win. Always read the full notice before you bid.</p>\n",

@@ -40,13 +40,7 @@ pub fn the_help_says_when_rules_decide_test() {
   assert string.contains(public, "simple rules decide")
   assert element.to_string(help.who_decides(False)) == ""
   assert string.contains(
-    element.to_string(help.docs_view(rules_decide: True)),
+    element.to_string(help.cases_view(help.All, rules_decide: True)),
     "simple rules decide",
   )
-}
-
-pub fn the_docs_page_links_to_the_test_cases_test() {
-  let page = element.to_string(help.docs_view(rules_decide: True))
-  assert string.contains(page, "href=\"/docs/tests\"")
-  assert string.contains(page, "make test")
 }
