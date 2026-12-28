@@ -282,7 +282,7 @@ pub fn the_answer_has_the_lexicon_shape_and_no_prices_test() {
           <> did
           <> "/io.vindor.teaming.lookingFor/1', '"
           <> did
-          <> "', 'c', 'jan-1', '', '2026-11-12', '{}');
+          <> "', 'c', 'jan-1', null, '2026-11-12', '{}');
          insert into net_accounts (did, handle, handle_time_us, active, active_time_us)
          values ('"
           <> did

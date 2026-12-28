@@ -97,7 +97,7 @@ pub fn search(conn: Connection, params: Params, now: String) -> Found {
     |> with_notice(notice)
   Found(
     notice:,
-    members: candidates(conn)
+    members: candidates(conn, now)
       |> list.filter_map(fn(m) { option.to_result(score(query, m), Nil) })
       |> rank(params.limit),
   )
@@ -106,12 +106,12 @@ pub fn search(conn: Connection, params: Params, now: String) -> Found {
 /// Every active member's posts, plus the profiles of members who haven't
 /// posted. Fine while members number in the hundreds; filter in SQL when
 /// that grows.
-pub fn candidates(conn: Connection) -> List(Member) {
+pub fn candidates(conn: Connection, now: String) -> List(Member) {
   let profiles =
     board.members(conn)
     |> list.map(fn(m) { #(m.did, m) })
     |> dict.from_list
-  let posts = board.posts(conn, None)
+  let posts = board.posts(conn, None, Some(now))
   let from_posts =
     list.map(posts, fn(p) {
       let profile = dict.get(profiles, p.did) |> result.map(fn(m) { m.profile })
@@ -400,7 +400,7 @@ pub fn notice_json(conn: Connection, id: String) -> Result(Json, Nil) {
     #("notice", notice.to_json(n)),
     #(
       "posts",
-      json.array(board.posts(conn, Some(id)), fn(p) { json.string(p.uri) }),
+      json.array(board.posts(conn, Some(id), None), fn(p) { json.string(p.uri) }),
     ),
     #("teams", json.array(board.team_uris(conn, id), json.string)),
   ])

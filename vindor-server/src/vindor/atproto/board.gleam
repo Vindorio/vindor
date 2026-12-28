@@ -407,16 +407,31 @@ pub fn member(conn: Connection, did: String) -> Result(Member, Nil) {
 }
 
 /// Looking-for posts, newest first: all of them, or those for one notice.
-pub fn posts(conn: Connection, notice: Option(String)) -> List(Post) {
+///
+/// `now`, when given, hides a post whose `expiresAt` has already passed —
+/// the live "still looking" feed. Pass `None` for a full historical
+/// listing (a notice's whole record of who posted, expired or not).
+pub fn posts(
+  conn: Connection,
+  notice: Option(String),
+  now: Option(String),
+) -> List(Post) {
   let #(filter, values) = case notice {
     Some(id) -> #("and l.notice_id = ? ", [sqlight.text(id)])
     None -> #("", [])
+  }
+  let #(expiry, values) = case now {
+    Some(now) -> #(
+      "and (l.expires_at is null or l.expires_at > ?) ",
+      list.append(values, [sqlight.text(now)]),
+    )
+    None -> #("", values)
   }
   sqlight.query(
     "select l.uri, l.did, a.handle, p.name, l.json from net_looking_for l
      left join net_accounts a on a.did = l.did
      left join net_profiles p on p.did = l.did
-     where" <> active_only <> filter <> "order by l.created_at desc, l.uri",
+     where" <> active_only <> filter <> expiry <> "order by l.created_at desc, l.uri",
     on: conn,
     with: values,
     expecting: {
@@ -450,6 +465,7 @@ pub fn team_uris(conn: Connection, notice: String) -> List(String) {
 pub fn post_counts(
   conn: Connection,
   notices: List(String),
+  now: String,
 ) -> Dict(String, Int) {
   case notices {
     [] -> dict.new()
@@ -457,12 +473,12 @@ pub fn post_counts(
       sqlight.query(
         "select l.notice_id, count(distinct l.did) from net_looking_for l
          left join net_accounts a on a.did = l.did
-         where" <> active_only <> "and l.notice_id in (" <> string.join(
+         where" <> active_only <> "and (l.expires_at is null or l.expires_at > ?) and l.notice_id in (" <> string.join(
           list.map(notices, fn(_) { "?" }),
           ",",
         ) <> ") group by l.notice_id",
         on: conn,
-        with: list.map(notices, sqlight.text),
+        with: [sqlight.text(now), ..list.map(notices, sqlight.text)],
         expecting: {
           use id <- decode.field(0, decode.string)
           use count <- decode.field(1, decode.int)

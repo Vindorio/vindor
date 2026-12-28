@@ -357,6 +357,37 @@ pub fn records(req: Request, conn: Connection) -> Response {
   )
 }
 
+/// DELETE /api/profile: unpublish your profile from your own repo.
+/// `delete` removes the member's `self` record from their server
+/// (`going.Pds.delete`), so a test or the dev server can stand in for it.
+pub fn unpublish_profile(
+  req: Request,
+  conn: Connection,
+  auth: Auth,
+  delete: fn(Session, String, String) -> Result(Session, String),
+) -> Response {
+  case current(req, conn, auth) {
+    None -> error(401, "Sign in first.")
+    Some(session) -> {
+      case delete(session, teaming.nsid_profile, "self") {
+        Error(reason) -> error(502, reason)
+        Ok(session) -> {
+          let _ = sessions.save(conn, auth.vault, session)
+          let _ =
+            log.removed(
+              conn,
+              did: session.did,
+              collection: teaming.nsid_profile,
+              rkey: "self",
+            )
+          note.info("auth", "profile unpublished", [#("did", session.did)])
+          wisp.json_response(json.to_string(json.object([])), 200)
+        }
+      }
+    }
+  }
+}
+
 /// GET /api/members: every member, as the teaming board has them.
 pub fn members(conn: Connection) -> Response {
   let rows = board.members(conn)

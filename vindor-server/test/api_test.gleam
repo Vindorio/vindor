@@ -264,6 +264,36 @@ pub fn a_posted_profile_without_capabilities_is_refused_test() {
   assert res.status == 400
 }
 
+/// A signed-in member can delete their published profile; a following GET
+/// returns empty.
+pub fn a_member_can_delete_their_profile_test() {
+  let ctx = context("profile-delete")
+  let pds =
+    going.Pds(..stand_in.pds(), delete: fn(session, collection, rkey) {
+      assert #(collection, rkey) == #("io.vindor.teaming.profile", "self")
+      Ok(session)
+    })
+  let ctx = router.Context(..ctx, pds: fn(_) { pds })
+  let assert Some(auth) = ctx.atproto
+  let assert Ok(conn) = db.open(ctx.db_path)
+  let assert Ok(Nil) =
+    stand_in.sign_in(
+      conn,
+      auth,
+      "session-profile-delete",
+      "did:plc:deleter",
+      "deleter.example",
+    )
+  let _ = sqlight.close(conn)
+  let req_delete =
+    simulate.request(http.Delete, "/api/profile")
+    |> simulate.cookie("vindor_session", "session-profile-delete", wisp.Signed)
+  let res = router.handle(req_delete, ctx)
+  assert res.status == 200
+  let body = simulate.read_body(res)
+  assert body == "{}"
+}
+
 /// A card Jev judged, with a partner, as the page reads it. Tests run with
 /// no Jev key, so the matches endpoint only ever sends rule-based cards; this
 /// one is built by hand and goes through the same encoder. It checks the

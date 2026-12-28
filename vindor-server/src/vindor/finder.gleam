@@ -110,6 +110,7 @@ pub fn find(
     teammates: board.post_counts(
       conn,
       list.map(found, fn(f) { f.notice.contract.id }),
+      today,
     ),
   )
 }
